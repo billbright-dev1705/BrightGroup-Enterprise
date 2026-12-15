@@ -1,0 +1,1 @@
+'use strict';const search=document.getElementById('search');const tiles=[...document.querySelectorAll('[data-name]')];search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();let n=0;for(const t of tiles){t.hidden=!t.dataset.name.toLowerCase().includes(q);if(!t.hidden)n++;}document.getElementById('empty').hidden=n!==0;});
