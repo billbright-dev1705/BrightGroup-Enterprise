@@ -1,0 +1,2 @@
+# Internal B2B release
+Pricing display: Trial 14 days, Plus INR 299/month, Pro INR 499/month. Monthly cadence assumed; per-user vs organization and tax not specified. No checkout or trial activation enabled. Bright Group lifetime Pro remains unchanged. Original SVG product icons and illustrative ticketing dashboard hosted locally; no third-party tracking or remote imagery. Public URL remains reachable but noindex; this is not network-level private access. Keep real data out until administrator activation and authenticated end-to-end tests. January 2027 public launch target.
