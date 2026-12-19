@@ -1,0 +1,2 @@
+# Individual product pages
+Canonical public entry point: https://brightgroup-tau.vercel.app/. Individual marketing pages are same-origin paths, not separate Vercel projects. Existing billing and desk application URLs preserved. Billing standalone proposed Pro 299/month and Plus 499/month, as previously requested; suite pricing unchanged. Other standalone prices not finalized; enquiry only. No subscription or entitlement changes. Old deployment URL is not removed by source changes; verify aliases before deleting only the specific historical deployment.
