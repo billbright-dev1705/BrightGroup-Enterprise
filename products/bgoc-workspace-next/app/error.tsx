@@ -1,0 +1,1 @@
+'use client';export default function ErrorPage({reset}:{error:Error;reset:()=>void}){return <main className="auth"><section><h1>Something went wrong</h1><p>Please try again. No sensitive error details are displayed.</p><button className="button" onClick={reset}>Try again</button></section></main>}

@@ -1,0 +1,2 @@
+# Workspace Next.js migration preview
+Separate application root. Install dependencies, commit generated lockfile, typecheck, build and test with rotated Clerk test credentials before any deployment. Existing static site and BrightDesk Supabase login remain untouched. This is a framework migration scaffold, not a feature-complete replacement. Product detail routes link to existing product pages. Do not point production domain at this app until route parity, security, authentication and rollback checks pass.
