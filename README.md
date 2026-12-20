@@ -1,10 +1,10 @@
 # BGOC Workspace
 
-The Vercel entry point serves Desk at /brightdesk and Billing at /brightbilling.
-The root build copies web assets only to public/. Account, retail and service operations
-use the same-origin /api/v1/workspace Node function and Supabase Auth with user-scoped PostgREST.
-No runtime npm dependencies are required. The earlier Next.js migration experiments in products/
-are separate, excluded from deployment and have no authority over authentication or pricing.
+BGOC Workspace serves Bright Billing and Bright Desk. The public pages use React and TypeScript. The build renders HTML and bundles the interactive client with esbuild. The staff applications continue to use the same-origin /api/v1/workspace Node function and organization-scoped Supabase access.
+
+## Local checks
+
+Use Node 22 or 24. Run `npm install`, `npm run check`, `npm test` and `npm run build` from the repository root. The build replaces the generated public directory. For browser tests install Chrome and run `npm install --no-save playwright` followed by `node tests/ui.cjs`. The browser suite intercepts workspace API requests with fictional fixtures. Use a staging organization to validate actual persistence.
 
 ## Release procedure
 
@@ -22,7 +22,7 @@ Require MFA for all administrators and test logout, expired sessions, disallowed
 The staff counter uses integer paise, database prices, one transaction per sale, an organization-scoped
 request ID and stock checks. Use the SKU as a scan code. Review the 30 latest receipts or print to PDF.
 This is a non-GST pilot, without return, prescription, batch, expiry or statutory tax workflows.
-The public catalogue and dashboard are fictional previews. No messaging API is enabled.
+The sample checkout and service queue use fictional data in browser memory.
 The WhatsApp handoff opens a draft with the receipt number only after customer consent.
 No phone number for retail receipts is stored. Desk phone numbers are encrypted separately and masked in the public row.
 Do not collect sensitive data in free text.

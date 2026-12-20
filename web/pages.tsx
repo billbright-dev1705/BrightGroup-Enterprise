@@ -1,0 +1,130 @@
+import {useState, useRef, useEffect} from 'react'
+import {ArrowRight, ArrowUpRight, ArrowLeft, Menu, X, ChevronDown, ReceiptText, Headset, Barcode, Package, Printer, TicketCheck, Users, ListChecks, Plus, Minus, Store, CircleCheck} from 'lucide-react'
+import {Counter, money, Photo, products} from './pos'
+
+export const pages = {
+  home:['index.html','Billing and service tickets','Run your shop counter and manage service tickets with Bright Billing and Bright Desk.'],
+  billing:['brightbilling.html','Bright Billing POS','Try a point of sale for Indian shops. Look up products, adjust quantities and print non-GST receipts.'],
+  desk:['brightdesk.html','Bright Desk','Log a repair, assign a technician and track each service ticket.'],
+  demo:['apps/billing/index.html','Try Bright Billing','Test a sample checkout with fictional products.'],
+  help:['help.html','Help and policies','Account access, privacy, cancellations and support for BGOC Workspace.']
+}
+export type PageId = keyof typeof pages
+const demo='/apps/billing/', login='/employees.html', email='contact.brightgroup@gmail.com'
+const quote='mailto:'+email+'?subject=BGOC%20Workspace%20pricing%20and%20access'
+function Brand(){
+  return <a className="brand" href="/"><img src="/assets/brand-icon.webp" width="38" height="38" alt=""/><b>BGOC</b> Workspace</a>
+}
+function Header({page}:{page:PageId}){
+  const [open,set]=useState(false)
+  const toggle=useRef<HTMLButtonElement>(null)
+  useEffect(()=>{
+    function escape(e:KeyboardEvent){if(open && e.key==='Escape'){set(false);toggle.current?.focus()}}
+    document.addEventListener('keydown',escape)
+    return ()=>document.removeEventListener('keydown',escape)
+  },[open])
+  return <header><div className="wrap top">
+    <Brand/>
+    <button className="hamburger" aria-controls="links" aria-expanded={open} aria-label="Navigation" ref={toggle} onClick={()=>set(!open)}>{open?<X/>:<Menu/>}</button>
+    <nav className={open?'open':''} id="links" aria-label="Main" onClick={()=>set(false)}>
+      <a href="/brightbilling" aria-current={page==='billing'?'page':undefined}>Billing</a>
+      <a href="/brightdesk" aria-current={page==='desk'?'page':undefined}>Desk</a>
+      <a href={page==='help'||page==='demo'?'/#pricing':'#pricing'}>Pricing</a>
+      <a href="/help.html" aria-current={page==='help'?'page':undefined}>Help</a>
+    </nav>
+    <div className="right"><a href={login}>Log in</a><a className="btn white" href={page==='desk'?'/apps/amc/':demo}>{page==='desk'?'Open Desk':'Try for free'}</a></div>
+  </div></header>
+}
+function Footer(){
+  return <footer><div className="wrap"><Brand/><div className="footLinks">
+    <a href="/brightbilling">Billing</a><a href="/brightdesk">Desk</a><a href="/help.html#privacy">Privacy</a>
+    <a href="/help.html#terms">Terms &amp; refunds</a><a href={'mailto:'+email}>Contact us</a>
+  </div></div><small>© 2026 BGOC Workspace · Bright Group</small></footer>
+}
+function Home(){
+  return <>
+    <section className="photoHero">
+      <img className="backdrop" src="/assets/bakery.webp" alt="A bakery owner using a tablet at the counter" fetchPriority="high"/>
+      <div className="wrap heroText"><h1>Every sale.<br/>Every service call<span>.</span></h1>
+      <p>Ring up sales with Bright Billing and track repairs with Bright Desk. One login for your whole team.</p>
+      <div className="actions"><a className="btn lime" href={demo}>Try Billing free <ArrowUpRight/></a><a className="textLink" href="/brightdesk">Explore Desk <ArrowRight/></a></div></div>
+      <a className="scroll" href="#products" aria-label="Explore products"><ChevronDown/></a>
+    </section>
+    <section className="wrap block" id="products">
+      <h2>One workspace for your shop.</h2>
+      <div className="pair">
+        <article><div className="stage mint"><Register/></div><h3>Bright Billing</h3><p>Scan a product, check the total and print a receipt while the customer is still at the counter.</p><a className="textLink" href="/brightbilling">Explore Billing <ArrowRight/></a></article>
+        <article><div className="stage lavender"><Queue/></div><h3>Bright Desk</h3><p>Give every repair a ticket number, a technician and a clear status for the next customer call.</p><a className="textLink" href="/brightdesk">Explore Desk <ArrowRight/></a></article>
+      </div>
+    </section>
+  </>
+}
+
+function Register(){
+  const [qty,set]=useState(2)
+  return <div className="device"><div className="screen">
+    <div className="screenTop"><Store size={18}/> Corner Bakery <span>Sample POS</span></div>
+    <div className="registerBody"><div className="tiles">{products.slice(0,6).map((p,i)=><div key={i}><Photo id={i}/>{p.name}</div>)}</div>
+    <div className="order"><strong>Current sale</strong>
+      <div>Croissant <b>{money(qty*9000)}</b></div>
+      <div className="step"><button aria-label="One fewer croissant" disabled={qty===1} onClick={()=>set(qty-1)}><Minus/></button>{qty}<button aria-label="One more croissant" disabled={qty===10} onClick={()=>set(qty+1)}><Plus/></button></div>
+      <div>Cappuccino <b>₹120</b></div><div className="sum" aria-live="polite">Total <b>{money(qty*9000+12000)}</b></div>
+      <a href={demo+'?croissants='+qty}>Try checkout <ArrowRight size={15}/></a>
+    </div></div>
+  </div></div>
+}
+const tickets=['Printer repair','Laptop screen replacement','Network setup']
+const stages=['Assigned','In Progress','Resolved']
+function Queue(){
+  const [states,set]=useState([0,1,2])
+  return <div className="queue"><div className="screenTop"><Headset size={20}/>Service queue<span>Sample tickets</span></div>
+  {tickets.map((label,i)=><div className="ticket" key={label}>
+    <div><small>BG-AMC-000{i+1} · {['Nila','Dev','Alex'][i]}</small><strong>{label}</strong></div>
+    <select className={'status s'+states[i]} aria-label={label+' status'} value={states[i]} onChange={e=>set(states.map((v,k)=>i===k?Number(e.target.value):v))}>
+      {stages.map((s,j)=><option key={s} value={j}>{s}</option>)}</select>
+  </div>)}<div className="queueEnd" aria-live="polite"><CircleCheck size={17}/>{states.filter(x=>x===2).length} of 3 resolved</div></div>
+}
+function Product({billing}:{billing:boolean}){
+  const features=billing?[
+    [Barcode,'Find items fast','Scan a barcode with a keyboard scanner or type a product name to add it to the bill.'],
+    [Package,'Know what’s left','Check available stock as you sell. The staff counter updates quantities when you record a sale.'],
+    [Printer,'Hand over a receipt','Confirm cash, UPI or card payment separately, then print a non-GST receipt or save a PDF.']
+  ] as const:[
+    [TicketCheck,'Capture the issue','Record the problem and its priority. Give the customer one ticket number to follow up on.'],
+    [Users,'Assign the work','Choose a technician and keep repair notes with the ticket for the next shift.'],
+    [ListChecks,'Track the repair','Filter by status to find jobs waiting on parts, customer approval or a final quality check.']
+  ] as const
+  return <>
+    <section className={'productHero '+(billing?'mint':'lavender')}><div className="wrap split">
+      <div><div className="label">{billing?<ReceiptText/>:<Headset/>} {billing?'Bright Billing POS':'Bright Desk'}</div>
+      <h1>{billing?<>Keep the line<br/>moving.</>:<>Stay on top<br/>of repairs.</>}</h1>
+      <p>{billing?'Scan items, track stock and print receipts with a point of sale built for Indian shops.':'Assign service tickets, follow each repair and give customers a clear answer when they call.'}</p>
+      <div className="actions"><a className="btn" href={billing?demo:'/apps/amc/'}>{billing?'Try the POS free':'Open Desk'} <ArrowUpRight/></a>
+      <a className="textLink" href={billing?'/counter.html':'#features'}>{billing?'Staff counter':'How it works'} <ArrowRight/></a></div></div>
+      <div className="showcase">{billing?<Register/>:<Queue/>}</div>
+    </div></section>
+    <section id="features" className="wrap block"><h2>{billing?'From scan to receipt.':'From first call to fix.'}</h2>
+    <div className="features">{features.map(([Icon,title,detail])=><article key={title}><Icon size={32}/><h3>{title}</h3><p>{detail}</p></article>)}</div></section>
+    {billing&&<section className="paper block" id="interactive-counter"><div className="wrap"><h2>Try a sale.</h2><p>Pick a few items and preview the receipt. No account or payment needed.</p><Counter compact/></div></section>}
+  </>
+}
+function Pricing(){
+  return <section className="pricing" id="pricing"><div className="wrap">
+    <div><h2>Start for ₹0.</h2><p>Explore the sample counter for free. No card or sign-up required.</p><a href={demo} className="btn lime">Try a sample sale <ArrowRight/></a></div>
+    <div><h3>Need staff access?</h3><p>Get a six-month quote for your shop. Tell us which products you need and how many people will use them. Pilot access is by invitation.</p><a className="textLink" href={quote}>Request pricing <ArrowUpRight/></a></div>
+  </div></section>
+}
+function Help(){
+  return <article className="wrap block policy"><h1>Workspace help</h1><h2>Account access</h2>
+  <p>Ask your organization administrator for access to Desk or Billing. Administrators need an authenticator app to sign in. Never share your password, UPI PIN, card details or verification codes with support.</p>
+  <a className="textLink" href={login}>Log in <ArrowRight/></a>
+  <h2 id="privacy">Privacy</h2><p>Public samples run in your browser. Use fictional information only. Staff accounts, service tickets, sales records and security events are processed using Supabase and Vercel to operate the workspace. Authorized staff in your organization can access shared records. Keep medical details and payment credentials out of tickets and receipts.</p>
+  <p>For access, correction, deletion, withdrawal of consent or a suspicious message, contact your administrator or <a href={'mailto:'+email}>{email}</a>. Include only your organization and reference number. Records needed for accounting or security may have to be retained.</p>
+  <h2 id="terms">Pilot terms, cancellations and refunds</h2><p>Access is invitation-only. Use this pilot with test data while your organization verifies its workflow. A sample receipt is not proof of payment or a tax invoice. Online payments are disabled. For a retail refund or cancellation, contact the shop that issued your receipt. For workspace access or cancellation requests, contact Bright Group before transferring any funds.</p></article>
+}
+export function Page({page}:{page:PageId}){
+  if(page==='demo')return <div className="paper demo"><header><div className="wrap top"><a className="textLink" href="/brightbilling"><ArrowLeft/> Bright Billing</a><a href={login}>Staff login</a></div></header><main className="wrap"><Counter/></main></div>
+  return <><a className="skip" href="#main">Skip to content</a><Header page={page}/><main id="main">
+    {page==='home'?<Home/>:page==='help'?<Help/>:<Product billing={page==='billing'}/>}
+    {page!=='help'&&<Pricing/>}</main><Footer/></>
+}

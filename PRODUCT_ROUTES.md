@@ -1,10 +1,11 @@
-# Product routes
+# Workspace routes
 
-| Product | Public entry | Staff application |
+| Page | Public entry | Staff application |
 | --- | --- | --- |
-| Desk | /brightdesk | /apps/amc/ |
-| Billing | /brightbilling | /counter.html |
+| Home | / | /employees.html |
+| Bright Billing | /brightbilling | /counter.html |
+| Bright Desk | /brightdesk | /apps/amc/ |
+| Sample checkout | /apps/billing/ | None |
+| Help and policies | /help.html | None |
 
-/apps/billing/ is the sample point of sale. /employees.html serves both products.
-The old billing name, .html marketing links and former access pages redirect to the new routes.
-No other product pages are included in the build.
+The retired billing setup and dashboard previews redirect to the sample checkout. The clean product routes continue to serve generated HTML. Sign-in and API routes have not moved.

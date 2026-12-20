@@ -1,4 +1,28 @@
-import {mkdir,cp} from "node:fs/promises";
-await mkdir("public",{recursive:true});
-const files=["index.html","brightdesk.html","brightbilling.html","help.html","workspace.css","billing-setup.html","billing-dashboard.html","billing-dashboard.js","billing-dashboard.css","employees.html","accounts.css","client.js","employee.js","counter.html","counter.css","counter.js","error.html","billing-sample.js","billing-setup.js","billing-setup.css","robots.txt","assets","apps"];
-for(const file of files)await cp(file,"public/"+file,{recursive:true});
+import { mkdir, cp, rm, writeFile } from 'node:fs/promises'
+import { build } from 'esbuild'
+import { createElement } from 'react'
+import { renderToString } from 'react-dom/server'
+
+// Only generated output goes in public. Keep staff apps and their API contracts intact.
+await rm('public', {force:true, recursive:true})
+await mkdir('public/apps/billing', {recursive:true})
+for (const file of ['employees.html','accounts.css','client.js','employee.js','counter.html',
+  'workspace.css','counter.js','counter.css','error.html','robots.txt','assets','apps/amc']) {
+  await cp(file, 'public/'+file, {recursive:true})
+}
+const bundle = {bundle:true, jsx:'automatic', define:{'process.env.NODE_ENV':'"production"'}}
+await build({...bundle, entryPoints:['web/pages.tsx'], platform:'node', packages:'external',
+  format:'esm', outfile:'node_modules/.bgoc-render.mjs'})
+const {Page, pages} = await import('../node_modules/.bgoc-render.mjs')
+await build({...bundle, entryPoints:['web/start.tsx'], minify:true, outfile:'public/site.js', target:'es2020'})
+await cp('web/site.css','public/site.css')
+for (const [key, [path,title,description]] of Object.entries(pages)) {
+  const html = renderToString(createElement(Page,{page:key}))
+  await writeFile('public/'+path, `<!doctype html>
+<html lang="en-IN"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title} | BGOC Workspace</title><meta name="description" content="${description}">
+<link rel="icon" href="/assets/brand-icon.webp"><link rel="stylesheet" href="/site.css">
+<script src="/site.js" defer></script></head>
+<body><div id="root" data-page="${key}">${html}</div></body></html>`)
+}

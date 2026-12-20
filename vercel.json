@@ -90,9 +90,19 @@
       "source": "/onboarding.html",
       "destination": "/employees.html",
       "permanent": true
+    },
+    {
+      "source": "/billing-dashboard.html",
+      "destination": "/apps/billing/",
+      "permanent": false
+    },
+    {
+      "source": "/billing-setup.html",
+      "destination": "/apps/billing/",
+      "permanent": false
     }
   ],
   "buildCommand": "node scripts/build.mjs",
   "outputDirectory": "public",
-  "installCommand": ""
+  "installCommand": "npm install --no-audit --no-fund"
 }
