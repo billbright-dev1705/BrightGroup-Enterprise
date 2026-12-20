@@ -79,6 +79,22 @@
     {
       "source": "/billingsys/create",
       "destination": "/api/billingsys"
+    },
+    {
+      "source": "/admin/managed",
+      "destination": "/api/billingsys"
+    },
+    {
+      "source": "/admin/platform",
+      "destination": "/api/billingsys"
+    },
+    {
+      "source": "/billingsys/email",
+      "destination": "/api/billingsys"
+    },
+    {
+      "source": "/billingsys/owner",
+      "destination": "/api/billingsys"
     }
   ],
   "redirects": [

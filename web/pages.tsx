@@ -1,5 +1,6 @@
 import {useState, useRef, useEffect} from 'react'
 import {ArrowRight, ArrowUpRight, ArrowLeft, Menu, X, ChevronDown, ReceiptText, Headset, Barcode, Package, Printer, TicketCheck, Users, ListChecks, Plus, Minus, Store, CircleCheck} from 'lucide-react'
+import {industries} from '../lib/industries.mjs'
 import {Counter, money, Photo, products} from './pos'
 
 export const pages = {
@@ -32,7 +33,7 @@ function Header({page}:{page:PageId}){
       <a href={page==='help'||page==='demo'?'/#pricing':'#pricing'}>Pricing</a>
       <a href="/help.html" aria-current={page==='help'?'page':undefined}>Help</a>
     </nav>
-    <div className="right"><a href={page==='desk'||page==='help'?login:'/billingsys'}>Log in</a><a className="btn white" href={page==='desk'?'/apps/amc/':'/billingsys/create'}>{page==='desk'?'Open Desk':'Get started'}</a></div>
+    <div className="right"><a href={page==='desk'||page==='help'?login:'/billingsys/email'}>Log in</a><a className="btn white" href={page==='desk'?'/apps/amc/':'/admin/preview'}>{page==='desk'?'Open Desk':'Explore admin'}</a></div>
   </div></header>
 }
 function Footer(){
@@ -44,14 +45,14 @@ function Footer(){
 function Home(){
   return <>
     <section className="photoHero">
-      <img className="backdrop" src="/assets/bakery.webp" alt="A bakery owner using a tablet at the counter" fetchPriority="high"/>
+      <img className="backdrop" src="/assets/merchant-shop.webp" alt="A business owner checking an order beside packed merchandise" fetchPriority="high"/>
       <div className="wrap heroText"><h1>Every sale.<br/>Every service call<span>.</span></h1>
-      <p>Ring up sales with Bright Billing and track repairs with Bright Desk. Built for Indian shops and service teams.</p>
+      <p>Bill products and services, manage orders and track support tickets. Built for small businesses across India.</p>
       <div className="actions"><a className="btn lime" href={demo}>Try Billing free <ArrowUpRight/></a><a className="textLink" href="/brightdesk">Explore Desk <ArrowRight/></a></div></div>
       <a className="scroll" href="#products" aria-label="Explore products"><ChevronDown/></a>
     </section>
     <section className="wrap block" id="products">
-      <h2>One workspace for your shop.</h2>
+      <h2>One workspace for your business.</h2>
       <div className="pair">
         <article><div className="stage mint"><Register/></div><h3>Bright Billing</h3><p>Scan a product, check the total and print a receipt while the customer is still at the counter.</p><a className="textLink" href="/brightbilling">Explore Billing <ArrowRight/></a></article>
         <article><div className="stage lavender"><Queue/></div><h3>Bright Desk</h3><p>Give every repair a ticket number, a technician and a clear status for the next customer call.</p><a className="textLink" href="/brightdesk">Explore Desk <ArrowRight/></a></article>
@@ -60,16 +61,26 @@ function Home(){
   </>
 }
 
+function Industries(){
+  const [index,set]=useState(0)
+  const [name,field,example,detail]=industries[index]
+  return <section className="wrap industry" id="industries"><div>
+    <h2>What do you sell?</h2><p>Choose your business type to see how a sale works.</p>
+    <div className="filters">{industries.map(([title],i)=><button key={title} aria-pressed={i===index} onClick={()=>set(i)}>{title}</button>)}</div></div>
+    <article aria-live="polite"><div className="label"><Store/>{name}</div><h3>{detail}</h3><p><b>{field}</b><br/>{example}</p>
+      <a className="textLink" href={'/admin/preview?industry='+encodeURIComponent(name)+'#point-of-sale'}>Try this counter <ArrowRight/></a></article>
+  </section>
+}
 function Register(){
   const [qty,set]=useState(2)
   return <div className="device"><div className="screen">
-    <div className="screenTop"><Store size={18}/> Corner Bakery <span>Sample POS</span></div>
+    <div className="screenTop"><Store size={18}/> Market Studio <span>Sample POS</span></div>
     <div className="registerBody"><div className="tiles">{products.slice(0,6).map((p,i)=><div key={i}><Photo id={i}/>{p.name}</div>)}</div>
     <div className="order"><strong>Current sale</strong>
-      <div>Croissant <b>{money(qty*9000)}</b></div>
-      <div className="step"><button aria-label="One fewer croissant" disabled={qty===1} onClick={()=>set(qty-1)}><Minus/></button>{qty}<button aria-label="One more croissant" disabled={qty===10} onClick={()=>set(qty+1)}><Plus/></button></div>
-      <div>Cappuccino <b>₹120</b></div><div className="sum" aria-live="polite">Total <b>{money(qty*9000+12000)}</b></div>
-      <a href={demo+'?croissants='+qty}>Try checkout <ArrowRight size={15}/></a>
+      <div>Journal <b>{money(qty*9000)}</b></div>
+      <div className="step"><button aria-label="One fewer journal" disabled={qty===1} onClick={()=>set(qty-1)}><Minus/></button>{qty}<button aria-label="One more journal" disabled={qty===10} onClick={()=>set(qty+1)}><Plus/></button></div>
+      <div>Tote bag <b>₹120</b></div><div className="sum" aria-live="polite">Total <b>{money(qty*9000+12000)}</b></div>
+      <a href={demo+'?quantity='+qty}>Try checkout <ArrowRight size={15}/></a>
     </div></div>
   </div></div>
 }
@@ -98,8 +109,8 @@ function Product({billing}:{billing:boolean}){
     <section className={'productHero '+(billing?'mint':'lavender')}><div className="wrap split">
       <div><div className="label">{billing?<ReceiptText/>:<Headset/>} {billing?'Bright Billing POS':'Bright Desk'}</div>
       <h1>{billing?<>Keep the line<br/>moving.</>:<>Stay on top<br/>of repairs.</>}</h1>
-      <p>{billing?'Scan items, track stock and print receipts with a point of sale built for Indian shops.':'Assign service tickets, follow each repair and give customers a clear answer when they call.'}</p>
-      <div className="actions"><a className="btn" href={billing?'/billingsys/create':'/apps/amc/'}>{billing?'Get started':'Open Desk'} <ArrowUpRight/></a>
+      <p>{billing?'From retail counters to wholesale orders, bill products and services, track stock and print receipts.':'Assign service tickets, follow each repair and give customers a clear answer when they call.'}</p>
+      <div className="actions"><a className="btn" href={billing?'/billingsys/email':'/apps/amc/'}>{billing?'Log in with email':'Open Desk'} <ArrowUpRight/></a>
       <a className="textLink" href={billing?'/admin/preview':'#features'}>{billing?'Preview admin':'How it works'} <ArrowRight/></a></div></div>
       <div className="showcase">{billing?<Register/>:<Queue/>}</div>
     </div></section>
@@ -118,13 +129,13 @@ function Help(){
   return <article className="wrap block policy"><h1>Workspace help</h1><h2>Account access</h2>
   <p>Ask your organization administrator for access to Desk or Billing. Administrators need an authenticator app to sign in. Never share your password, UPI PIN, card details or verification codes with support.</p>
   <a className="textLink" href={login}>Log in <ArrowRight/></a>
-  <h2 id="privacy">Privacy</h2><p>Public samples run in your browser. Use fictional information only. BillingSys uses Clerk for merchant sign-in and SMS verification. The merchant service uses a keyed digest of the verified phone number to prevent duplicate shops. Temporary address digests limit signup checks. Shop owners control their catalogue, customer records and receipts. The admin preview uses temporary sample data. Staff accounts, service tickets, sales records and security events are processed using Supabase and Vercel to operate the workspace. Authorized staff in your organization can access shared records. Keep medical details and payment credentials out of tickets and receipts.</p>
+  <h2 id="privacy">Privacy</h2><p>We use Vercel Web Analytics for page visits. Managed accounts use Supabase Auth. Bright Group records account creation and sign-in activity for administration. Public samples run in your browser. Use fictional information only. Phone access uses Clerk for merchant sign-in and SMS verification. The merchant service uses a keyed digest of the verified phone number to prevent duplicate shops. Temporary address digests limit signup checks. Shop owners control their catalogue, customer records and receipts. The admin preview uses temporary sample data. Staff accounts, service tickets, sales records and security events are processed using Supabase and Vercel to operate the workspace. Authorized staff in your organization can access shared records. Keep medical details and payment credentials out of tickets and receipts.</p>
   <p>For access, correction, deletion, withdrawal of consent or a suspicious message, contact your administrator or <a href={'mailto:'+email}>{email}</a>. Include only your organization and reference number. Records needed for accounting or security may have to be retained.</p>
   <h2 id="terms">Pilot terms, cancellations and refunds</h2><p>Staff access is invitation-only. Merchant accounts are separate from staff access. Use this pilot with test data while your organization verifies its workflow. A sample receipt is not proof of payment or a tax invoice. Online payments are disabled. Recording a payment or return does not move funds. For a retail refund or cancellation, contact the shop that issued your receipt. For workspace access or cancellation requests, contact Bright Group before transferring any funds.</p></article>
 }
 export function Page({page}:{page:PageId}){
-  if(page==='demo')return <div className="paper demo"><header><div className="wrap top"><a className="textLink" href="/brightbilling"><ArrowLeft/> Bright Billing</a><a href="/billingsys">Merchant login</a></div></header><main className="wrap"><Counter/></main></div>
+  if(page==='demo')return <div className="paper demo"><header><div className="wrap top"><a className="textLink" href="/brightbilling"><ArrowLeft/> Bright Billing</a><a href="/billingsys/email">Merchant login</a></div></header><main className="wrap"><Counter/></main></div>
   return <><a className="skip" href="#main">Skip to content</a><Header page={page}/><main id="main">
     {page==='home'?<Home/>:page==='help'?<Help/>:<Product billing={page==='billing'}/>}
-    {page!=='help'&&<Pricing/>}</main><Footer/></>
+    {(page==='home'||page==='billing')&&<Industries/>}{page!=='help'&&<Pricing/>}</main><Footer/></>
 }

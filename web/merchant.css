@@ -82,7 +82,7 @@ aside button>svg:last-child:not(:only-child){margin-left:auto;width:14px}
 .setupCard h2{font-weight:550;margin-bottom:6px}.setupCard p{font-size:14px;line-height:1.4}
 .setupCard button{align-self:flex-start;margin:auto 12px 12px;border-radius:20px;padding:6px 13px}
 .illustration{height:137px;border-radius:13px;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;isolation:isolate;background:radial-gradient(ellipse at top,#fff,#f1f1f1)}
-.illustration i,.thumb{background:url(/assets/products.webp) 0 0/300% 300%;aspect-ratio:1}
+.illustration i,.thumb{background:url(/assets/merchandise.webp) 0 0/300% 300%;aspect-ratio:1}
 .illustration i{width:36%;mix-blend-mode:multiply;transform:rotate(-20deg);border-radius:50%}
 .illustration i:last-child{background-position:50% 0;transform:rotate(17deg)}
 .art0 span{background:white;padding:24px;border:1px dashed #ccc;border-radius:12px;z-index:1;box-shadow:0 5px 16px #0001}
@@ -171,3 +171,11 @@ aside button>svg:last-child:not(:only-child){margin-left:auto;width:14px}
  .admin>.sheet[open],.sheet[open]>.paperReceipt{display:block!important;position:static;max-height:none;overflow:visible;box-shadow:none;margin:0;max-width:100%;padding:0;border:0;border-radius:0}
  .admin>.sheet[open]{width:100%}.sheet::backdrop{background:white}
 }
+
+.managedLink{display:flex;align-items:center;justify-content:center;gap:8px;background:#142621;color:#fff;border-radius:10px;padding:13px;margin:0 0 20px;font-weight:600}
+.managedLink:hover{background:#215842;color:white}
+.operator{width:min(1000px,92%);margin:36px auto;overflow-wrap:anywhere}
+.operator .record{display:grid;grid-template-columns:1fr 1fr}
+.operator .heading{margin-top:46px;flex-wrap:wrap}
+.operator .two{min-width:0}.operator input{min-width:0}
+@media(max-width:610px){.operator .record{grid-template-columns:1fr}.operator .heading{margin-top:22px}}

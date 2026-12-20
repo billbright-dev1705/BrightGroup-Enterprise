@@ -1,6 +1,8 @@
 import {useState,useEffect, type FormEvent} from 'react'
 import {createRoot} from 'react-dom/client'
 import {ArrowLeft,ArrowRight,Eye,EyeOff,LockKeyhole} from 'lucide-react'
+import {Managed} from './managed'
+import {Insights} from './insights'
 import {Admin} from './admin'
 
 const root=document.getElementById('merchant')!
@@ -93,7 +95,8 @@ function Access({available}:{available:boolean}){
    {!first&&<button className="bare back" onClick={()=>change(creating?'new':'login')} disabled={busy}><ArrowLeft/> Back</button>}
    <h1>{title}</h1>
    <p>{first?step==='new'?'Create a BillingSys account for your shop.':step==='reset'?'We’ll send a reset code by SMS.':'Continue to BillingSys':step==='mfa'&&factor.strategy==='totp'?'Enter the code from your authenticator app.':(password?'Mobile number ':'SMS sent to ')+'+91 ••• ••• '+number.slice(-4)}</p>
-   {!available&&<div className="notice">Merchant sign-in is awaiting activation. <a href="/admin/preview">Explore the admin preview</a></div>}
+   {!available&&<div className="notice">Phone signup is awaiting activation. <a href="/admin/preview">Explore the admin preview</a></div>}
+   {first&&<a className="managedLink" href="/billingsys/email">Log in with email <ArrowRight/></a>}
    <form onSubmit={submit} method="post" key={step}>
     {first?<label>Mobile number<div className="mobileField"><span>+91</span><input type="tel" autoComplete="tel-national" required value={phone} disabled={!available} maxLength={18} onChange={e=>setPhone(e.target.value)} placeholder="10-digit mobile number"/></div></label>:password?<>{step==='profile'&&<div className="two"><label>First name<input required maxLength={64} name="first" autoComplete="given-name"/></label><label>Last name<input required maxLength={64} name="last" autoComplete="family-name"/></label></div>}
     <label>{step==='password'?'Password':'Create a password'}<span className="secret"><input type={visible?'text':'password'} name="password" minLength={step==='password'?1:8} autoComplete={step==='password'?'current-password':'new-password'} required/><button type="button" className="bare" aria-label={visible?'Hide password':'Show password'} onClick={()=>show(!visible)}>{visible?<EyeOff/>:<Eye/>}</button></span></label>
@@ -111,7 +114,8 @@ function Access({available}:{available:boolean}){
 }
 const app=createRoot(root)
 async function boot(){
-  if(preview){app.render(<Admin preview api={api} logout={()=>location.assign('/brightbilling')}/>);return}
+  if(['/admin/managed','/admin/platform','/billingsys/email','/billingsys/owner'].includes(location.pathname)){app.render(<Managed/>);return}
+  if(preview){app.render(<><Admin preview api={api} logout={()=>location.assign('/brightbilling')}/><Insights/></>);return}
   const {key,host}=root.dataset
   if(!key||!host){if(location.pathname==='/admin'){location.replace('/billingsys');return}app.render(<Access available={false}/>);return}
   const script=document.createElement('script')

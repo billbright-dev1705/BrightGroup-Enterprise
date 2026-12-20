@@ -72,7 +72,7 @@ article .textLink{margin-top:12px}
 .registerBody{display:grid;grid-template-columns:59fr 41fr}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:1.6cqw;padding:2.5cqw;background:#f3f5f2}
 .tiles>div{border-radius:1.3cqw;background:white;padding-bottom:1cqw;font-weight:600;text-align:center;overflow:hidden}
-.pic{display:block;background:url(/assets/products.webp) no-repeat 0 0 / 300% 300%;width:100%;aspect-ratio:1}
+.pic{display:block;background:url(/assets/merchandise.webp) no-repeat 0 0 / 300% 300%;width:100%;aspect-ratio:1}
 .tiles .pic{margin-bottom:.8cqw}
 .pic1{background-position:50% 0}.pic2{background-position:100% 0}.pic3{background-position:0 50%}.pic4{background-position:50% 50%}.pic5{background-position:100% 50%}.pic6{background-position:0 100%}.pic7{background-position:50% 100%}.pic8{background-position:100% 100%}
 .order{padding:2.5cqw;display:flex;flex-direction:column;font-size:2.4cqw;gap:1.6cqw}
@@ -212,3 +212,12 @@ dialog input{margin-top:8px}
   body:has(#receipt[open]) #receipt::backdrop{background:white}
   body:has(#receipt[open]) :is(header,footer,.jump,.pos>:not(#receipt),main>section:not(#interactive-counter),#interactive-counter>.wrap>h2,#interactive-counter>.wrap>p,#receipt .actions){display:none}
 }
+
+.industry{display:grid;grid-template-columns:1.25fr 1fr;gap:6%;padding-block:64px;align-items:center}
+.industry h2{font-size:clamp(36px,4vw,64px)}
+.industry p{margin:16px 0}
+.industry article{border-radius:24px;padding:clamp(22px,4vw,48px);background:#e6f6ec}
+.industry article h3{font-size:clamp(22px,2vw,32px);margin:18px 0}
+.industry .filters button[aria-pressed=true]{background:#093e30;color:white}
+.industry .filters button{cursor:pointer}
+@media(max-width:800px){.industry{grid-template-columns:1fr;gap:12px;padding-block:34px}}

@@ -1,7 +1,8 @@
 import {useEffect,useState,useRef, type ReactNode,type FormEvent} from 'react'
 import {Home,ShoppingBag,Tag,Users,Gauge,BadgePercent,Files,Globe2,ChartColumn,Settings as Gear,Search,Store,Bot,LockKeyhole,PanelLeft,ChevronRight,LogOut,Plus,Minus,Printer,X,ArrowRight,CreditCard,ReceiptText,Package,WalletCards,ShoppingBasket,Download,Menu,ScanBarcode} from 'lucide-react'
-import {apply,initial,quote,type Kind,type Custom,type Row,type Sale,type Receipt,type State,type Command,type Settings,type Summary} from '../lib/retail.mjs'
+import {apply,initial,sampleStore,quote,type Kind,type Custom,type Row,type Sale,type Receipt,type State,type Command,type Settings,type Summary} from '../lib/retail.mjs'
 
+import {industries,profileFor} from '../lib/industries.mjs'
 const navigation=[
  ['Home',Home],['Orders',ShoppingBag],['Products',Tag],['Customers',Users],['Growth',Gauge],
  ['Discounts',BadgePercent],['Content',Files],['Markets',Globe2],['Analytics',ChartColumn],
@@ -25,12 +26,7 @@ const value=(rows:Receipt[])=>rows.reduce((n,r)=>n+r.total,0)
 const deal=(r:Row)=>r.kind==='Fixed'?cash(r.value):r.value/100+'%'
 const active=(r:Row)=>!r.archived
 const current=()=>navigation.find(([p])=>p.toLowerCase().replaceAll(' ','-')===location.hash.slice(1))?.[0]||'Home'
-const seed=()=>{
- let s=initial()
- const examples=[['Croissant',90],['Cappuccino',120],['Brownie',80],['Iced latte',140],['Muffin',75],['Cookie',45]] as const
- for(const [i,[name,price]] of examples.entries())s=apply(s,{action:'save',section:'products',data:{sku:'DEMO00'+(i+1),name,price:price*100,stock:24,category:i===1||i===3?'Drinks':'Bakery'}},'item'+i,'').state
- return s
-}
+const seed=()=>sampleStore(new URLSearchParams(location.search).get('industry')||'')
 function download(rows:(string|number)[][],name:string){
  const csv=rows.map(row=>row.map(v=>'"'+(typeof v==='string'&&/^\s*[=+@-]/.test(v)?"'":'')+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')
  const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8;'}))
@@ -74,7 +70,9 @@ function SettingsForm({s,save,busy}:{s:Settings,save:(x:Settings)=>void,busy:boo
  const field=(key:'name'|'address'|'phone'|'footer'|'prefix',label:string,max:number)=><label>{label}<input maxLength={max} value={v[key]} required={key==='name'||key==='prefix'} onChange={e=>set({...v,[key]:e.target.value})}/></label>
  const sample={shop:v,number:v.prefix+'-00001',method:v.methods[0],created:new Date().toISOString(),lines:[{name:'Sample item',sku:'SKU001',price:10000,qty:2,id:'example'}],subtotal:20000,total:20000,reduction:0,id:'sample'}
  return <div className="posLayout"><form className="panel form" onSubmit={e=>{e.preventDefault();save(v)}}>
- <h2>Store details</h2>{field('name','Store name',80)}{field('address','Address',240)}{field('phone','Contact mobile',16)}
+ <h2>Store details</h2>
+ <label>Industry<select value={v.industry||industries[0][0]} onChange={e=>set({...v,industry:e.target.value})}>{industries.map(([name])=><option key={name}>{name}</option>)}</select></label>
+ <small>{profileFor(v.industry)[3]}</small>{field('name','Store name',80)}{field('address','Address',240)}{field('phone','Contact mobile',16)}
  <div className="two"><label>Currency<input readOnly value="INR · India"/></label><label>Low stock alert<input type="number" min={0} max={10000} value={v.threshold} onChange={e=>set({...v,threshold:Number(e.target.value)})}/></label></div>
  <hr/><h2>Receipt builder</h2>
  <div className="two">{field('prefix','Receipt prefix',8)}<label>Paper width<select value={v.width} onChange={e=>set({...v,width:e.target.value})}><option>58 mm</option><option>80 mm</option><option>A4</option></select></label></div>
@@ -85,9 +83,9 @@ function SettingsForm({s,save,busy}:{s:Settings,save:(x:Settings)=>void,busy:boo
  <button className="primary" disabled={busy||!v.methods.length}>Save settings</button></form>
  <div className="panel previewPane"><h2>Receipt preview</h2><Paper r={sample} preview/></div></div>
 }
-type Props={preview:boolean,api:(x:object)=>Promise<any>,logout:()=>void}
+type Props={testing?:boolean,preview:boolean,api:(x:object)=>Promise<any>,logout:()=>void}
 type Popup={type:'edit',section:Kind,row?:Row}|{type:'receipt'|'refund',order:Receipt}|{type:'search'|'custom'}
-export function Admin({preview,api,logout}:Props){
+export function Admin({testing=false,preview,api,logout}:Props){
  const [page,setPage]=useState<Page>(current),[s,setState]=useState<State>(preview?seed:initial)
  const [version,setVersion]=useState(0),[orders,setOrders]=useState<Receipt[]>([])
  const [busy,wait]=useState(false),[ready,setReady]=useState(preview),[error,warn]=useState(''),[message,say]=useState('')
@@ -163,7 +161,7 @@ export function Admin({preview,api,logout}:Props){
  const empty=(text:string)=><div className="empty"><ShoppingBasket/><p>{text}</p></div>
  function history(rows:Receipt[]){
    return <div className="history">{rows.length?rows.map(r=><button key={r.id} className="record" onClick={()=>pop({type:'receipt',order:r})}>
-    <div><b>{r.number} · {r.customer?.name||'Walk-in'}</b><small>{date(r.created)} · {r.method}</small>{r.tags&&<small>{r.tags}</small>}</div>
+    <div><b>{r.number} · {r.customer?.name||'Walk-in'}</b><small>{date(r.created)} · {r.method}</small>{r.reference&&<small>{r.referenceLabel} · {r.reference}</small>}{r.tags&&<small>{r.tags}</small>}</div>
     <span className="badge">{r.ref?'Return':s.returns.includes(r.id)?'Returned':'Paid'}</span><strong>{cash(r.total)}</strong><ChevronRight/>
    </button>):empty('No matching receipts.')}</div>
  }
@@ -207,12 +205,12 @@ export function Admin({preview,api,logout}:Props){
  }
  function ordersPage(){
    return <>{heading('Orders',<button className="primary" onClick={()=>go('Point of sale')}><Plus/>New order</button>)}
-     {s.drafts.length>0&&<section className="panel"><h2>Drafts</h2>{s.drafts.map(d=><div key={d.id} className="record"><div>{d.customer?.name||'Walk-in'}<small>{date(d.created)}</small>{d.tags&&<small>{d.tags}</small>}</div><b>{cash(d.total)}</b>
-     <button disabled={!!cart.lines.length} onClick={()=>{update({draft:d.id,note:d.note,tags:d.tags,lines:d.lines.map(l=>l.custom?l:{id:l.id,qty:l.qty}),customer:d.customer?.id,discount:d.discount?.id,campaign:d.campaign?.id,market:d.market?.id});go('Point of sale')}}>Resume</button>
+     {s.drafts.length>0&&<section className="panel"><h2>Drafts</h2>{s.drafts.map(d=><div key={d.id} className="record"><div>{d.customer?.name||'Walk-in'}<small>{date(d.created)}</small>{d.reference&&<small>{d.referenceLabel} · {d.reference}</small>}{d.tags&&<small>{d.tags}</small>}</div><b>{cash(d.total)}</b>
+     <button disabled={!!cart.lines.length} onClick={()=>{update({draft:d.id,reference:d.reference,note:d.note,tags:d.tags,lines:d.lines.map(l=>l.custom?l:{id:l.id,qty:l.qty}),customer:d.customer?.id,discount:d.discount?.id,campaign:d.campaign?.id,market:d.market?.id});go('Point of sale')}}>Resume</button>
      <button disabled={busy||cart.draft===d.id} onClick={()=>save({action:'dropDraft',data:{id:d.id}})}>Discard</button></div>)}
      {!!cart.lines.length&&<p>Finish or clear the open sale before resuming another draft.</p>}</section>}
      <section className="panel"><div className="tools">{tableSearch('Find receipt, customer, item or tag')}<select aria-label="Order status" value={filter} onChange={e=>choose(e.target.value)}><option>All</option><option>Paid</option><option>Returns</option></select></div>
-     {history(orders.filter(r=>matches(r.number,r.tags,r.note,r.customer?.name,r.method,r.lines.map(l=>l.name).join(' '))&&(filter==='All'||(filter==='Returns'?r.ref:!r.ref&&!s.returns.includes(r.id)))))}</section></>
+     {history(orders.filter(r=>matches(r.number,r.reference,r.tags,r.note,r.customer?.name,r.method,r.lines.map(l=>l.name).join(' '))&&(filter==='All'||(filter==='Returns'?r.ref:!r.ref&&!s.returns.includes(r.id)))))}</section></>
  }
  function analytics(){
    const start=day(new Date(Date.now()-(Number(days)-1)*86400000).toISOString())
@@ -221,13 +219,14 @@ export function Admin({preview,api,logout}:Props){
    const totals=new Map<string,number>()
    for(const r of rows)for(const l of r.lines)totals.set(l.name,(totals.get(l.name)||0)+l.qty*(r.ref?-1:1))
    return <>{heading('Analytics',<><select aria-label="Report period" value={days} onChange={e=>period(e.target.value)}><option value="1">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="0">All time</option></select>
-   <button disabled={!rows.length} onClick={()=>download([['Receipt','Timestamp UTC','Payment','Subtotal INR','Discount INR','Net INR','Market','Campaign'],...rows.map(r=>[r.number,r.created,r.method,r.subtotal/100,r.reduction/100,r.total/100,r.market?.name||'',r.campaign?.name||''])],'billingsys-sales')}><Download/>Export CSV</button></>)}
+   <button disabled={!rows.length} onClick={()=>download([['Receipt','Timestamp UTC','Payment','Subtotal INR','Discount INR','Net INR','Market','Campaign','Reference type','Reference'],...rows.map(r=>[r.number,r.created,r.method,r.subtotal/100,r.reduction/100,r.total/100,r.market?.name||'',r.campaign?.name||'',r.referenceLabel||'',r.reference||''])],'billingsys-sales')}><Download/>Export CSV</button></>)}
    <div className="metrics">{metric('Net sales',cash(value(rows)))}{metric('Orders',sales.length)}{metric('Refunds',cash(-value(rows.filter(r=>r.ref))))}</div>
    <div className="two"><section className="panel"><h2>Payment breakdown</h2>{['Cash','UPI','Card'].map(m=><div className="record" key={m}>{m}<b>{cash(value(rows.filter(r=>r.method===m)))}</b></div>)}</section>
    <section className="panel"><h2>Net units by product</h2>{totals.size?[...totals].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([name,n])=><div className="record" key={name}>{name}<b>{n}</b></div>):<p>No sales yet.</p>}</section></div>
    <section className="panel"><h2>Daily net sales · IST</h2>{[...new Set(rows.map(r=>day(r.created)))].map(d=><div className="record" key={d}>{d}<b>{cash(value(rows.filter(r=>day(r.created)===d)))}</b></div>)}{!rows.length&&<p>No transactions in this period.</p>}</section></>
  }
  function counter(){
+   const [industry,fieldName,hint]=profileFor(store.industry)
    let summary:Summary|undefined,issue=''
    if(cart.lines.length)try{summary=quote(s,cart)}catch(e){issue=(e as Error).message}
    function adjust(item:Row|Custom,delta:number){
@@ -241,7 +240,7 @@ export function Admin({preview,api,logout}:Props){
    const link=(field:'customer'|'discount'|'market'|'campaign',k:Kind,label:string)=><label>{label}<select value={cart[field]||''} onChange={e=>update({...cart,[field]:e.target.value})}><option value="">{field==='customer'?'Walk-in':'None'}</option>{s[k].filter(active).map(r=><option key={r.id} value={r.id}>{r.name}{k==='discounts'?' · '+deal(r):''}</option>)}</select></label>
    return <>{heading('Point of sale',<button onClick={()=>action('products')}>Add product</button>)}
     <div className="posLayout"><div><form onSubmit={e=>{e.preventDefault();const item=items.find(r=>r.sku.toLowerCase()===term)||items[0];if(term&&item){adjust(item,1);query('')}}}>{tableSearch('Scan SKU or search products')}</form>
-    <button className="customLine" disabled={busy||cart.lines.length>=100} onClick={()=>{warn('');pop({type:'custom'})}}><Plus/>Custom item</button>
+    <button className="customLine" disabled={busy||cart.lines.length>=100} onClick={()=>{warn('');pop({type:'custom'})}}><Plus/>Custom item</button> <button className="link" onClick={()=>go('Settings')}>{industry} · Change</button>
     <div className="itemGrid">{items.map(r=><button key={r.id} disabled={!r.stock} onClick={()=>adjust(r,1)}><div className={'thumb '+(r.id.startsWith('item')?'sample'+r.id.slice(-1):'')}>{!r.id.startsWith('item')&&<Package/>}</div><b>{r.name}</b><span>{cash(r.price)}</span><small>{r.stock} available</small></button>)}</div>
     {!items.length&&empty('No matching products. Add a product or a custom item.')}</div>
     <section className="panel cartBox"><div className="spread"><h2>Current sale</h2><button onClick={()=>update({lines:[]})}>Clear</button></div>
@@ -249,6 +248,7 @@ export function Admin({preview,api,logout}:Props){
       <button aria-label={'Remove one '+item.name} onClick={()=>adjust(item,-1)}><Minus/></button>{l.qty}<button aria-label={'Add one '+item.name} onClick={()=>adjust(item,1)}><Plus/></button></div>})}
     {!cart.lines.length&&empty('Select a product or add a custom item.')}
     <div className="two">{link('customer','customers','Customer')}{link('discount','discounts','Discount')}{link('market','markets','Market')}{link('campaign','campaigns','Campaign')}</div>
+    <label>{fieldName}<input maxLength={100} value={cart.reference||''} placeholder={hint} onChange={e=>update({...cart,reference:e.target.value})}/></label>
     <div className="orderExtras"><button className="link" onClick={()=>action('customers')}><Plus/>New customer</button>
     <details><summary>Notes and tags{cart.note||cart.tags?' •':''}</summary>
       <label>Private note<textarea maxLength={500} value={cart.note||''} placeholder="Only visible to your shop" onChange={e=>update({...cart,note:e.target.value})}/></label>
@@ -258,7 +258,7 @@ export function Admin({preview,api,logout}:Props){
     {issue&&<div role="alert">{issue}</div>}
     {!!summary?.reduction&&<div className="spread">Discount <b>−{cash(summary.reduction)}</b></div>}
     <div className="spread grand">Total <strong>{cash(summary?.total||0)}</strong></div>
-    <label className="check"><input type="checkbox" checked={paid} onChange={e=>confirm(e.target.checked)}/>{preview?'Simulate payment received':'I confirmed payment separately.'}</label>
+    <label className="check"><input type="checkbox" checked={paid} onChange={e=>confirm(e.target.checked)}/>{preview||testing?'Simulate payment received':'I confirmed payment separately.'}</label>
     <div className="tools"><button disabled={busy||!summary} onClick={()=>save({action:'draft',data:cart})}>Save draft</button>
     <button className="primary" disabled={busy||!paid||!summary} onClick={()=>save({action:'sale',data:{...cart,method,total:summary!.total,confirmed:paid}})}>Record sale <ArrowRight/></button></div>
     <p>Non-GST receipts only. No funds are collected.</p></section></div></>
@@ -267,7 +267,7 @@ export function Admin({preview,api,logout}:Props){
    const find=(t:string)=>t.toLowerCase().includes(search.toLowerCase().trim())
    const links=navigation.filter(([p])=>find(p))
    const records=(Object.keys(labels) as Kind[]).flatMap(k=>s[k].filter(r=>find(r.name+' '+(r.sku||''))).slice(0,4).map(r=>({k,r})))
-   const bills=orders.filter(o=>find([o.number,o.customer?.name,o.tags,o.note,...o.lines.map(l=>l.name)].join(' '))).slice(0,6)
+   const bills=orders.filter(o=>find([o.number,o.reference,o.customer?.name,o.tags,o.note,...o.lines.map(l=>l.name)].join(' '))).slice(0,6)
    return <><input autoFocus placeholder="Search BillingSys" aria-label="Search BillingSys" value={search} onChange={e=>searchAll(e.target.value)}/>
     <div className="results">{links.map(([p,I])=><button key={p} onClick={()=>go(p)}><I/>{p}</button>)}
      {records.map(({k,r})=><button key={r.id} onClick={()=>action(k,r)}>{r.name}<small>{labels[k]}</small></button>)}
@@ -301,7 +301,7 @@ export function Admin({preview,api,logout}:Props){
   </aside>
   <main className="desk">
     <div className="topLine"><button className="bare mobileNav" aria-label="Open navigation" onClick={()=>menu(true)}><Menu/></button>
-     <span className="dot"/>{preview?'Preview · Changes reset on reload':busy?'Saving…':!ready?'BillingSys':products.some(p=>p.stock)?'Ready to bill':'Add stock to start billing'}
+     <span className="dot"/>{testing?'Test shop · Saved separately':preview?'Preview · Changes reset on reload':busy?'Saving…':!ready?'BillingSys':products.some(p=>p.stock)?'Ready to bill':'Add stock to start billing'}
      {preview?<a href="/billingsys/create">Get started <ArrowRight/></a>:<button className="bare" onClick={logout}>Log out</button>}</div>
     <div className={'content '+(page==='Home'?'home':'')}>
     {!popup&&errorBox}
@@ -331,14 +331,14 @@ export function Admin({preview,api,logout}:Props){
     {editFields(popup.section,popup.row)}
     <button className="primary" disabled={busy}>Save {labels[popup.section]}</button></form>
     {popup.section==='customers'&&popup.row&&<><h3>Purchase history</h3>{history(related('customers',popup.row.id))}</>}</>}
-   {popup.type==='receipt'&&<><Paper r={popup.order} preview={preview}/>{popup.order.note&&<p className="orderMeta"><b>Private note</b> {popup.order.note}</p>}{popup.order.tags&&<p className="orderMeta"><b>Tags</b> {popup.order.tags}</p>}<div className="tools">
+   {popup.type==='receipt'&&<><Paper r={popup.order} preview={preview||testing}/>{popup.order.reference&&<p className="orderMeta"><b>{popup.order.referenceLabel}</b> {popup.order.reference}</p>}{popup.order.note&&<p className="orderMeta"><b>Private note</b> {popup.order.note}</p>}{popup.order.tags&&<p className="orderMeta"><b>Tags</b> {popup.order.tags}</p>}<div className="tools">
     <button className="primary" onClick={()=>window.print()}><Printer/>Print / PDF</button>
     {!popup.order.ref&&!s.returns.includes(popup.order.id)&&<button onClick={()=>pop({...popup,type:'refund'})}>Return order</button>}
     <button onClick={close}>Done</button></div></>}
    {popup.type==='refund'&&<form className="form" onSubmit={e=>{e.preventDefault();save({action:'return',data:{id:popup.order.id,confirmed:true,reason:new FormData(e.currentTarget).get('reason')}})}}>
     <p>Restock catalogue items from {popup.order.number} and record a refund of {cash(popup.order.total)}. This cannot be undone. No funds will be transferred.</p>
     <label>Reason<input name="reason" required maxLength={200}/></label>
-    <label className="check"><input required type="checkbox"/>{preview?'Simulate a full refund':'I have already refunded the customer.'}</label>
+    <label className="check"><input required type="checkbox"/>{preview||testing?'Simulate a full refund':'I have already refunded the customer.'}</label>
     <button className="primary" disabled={busy}>Record return</button></form>}
   </Modal>}
  </div>

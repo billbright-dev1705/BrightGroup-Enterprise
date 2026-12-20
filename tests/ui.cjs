@@ -11,6 +11,7 @@ const item={id:"00000000-0000-4000-8000-000000000001",sku:"ABC",name:"Brownie",p
 await pg.route('**/*',async r=>{
  let u=new URL(r.request().url()),p=u.pathname;
  if(u.hostname!=="local.test")return r.abort();
+ if(p==='/_vercel/insights/script.js')return r.fulfill({contentType:'application/javascript',body:''})
  if(p==="/api/v1/workspace"){
  let {action,data}=r.request().postDataJSON();posted.push(action);
  return r.fulfill({json:({session:{full_name:'Test',username:'test',role:'admin',organization:'Fictional Store',billing:true,desk:true},directory:[],counter:{items:[item],receipts:[],name:'Fictional Store',admin:true},desk:{tickets:[{id:item.id,number:'BGAMC-2627-0001',customer:'Example',subject:'Printer <i>test</i>',status:'Assigned',priority:'P2',notes:[],technician:'Sam'}],roster:['Sam'],admin:true},sale:{number:22,lines:[{...item,qty:1}],payment_method:'Cash',total_paise:8800,created_at:new Date().toISOString()}})[action]||{}});
@@ -27,12 +28,12 @@ for(const w of [1440,390,320,768,1024]){
  width=w;await pg.setViewportSize({width,height:850});
  for(const p of paths){await go(p);await check();if(process.env.SHOTS&&['/','/brightbilling','/brightdesk','/apps/billing/'].includes(p)&&[390,1440].includes(w))await pg.screenshot({path:process.env.SHOTS+'/'+(p.replaceAll('/','')||'home')+w+'.png'});
  if(p==='/brightbilling'){
-   await pg.getByRole("button",{name:'One more croissant'}).click()
-   assert.match(await pg.getAttribute('.order a','href'),/croissants=3/)
-   await pg.getByRole("button",{name:/Add Brownie/}).click()
+   await pg.getByRole("button",{name:'One more journal'}).click()
+   assert.match(await pg.getAttribute('.order a','href'),/quantity=3/)
+   await pg.getByRole("button",{name:/Add Mug/}).click()
    if(width<690)assert(await pg.isVisible('.jump'))
    assert.match(await pg.textContent('#sample-total'),/380/)
-   await pg.getByRole("button",{name:'Decrease Croissant'}).click()
+   await pg.getByRole("button",{name:'Decrease Journal'}).click()
    await pg.fill('.cart input','20.25')
    await pg.click('#complete')
    assert.match(await pg.textContent('#receipt-content'),/269.75/)
@@ -53,7 +54,7 @@ for(const w of [1440,390,320,768,1024]){
  if(p==='/apps/amc/'){await pg.click('#new');await pg.waitForSelector('#modal[open]');await check();await pg.keyboard.press('Escape');await pg.click('#view td button');await check()}
  }
 }
-await go('/apps/billing/?croissants=3')
+await go('/apps/billing/?quantity=3')
 await pg.waitForFunction(()=>document.getElementById('sample-total').innerText.includes('390'))
 assert(!posted.includes('ticket'))
 console.log("tested layouts",paths.length*5,JSON.stringify(errors).slice(0,2400));if(errors.length)process.exitCode=1

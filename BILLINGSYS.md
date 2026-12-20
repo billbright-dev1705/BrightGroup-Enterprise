@@ -1,6 +1,6 @@
 # BillingSys merchant release
 
-The new shop owner routes are independent of employee sign-in. Existing employee records and tickets are never linked automatically. A verified Clerk user controls only the shop keyed to that user ID. Online Store, Agentic and WhatsApp authentication are disabled. This release records external payments and full returns in INR. It does not process funds or generate GST tax invoices.
+The shop owner routes are independent of employee sign-in. Existing employee records and tickets are never linked automatically. A verified Clerk user controls only the shop keyed to that user ID. Online Store, Agentic and WhatsApp authentication are disabled. This release records external payments and full returns in INR. It does not process funds or generate GST tax invoices.
 
 ## Routes
 
@@ -9,7 +9,17 @@ The new shop owner routes are independent of employee sign-in. Existing employee
 - /employees.html and /counter.html remain the staff tools.
 - /api/billingsys returns the application shell on GET. JSON POST requires the configured Origin. The only public action is the rate-limited phone availability check.
 
-## Activation
+## Managed email access
+
+The live merchant login is /billingsys/email. Supabase validates credentials, then a server-only membership check gates shop access. A test membership receives sample stock and saves separate practice receipts. Ordinary merchants start empty. A test session cannot use account administration. Each managed session expires within an hour. Set BILLINGSYS_EMAIL_DISABLED=true and redeploy to stop managed access.
+
+An operator requests an email link from /billingsys/owner. Allow only the exact callback in Supabase Authentication URL Configuration. A confirmed user, an email OTP session and an entry in the private operator allowlist are all required. Removing the allowlist entry blocks subsequent operator calls. Operators can provision individual shops and see sign-in totals and the latest 100 accounts in /admin/platform. Verify each recipient before creating an account and deliver credentials separately. No invitations are sent by the create form. For managed accounts, password support is administered through Supabase.
+
+Public pages and /admin/preview use Vercel Web Analytics with query strings and fragments removed. Private access, account administration and merchant records are excluded. Account activity comes from server logins, independently from analytics.
+
+Choose an industry in Settings to label the order reference. Saved receipts preserve the label. References are searchable and included in sales CSV exports. No automatic shipping, production scheduling, licence delivery or marketplace integration is implied.
+
+## Clerk phone activation
 
 1. Use a dedicated Clerk application. Enable phone as the required identifier, SMS verification for India, first and last name, passwords and password recovery. Set email to optional. Enable bot protection and test the challenge. Check SMS delivery and fees with a controlled test number. Use a live Clerk instance and configure its domain for production.
 2. Apply the billingsys_owner migration once to the BGOC project. The backend uses private tables through service-only RPCs. No browser code receives the database secret.

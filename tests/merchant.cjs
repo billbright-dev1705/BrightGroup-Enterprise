@@ -24,6 +24,7 @@ await page.route('**/*',async r=>{
    if(data.action==='check'){assert.deepEqual(Object.keys(data).sort(),['action','phone']);return r.fulfill({json:{exists:data.phone.endsWith('1111')}})}
    return r.fulfill({json:{state:initial(),version:0,history:[]}})
  }
+ if(p==='/_vercel/insights/script.js')return r.fulfill({contentType:'application/javascript',body:''})
  if(p.startsWith('/npm/'))return r.fulfill({body:fixture,contentType:'application/javascript'})
  if(p.startsWith('/admin')||p.startsWith('/billingsys'))return r.fulfill({headers:shell.headers,body:simulate?shell.body.replace('data-key="" data-host=""','data-key="test" data-host="https://local.test"'):shell.body})
  return r.fulfill({path:'public'+p})
@@ -98,6 +99,10 @@ for(const w of [320,390,768,1024,1440]){
    if(w===390&&name==='Home')await shot('merchantMobile')
  }
 }
+await go('/admin/preview?industry=Manufacturing#point-of-sale')
+await page.getByLabel('Batch number').fill('A101')
+await go('/billingsys/email');await page.getByLabel('Email address').waitFor()
+await go('/billingsys/owner');await btn('Send sign-in link').waitFor()
 simulate=true
 await go('/billingsys/create')
 const phone=page.getByPlaceholder('10-digit mobile number')
