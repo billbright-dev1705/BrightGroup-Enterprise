@@ -11,6 +11,8 @@ The shop owner routes are independent of employee sign-in. Existing employee rec
 
 ## Managed email access
 
+For the BrightGroup-Enterprise database, configure BILLINGSYS_SUPABASE_SECRET as a sensitive production-only variable. An optional BILLINGSYS_SUPABASE_PUBLISHABLE must be from the same project. These settings take precedence over the general Vercel integration. Never copy production keys into a preview.
+
 The live merchant login is /billingsys/email. Supabase validates credentials, then a server-only membership check gates shop access. A test membership receives sample stock and saves separate practice receipts. Ordinary merchants start empty. A test session cannot use account administration. Each managed session expires within an hour. Set BILLINGSYS_EMAIL_DISABLED=true and redeploy to stop managed access.
 
 An operator requests an email link from /billingsys/owner. Allow only the exact callback in Supabase Authentication URL Configuration. A confirmed user, an email OTP session and an entry in the private operator allowlist are all required. Removing the allowlist entry blocks subsequent operator calls. Operators can provision individual shops and see sign-in totals and the latest 100 accounts in /admin/platform. Verify each recipient before creating an account and deliver credentials separately. No invitations are sent by the create form. For managed accounts, password support is administered through Supabase.

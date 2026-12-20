@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
-import {managed} from '../api/billingsys.mjs'
-import {sampleStore,quote} from '../lib/retail.mjs'
+import {managed,config} from '../api/billingsys.mjs'
+import {apply,sampleStore,quote} from '../lib/retail.mjs'
 import {industries} from '../lib/industries.mjs'
 
 test('Every industry keeps the selected reference in the order snapshot',()=>{
@@ -46,4 +46,27 @@ test('Managed sessions are restricted to their role and never trust client IDs',
  assert.deepEqual(await invoke(user),{created:true})
  await invoke({action:'logout'})
  await assert.rejects(invoke({action:'session'}),{status:401})
+})
+
+test('An unrelated integration never supplies a paired key to the BillingSys database',()=>{
+ const env={SUPABASE_PROJECT_REF:'unrelated',SUPABASE_SECRET_KEY:'unrelated',SUPABASE_ANON_KEY:'legacy'}
+ assert.equal(config(env).matchesDb,false)
+ const local=config({...env,BILLINGSYS_SUPABASE_SECRET:'sb_secret_fixture'})
+ assert.equal(local.matchesDb,true)
+ assert.equal(local.db,'sb_secret_fixture')
+ assert.equal(local.authKey,local.db)
+})
+
+test('Untracked items sell and return without stock movements, ignoring cart overrides',()=>{
+ const s=sampleStore('Digital seller')
+ const row=s.products[0]
+ row.stock=0
+ const data={lines:[{id:row.id,qty:3,unlimited:true}],confirmed:true,total:3*row.price,method:'Cash'}
+ assert.throws(()=>quote(s,data))
+ row.unlimited=true
+ const {state,receipt}=apply(s,{action:'sale',data},'sale','now')
+ assert.equal(state.products[0].stock,0)
+ state.products[0].unlimited=false
+ const ret=apply(state,{action:'return',data:{id:'sale',confirmed:true,reason:'test'}},'r','now',receipt)
+ assert.equal(ret.state.products[0].stock,0)
 })

@@ -53,11 +53,12 @@ function Modal({title,close,children}:{title:string,close:()=>void,children:Reac
    <div className="spread"><h2>{title}</h2><button className="bare" onClick={close} aria-label="Close"><X/></button></div>{children}
  </dialog>
 }
-function editFields(k:Kind,r?:Row){
+function editFields(k:Kind,r?:Row,industry?:string){
  return <>
  <label>{k==='discounts'?'Discount code':k==='notes'?'Title':'Name'}<input name="name" required maxLength={100} defaultValue={r?.name}/></label>
  {k==='products'&&<><label>SKU or barcode<input name="sku" required maxLength={48} defaultValue={r?.sku}/></label>
  <div className="two"><label>Price (₹)<input type="number" min=".01" max="1000000" step=".01" name="price" required defaultValue={r?r.price/100:''}/></label><label>Units in stock<input name="stock" required type="number" min="0" max="1000000" defaultValue={r?.stock??0}/></label></div>
+ <label className="check"><input type="checkbox" name="unlimited" defaultChecked={r?!!r.unlimited:industry==='Digital seller'}/>Skip stock tracking for digital goods or services</label>
  <label>Category<input name="category" maxLength={60} defaultValue={r?.category}/></label></>}
  {k==='customers'&&<><label>Mobile number<input type="tel" name="phone" maxLength={16} defaultValue={r?.phone}/></label>
  <label>Email<input name="email" type="email" maxLength={150} defaultValue={r?.email}/></label><label>Company<input name="company" maxLength={100} defaultValue={r?.company}/></label></>}
@@ -150,10 +151,10 @@ export function Admin({testing=false,preview,api,logout}:Props){
    e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget))
    const data:Record<string,unknown>={...d,id:row?.id}
    for(const k of ['price','value'])if(k in d)data[k]=Math.round(Number(d[k])*100)
-   if('stock' in d)data.stock=Number(d.stock)
+   if('stock' in d){data.stock=Number(d.stock);data.unlimited=d.unlimited==='on'}
    save({action:'save',section,data})
  }
- const products=s.products.filter(active),low=products.filter(p=>p.stock<=store.threshold)
+ const products=s.products.filter(active),low=products.filter(p=>!p.unlimited&&p.stock<=store.threshold)
  const metric=(name:string,v:ReactNode)=><div className="metric"><p>{name}</p><strong>{v}</strong></div>
  const related=(k:Kind,id:string)=>orders.filter(r=>k==='markets'?r.market?.id===id:k==='campaigns'?r.campaign?.id===id:k==='customers'?r.customer?.id===id:r.discount?.id===id)
  const today=orders.filter(r=>day(r.created)===day(new Date().toISOString()))
@@ -187,7 +188,7 @@ export function Admin({testing=false,preview,api,logout}:Props){
  }
  function directory(k:Kind){
    const rows=s[k].filter(r=>(filter==='Archived'?r.archived:!r.archived)&&matches(r.name,r.sku,r.category,r.phone,r.email,r.company,r.description)&&
-      (filter!=='Low stock'||r.stock<=store.threshold)&&(filter!=='Repeat buyers'||related(k,r.id).filter(o=>!o.ref&&!s.returns.includes(o.id)).length>1))
+      (filter!=='Low stock'||!r.unlimited&&r.stock<=store.threshold)&&(filter!=='Repeat buyers'||related(k,r.id).filter(o=>!o.ref&&!s.returns.includes(o.id)).length>1))
    function exportRows(){
      const keys=Object.keys(rows[0]).filter(x=>!['id','archived'].includes(x)) as (keyof Row)[]
      download([keys.map(x=>x==='price'?'price INR':x),...rows.map(r=>keys.map(x=>x==='price'||x==='value'?Number(r[x])/100:String(r[x])))],k)
@@ -199,13 +200,13 @@ export function Admin({testing=false,preview,api,logout}:Props){
     <select aria-label="Filter view" value={filter} onChange={e=>choose(e.target.value)}><option>All</option>{k==='products'&&<option>Low stock</option>}{k==='customers'&&<option>Repeat buyers</option>}<option>Archived</option></select></div>
     {rows.length?rows.map(r=><div key={r.id} className="record">
       <button className="rowName" onClick={()=>action(k,r)}><b>{r.name}</b><small>{k==='products'?r.sku+' · '+(r.category||'Uncategorised'):k==='customers'?[r.company,r.phone,r.email].filter(Boolean).join(' · '):k==='discounts'?deal(r)+' off':r.description}</small></button>
-      {k==='products'?<><span className={r.stock<=store.threshold?'badge low':'badge'}>{r.stock} in stock</span><strong>{cash(r.price)}</strong></>:k==='notes'?<button disabled={r.archived||r.description.length>200} title="Footers can have up to 200 characters" onClick={()=>save({action:'settings',data:{...store,footer:r.description}})}>Use as footer</button>:<span>{cash(value(related(k,r.id)))} sales</span>}
+      {k==='products'?<><span className={!r.unlimited&&r.stock<=store.threshold?'badge low':'badge'}>{r.unlimited?'Untracked':r.stock+' in stock'}</span><strong>{cash(r.price)}</strong></>:k==='notes'?<button disabled={r.archived||r.description.length>200} title="Footers can have up to 200 characters" onClick={()=>save({action:'settings',data:{...store,footer:r.description}})}>Use as footer</button>:<span>{cash(value(related(k,r.id)))} sales</span>}
       <button onClick={()=>action(k,r)}>Edit</button><button disabled={busy} onClick={()=>save({action:'archive',section:k,data:{id:r.id}})}>{r.archived?'Restore':'Archive'}</button>
     </div>):empty('No '+labels[k]+' records in this view.')}</section></>
  }
  function ordersPage(){
    return <>{heading('Orders',<button className="primary" onClick={()=>go('Point of sale')}><Plus/>New order</button>)}
-     {s.drafts.length>0&&<section className="panel"><h2>Drafts</h2>{s.drafts.map(d=><div key={d.id} className="record"><div>{d.customer?.name||'Walk-in'}<small>{date(d.created)}</small>{d.reference&&<small>{d.referenceLabel} · {d.reference}</small>}{d.tags&&<small>{d.tags}</small>}</div><b>{cash(d.total)}</b>
+     {s.drafts.length>0&&<section className="panel"><h2>Drafts</h2>{tableSearch('Search drafts and receipts')}{s.drafts.filter(d=>matches(d.reference,d.tags,d.note,d.customer?.name,d.lines.map(l=>l.name).join(' '))).map(d=><div key={d.id} className="record"><div>{d.customer?.name||'Walk-in'}<small>{date(d.created)}</small>{d.reference&&<small>{d.referenceLabel} · {d.reference}</small>}{d.tags&&<small>{d.tags}</small>}</div><b>{cash(d.total)}</b>
      <button disabled={!!cart.lines.length} onClick={()=>{update({draft:d.id,reference:d.reference,note:d.note,tags:d.tags,lines:d.lines.map(l=>l.custom?l:{id:l.id,qty:l.qty}),customer:d.customer?.id,discount:d.discount?.id,campaign:d.campaign?.id,market:d.market?.id});go('Point of sale')}}>Resume</button>
      <button disabled={busy||cart.draft===d.id} onClick={()=>save({action:'dropDraft',data:{id:d.id}})}>Discard</button></div>)}
      {!!cart.lines.length&&<p>Finish or clear the open sale before resuming another draft.</p>}</section>}
@@ -231,9 +232,9 @@ export function Admin({testing=false,preview,api,logout}:Props){
    if(cart.lines.length)try{summary=quote(s,cart)}catch(e){issue=(e as Error).message}
    function adjust(item:Row|Custom,delta:number){
      const qty=(cart.lines.find(l=>l.id===item.id)?.qty||0)+delta
-     if(delta>0&&qty>('stock' in item?Math.min(9999,item.stock):9999)){warn('No more units available.');return}
-     const lines=cart.lines.filter(l=>l.id!==item.id)
-     if(qty>0)lines.push('custom' in item?{...item,qty}:{id:item.id,qty})
+     if(delta>0&&qty>('stock' in item&&!item.unlimited?Math.min(9999,item.stock):9999)){warn('No more units available.');return}
+     const lines=cart.lines.map(l=>l.id===item.id?{...l,qty}:l).filter(l=>l.qty>0)
+     if(qty>0&&!lines.some(l=>l.id===item.id))lines.push('custom' in item?{...item,qty}:{id:item.id,qty})
      update({...cart,lines});confirm(false);warn('')
    }
    const items=products.filter(r=>matches(r.name,r.sku,r.category))
@@ -241,11 +242,15 @@ export function Admin({testing=false,preview,api,logout}:Props){
    return <>{heading('Point of sale',<button onClick={()=>action('products')}>Add product</button>)}
     <div className="posLayout"><div><form onSubmit={e=>{e.preventDefault();const item=items.find(r=>r.sku.toLowerCase()===term)||items[0];if(term&&item){adjust(item,1);query('')}}}>{tableSearch('Scan SKU or search products')}</form>
     <button className="customLine" disabled={busy||cart.lines.length>=100} onClick={()=>{warn('');pop({type:'custom'})}}><Plus/>Custom item</button> <button className="link" onClick={()=>go('Settings')}>{industry} · Change</button>
-    <div className="itemGrid">{items.map(r=><button key={r.id} disabled={!r.stock} onClick={()=>adjust(r,1)}><div className={'thumb '+(r.id.startsWith('item')?'sample'+r.id.slice(-1):'')}>{!r.id.startsWith('item')&&<Package/>}</div><b>{r.name}</b><span>{cash(r.price)}</span><small>{r.stock} available</small></button>)}</div>
+    <div className="itemGrid">{items.map(r=><button key={r.id} disabled={!r.unlimited&&!r.stock} onClick={()=>adjust(r,1)}><div className={'thumb '+(r.id.startsWith('item')?'sample'+r.id.slice(-1):'')}>{!r.id.startsWith('item')&&<Package/>}</div><b>{r.name}</b><span>{cash(r.price)}</span><small>{r.unlimited?'No stock limit':r.stock+' available'}</small></button>)}</div>
     {!items.length&&empty('No matching products. Add a product or a custom item.')}</div>
     <section className="panel cartBox"><div className="spread"><h2>Current sale</h2><button onClick={()=>update({lines:[]})}>Clear</button></div>
     {cart.lines.map(l=>{const item=l.custom?l:s.products.find(r=>r.id===l.id)!;return <div className="record" key={l.id}><div><b>{item.name}</b><small>{l.custom?'Custom · ':''}{cash(item.price*l.qty)}</small></div>
-      <button aria-label={'Remove one '+item.name} onClick={()=>adjust(item,-1)}><Minus/></button>{l.qty}<button aria-label={'Add one '+item.name} onClick={()=>adjust(item,1)}><Plus/></button></div>})}
+      <button aria-label={'Remove one '+item.name} onClick={()=>adjust(item,-1)}><Minus/></button>{['Manufacturing','Wholesale','Product business','Print on demand'].includes(industry)?
+       <input className="bulkQty" type="number" aria-label={'Quantity of '+item.name} min={1} max={9999} value={l.qty} onFocus={e=>e.target.select()} onChange={e=>{
+         const n=e.target.valueAsNumber
+         if(Number.isInteger(n)&&n>=1&&n<=9999)adjust(item,n-l.qty)
+       }}/>:l.qty}<button aria-label={'Add one '+item.name} onClick={()=>adjust(item,1)}><Plus/></button></div>})}
     {!cart.lines.length&&empty('Select a product or add a custom item.')}
     <div className="two">{link('customer','customers','Customer')}{link('discount','discounts','Discount')}{link('market','markets','Market')}{link('campaign','campaigns','Campaign')}</div>
     <label>{fieldName}<input maxLength={100} value={cart.reference||''} placeholder={hint} onChange={e=>update({...cart,reference:e.target.value})}/></label>
@@ -301,7 +306,7 @@ export function Admin({testing=false,preview,api,logout}:Props){
   </aside>
   <main className="desk">
     <div className="topLine"><button className="bare mobileNav" aria-label="Open navigation" onClick={()=>menu(true)}><Menu/></button>
-     <span className="dot"/>{testing?'Test shop · Saved separately':preview?'Preview · Changes reset on reload':busy?'Saving…':!ready?'BillingSys':products.some(p=>p.stock)?'Ready to bill':'Add stock to start billing'}
+     <span className="dot"/>{testing?'Test shop · Saved separately':preview?'Preview · Changes reset on reload':busy?'Saving…':!ready?'BillingSys':products.some(p=>p.unlimited||p.stock)?'Ready to bill':'Add stock to start billing'}
      {preview?<a href="/billingsys/create">Get started <ArrowRight/></a>:<button className="bare" onClick={logout}>Log out</button>}</div>
     <div className={'content '+(page==='Home'?'home':'')}>
     {!popup&&errorBox}
@@ -328,7 +333,7 @@ export function Admin({testing=false,preview,api,logout}:Props){
     <div className="tools"><button type="button" onClick={close}>Cancel</button><button className="primary">Add item</button></div>
    </form>}
    {popup.type==='edit'&&<><form className="form" onSubmit={e=>submit(e,popup.section,popup.row)}>
-    {editFields(popup.section,popup.row)}
+    {editFields(popup.section,popup.row,store.industry)}
     <button className="primary" disabled={busy}>Save {labels[popup.section]}</button></form>
     {popup.section==='customers'&&popup.row&&<><h3>Purchase history</h3>{history(related('customers',popup.row.id))}</>}</>}
    {popup.type==='receipt'&&<><Paper r={popup.order} preview={preview||testing}/>{popup.order.reference&&<p className="orderMeta"><b>{popup.order.referenceLabel}</b> {popup.order.reference}</p>}{popup.order.note&&<p className="orderMeta"><b>Private note</b> {popup.order.note}</p>}{popup.order.tags&&<p className="orderMeta"><b>Tags</b> {popup.order.tags}</p>}<div className="tools">

@@ -10,7 +10,7 @@ page.on('pageerror',e=>errors.push(e.message))
 page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text().slice(0,160))})
 const shell={headers:{},setHeader(k,v){this.headers[k]=v},end(s){this.body=s}}
 await handler({method:'GET'},shell)
-let simulate=false
+let simulate=false,operator=false,created=false
 const fixture=`window.Clerk={load:async()=>{},client:{
  signUp:{create:async input=>{if(input.firstName!=='Demo'||!input.lastName||!input.password)throw Error('Invalid signup')},preparePhoneNumberVerification:async()=>{},attemptPhoneNumberVerification:async()=>({status:'complete',createdSessionId:'fixture'})},
  signIn:{create:async()=>({status:'complete',createdSessionId:'fixture'})}
@@ -21,6 +21,16 @@ await page.route('**/*',async r=>{
  if(u.hostname!=='local.test')return r.abort()
  if(p==='/api/billingsys'){
    const data=req.postDataJSON()
+   if(operator&&data.channel==='email'){
+     if(data.action==='session')return r.fulfill({json:{kind:'operator'}})
+     if(data.action==='register'){
+       assert.equal(data.email,'example@example.invalid')
+       assert.equal(data.kind,undefined)
+       created=true
+       return r.fulfill({json:{created}})
+     }
+     if(data.action==='overview')return r.fulfill({json:{joined:created?1:0,logged:0,today:0,tests:1,recent:created?[{label:'example@example.invalid',kind:'merchant',joined:new Date().toISOString(),last_login:null,logins:0}]:[]}})
+   }
    if(data.action==='check'){assert.deepEqual(Object.keys(data).sort(),['action','phone']);return r.fulfill({json:{exists:data.phone.endsWith('1111')}})}
    return r.fulfill({json:{state:initial(),version:0,history:[]}})
  }
@@ -101,8 +111,20 @@ for(const w of [320,390,768,1024,1440]){
 }
 await go('/admin/preview?industry=Manufacturing#point-of-sale')
 await page.getByLabel('Batch number').fill('A101')
+await page.getByRole('button',{name:/Journal.*available/}).click()
+await page.getByLabel('Quantity of Journal').fill('14')
+assert.match(await page.locator('.grand').innerText(),/1,260/)
+await width(1440)
 await go('/billingsys/email');await page.getByLabel('Email address').waitFor()
 await go('/billingsys/owner');await btn('Send sign-in link').waitFor()
+operator=true
+await go('/admin/platform')
+await click('Create user');await fill('email','example@example.invalid');await fill('password','OnlyTestFixtures!')
+await click('Create merchant');await page.getByText('example@example.invalid',{exact:true}).waitFor()
+assert.equal(created,true)
+await shot('platform')
+await page.setViewportSize({width:360,height:800});await click('Create user');await width(360)
+operator=false
 simulate=true
 await go('/billingsys/create')
 const phone=page.getByPlaceholder('10-digit mobile number')

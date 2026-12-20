@@ -174,8 +174,12 @@ aside button>svg:last-child:not(:only-child){margin-left:auto;width:14px}
 
 .managedLink{display:flex;align-items:center;justify-content:center;gap:8px;background:#142621;color:#fff;border-radius:10px;padding:13px;margin:0 0 20px;font-weight:600}
 .managedLink:hover{background:#215842;color:white}
-.operator{width:min(1000px,92%);margin:36px auto;overflow-wrap:anywhere}
+.operator{background:#f5f6f5;color:#202223;min-height:100svh;padding:36px max(4%,(100% - 1000px)/2);overflow-wrap:anywhere}
+.operator>.spread:first-child{padding-bottom:18px;border-bottom:1px solid #d8ddd8}
+.operator .metric strong{color:#074c37}
 .operator .record{display:grid;grid-template-columns:1fr 1fr}
 .operator .heading{margin-top:46px;flex-wrap:wrap}
 .operator .two{min-width:0}.operator input{min-width:0}
 @media(max-width:610px){.operator .record{grid-template-columns:1fr}.operator .heading{margin-top:22px}}
+
+.cartBox .bulkQty{width:70px;min-width:55px;padding:6px 3px;text-align:center}

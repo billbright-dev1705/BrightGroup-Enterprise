@@ -9,14 +9,17 @@ const deny=()=>fail(401,'Log in again to continue.')
 const conflict=()=>fail(409,'The shop changed. Reload and review the latest records before continuing.')
 export function config(env){
   const {CLERK_PUBLISHABLE_KEY:pk='',CLERK_SECRET_KEY:secret,BILLINGSYS_HASH_KEY:salt}=env
-  const db=(env.SUPABASE_SECRET_KEY||env.SUPABASE_SERVICE_ROLE_KEY||'').trim()
-  const matchesDb=!env.SUPABASE_PROJECT_REF||env.SUPABASE_PROJECT_REF.trim()===new URL(base).hostname.split('.')[0]
+  // The general Vercel integration can belong to another project. Never mix pairs.
+  const dedicated=env.BILLINGSYS_SUPABASE_SECRET?.trim()
+  const db=(dedicated||env.SUPABASE_SECRET_KEY||env.SUPABASE_SERVICE_ROLE_KEY||'').trim()
+  const matchesDb=dedicated?dedicated.startsWith('sb_secret_'):!env.SUPABASE_PROJECT_REF||env.SUPABASE_PROJECT_REF.trim()===new URL(base).hostname.split('.')[0]
   const host=Buffer.from(pk.split('_')[2]||'','base64').toString().replace(/\$$/,'')
   const origin=env.BILLINGSYS_ORIGIN||'https://brightgroup-tau.vercel.app'
   const valid=/^pk_(test|live)_[a-zA-Z0-9_-]+$/.test(pk)&&/^[a-z0-9.-]+\.[a-z]+$/.test(host)
   const ready=Boolean(valid&&secret&&db&&salt?.length>=32&&env.BILLINGSYS_ENABLED==='true'&&
     (env.VERCEL_ENV!=='production'||(pk.startsWith('pk_live_')&&secret.startsWith('sk_live_'))))
-  return {pk,secret,db,matchesDb,salt,origin,issuer:'https://'+host,ready}
+  const authKey=dedicated?(env.BILLINGSYS_SUPABASE_PUBLISHABLE||db):(env.SUPABASE_PUBLISHABLE_KEY||env.SUPABASE_ANON_KEY||db)
+  return {pk,secret,db,authKey,matchesDb,salt,origin,issuer:'https://'+host,ready}
 }
 function shell(res,c){
   const sources=c.ready?c.issuer+' https://challenges.cloudflare.com https://*.protect.clerk.com':''
@@ -112,7 +115,7 @@ const hash=value=>createHash('sha256').update(value).digest('hex')
 const cookieName='__Host-bgmanaged'
 const authUrl=new URL('/auth/v1/',base)
 async function authRequest(c,path,body,token,admin=false){
- const key=admin?c.db:(process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY||c.db)
+ const key=admin?c.db:c.authKey
  const headers={'Content-Type':'application/json',apikey:key}
  if(token)headers.Authorization='Bearer '+token
  else if(admin&&!key.startsWith('sb_secret_'))headers.Authorization='Bearer '+key

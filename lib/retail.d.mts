@@ -1,5 +1,5 @@
 export type Kind='products'|'customers'|'discounts'|'notes'|'campaigns'|'markets'
-export type Row={id:string,name:string,archived:boolean,sku:string,price:number,stock:number,category:string,phone:string,email:string,company:string,description:string,kind:string,value:number}
+export type Row={unlimited?:boolean,id:string,name:string,archived:boolean,sku:string,price:number,stock:number,category:string,phone:string,email:string,company:string,description:string,kind:string,value:number}
 export type Settings={industry?:string,name:string,address:string,phone:string,prefix:string,footer:string,width:string,showSku:boolean,threshold:number,methods:string[]}
 export type Custom={id:string,qty:number,custom:true,name:string,price:number}
 export type Line={id:string,qty:number,custom?:false}|Custom
