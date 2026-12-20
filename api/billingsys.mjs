@@ -8,13 +8,15 @@ function fail(status,message){throw Object.assign(new Error(message),{status,pub
 const deny=()=>fail(401,'Log in again to continue.')
 const conflict=()=>fail(409,'The shop changed. Reload and review the latest records before continuing.')
 export function config(env){
-  const {CLERK_PUBLISHABLE_KEY:pk='',CLERK_SECRET_KEY:secret,SUPABASE_SERVICE_ROLE_KEY:db,BILLINGSYS_HASH_KEY:salt}=env
+  const {CLERK_PUBLISHABLE_KEY:pk='',CLERK_SECRET_KEY:secret,BILLINGSYS_HASH_KEY:salt}=env
+  const db=(env.SUPABASE_SECRET_KEY||env.SUPABASE_SERVICE_ROLE_KEY||'').trim()
+  const matchesDb=!env.SUPABASE_PROJECT_REF||env.SUPABASE_PROJECT_REF.trim()===new URL(base).hostname.split('.')[0]
   const host=Buffer.from(pk.split('_')[2]||'','base64').toString().replace(/\$$/,'')
   const origin=env.BILLINGSYS_ORIGIN||'https://brightgroup-tau.vercel.app'
   const valid=/^pk_(test|live)_[a-zA-Z0-9_-]+$/.test(pk)&&/^[a-z0-9.-]+\.[a-z]+$/.test(host)
   const ready=Boolean(valid&&secret&&db&&salt?.length>=32&&env.BILLINGSYS_ENABLED==='true'&&
     (env.VERCEL_ENV!=='production'||(pk.startsWith('pk_live_')&&secret.startsWith('sk_live_'))))
-  return {pk,secret,db,salt,origin,issuer:'https://'+host,ready}
+  return {pk,secret,db,matchesDb,salt,origin,issuer:'https://'+host,ready}
 }
 function shell(res,c){
   const sources=c.ready?c.issuer+' https://challenges.cloudflare.com https://*.protect.clerk.com':''
@@ -28,6 +30,7 @@ async function rpc(c,action,data){
   const headers={'Content-Type':'application/json',apikey:c.db}
   if(!c.db.startsWith('sb_secret_'))headers.Authorization='Bearer '+c.db
   const r=await fetch(base+action,{method:'POST',headers,body:JSON.stringify(data),signal:AbortSignal.timeout(8500)})
+  if(r.status===401||r.status===403)fail(503,'Database connection needs administrator attention.')
   if(!r.ok)fail(503,'Storage unavailable. Retry the same request before starting another sale.')
   return r.json()
 }
@@ -78,6 +81,7 @@ export default async function handler(req,res){
   try{
     if(req.method!=='POST'||req.headers.origin!==c.origin||req.headers['content-type']?.split(';')[0]!=='application/json')fail(403,'Invalid origin or method.')
     if(!req.body||typeof req.body!=='object'||Buffer.byteLength(JSON.stringify(req.body))>32000)fail(400,'Invalid submission.')
+    if(!c.matchesDb)fail(503,'Database integration does not match the configured workspace.')
     if(req.body.channel==='email'){
       if(!c.db||process.env.BILLINGSYS_EMAIL_DISABLED==='true')fail(503,'Email access is unavailable.')
       const result=await managed(c,req,res,(method,data)=>rpc(c,method,data))
@@ -108,7 +112,7 @@ const hash=value=>createHash('sha256').update(value).digest('hex')
 const cookieName='__Host-bgmanaged'
 const authUrl=new URL('/auth/v1/',base)
 async function authRequest(c,path,body,token,admin=false){
- const key=admin?c.db:(process.env.SUPABASE_ANON_KEY||process.env.SUPABASE_PUBLISHABLE_KEY||c.db)
+ const key=admin?c.db:(process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY||c.db)
  const headers={'Content-Type':'application/json',apikey:key}
  if(token)headers.Authorization='Bearer '+token
  else if(admin&&!key.startsWith('sb_secret_'))headers.Authorization='Bearer '+key
