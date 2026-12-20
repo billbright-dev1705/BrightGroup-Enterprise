@@ -26,3 +26,5 @@ for (const [key, [path,title,description]] of Object.entries(pages)) {
 <script src="/site.js" defer></script></head>
 <body><div id="root" data-page="${key}">${html}</div></body></html>`)
 }
+await build({...bundle, entryPoints:['web/merchant.tsx'], minify:true, outfile:'public/merchant.js', target:'es2020'})
+await cp('web/merchant.css','public/merchant.css')

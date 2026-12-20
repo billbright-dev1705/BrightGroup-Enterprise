@@ -32,7 +32,7 @@ function Header({page}:{page:PageId}){
       <a href={page==='help'||page==='demo'?'/#pricing':'#pricing'}>Pricing</a>
       <a href="/help.html" aria-current={page==='help'?'page':undefined}>Help</a>
     </nav>
-    <div className="right"><a href={login}>Log in</a><a className="btn white" href={page==='desk'?'/apps/amc/':demo}>{page==='desk'?'Open Desk':'Try for free'}</a></div>
+    <div className="right"><a href={page==='desk'||page==='help'?login:'/billingsys'}>Log in</a><a className="btn white" href={page==='desk'?'/apps/amc/':'/billingsys/create'}>{page==='desk'?'Open Desk':'Get started'}</a></div>
   </div></header>
 }
 function Footer(){
@@ -46,7 +46,7 @@ function Home(){
     <section className="photoHero">
       <img className="backdrop" src="/assets/bakery.webp" alt="A bakery owner using a tablet at the counter" fetchPriority="high"/>
       <div className="wrap heroText"><h1>Every sale.<br/>Every service call<span>.</span></h1>
-      <p>Ring up sales with Bright Billing and track repairs with Bright Desk. One login for your whole team.</p>
+      <p>Ring up sales with Bright Billing and track repairs with Bright Desk. Built for Indian shops and service teams.</p>
       <div className="actions"><a className="btn lime" href={demo}>Try Billing free <ArrowUpRight/></a><a className="textLink" href="/brightdesk">Explore Desk <ArrowRight/></a></div></div>
       <a className="scroll" href="#products" aria-label="Explore products"><ChevronDown/></a>
     </section>
@@ -99,8 +99,8 @@ function Product({billing}:{billing:boolean}){
       <div><div className="label">{billing?<ReceiptText/>:<Headset/>} {billing?'Bright Billing POS':'Bright Desk'}</div>
       <h1>{billing?<>Keep the line<br/>moving.</>:<>Stay on top<br/>of repairs.</>}</h1>
       <p>{billing?'Scan items, track stock and print receipts with a point of sale built for Indian shops.':'Assign service tickets, follow each repair and give customers a clear answer when they call.'}</p>
-      <div className="actions"><a className="btn" href={billing?demo:'/apps/amc/'}>{billing?'Try the POS free':'Open Desk'} <ArrowUpRight/></a>
-      <a className="textLink" href={billing?'/counter.html':'#features'}>{billing?'Staff counter':'How it works'} <ArrowRight/></a></div></div>
+      <div className="actions"><a className="btn" href={billing?'/billingsys/create':'/apps/amc/'}>{billing?'Get started':'Open Desk'} <ArrowUpRight/></a>
+      <a className="textLink" href={billing?'/admin/preview':'#features'}>{billing?'Preview admin':'How it works'} <ArrowRight/></a></div></div>
       <div className="showcase">{billing?<Register/>:<Queue/>}</div>
     </div></section>
     <section id="features" className="wrap block"><h2>{billing?'From scan to receipt.':'From first call to fix.'}</h2>
@@ -118,12 +118,12 @@ function Help(){
   return <article className="wrap block policy"><h1>Workspace help</h1><h2>Account access</h2>
   <p>Ask your organization administrator for access to Desk or Billing. Administrators need an authenticator app to sign in. Never share your password, UPI PIN, card details or verification codes with support.</p>
   <a className="textLink" href={login}>Log in <ArrowRight/></a>
-  <h2 id="privacy">Privacy</h2><p>Public samples run in your browser. Use fictional information only. Staff accounts, service tickets, sales records and security events are processed using Supabase and Vercel to operate the workspace. Authorized staff in your organization can access shared records. Keep medical details and payment credentials out of tickets and receipts.</p>
+  <h2 id="privacy">Privacy</h2><p>Public samples run in your browser. Use fictional information only. BillingSys uses Clerk for merchant sign-in and SMS verification. The merchant service uses a keyed digest of the verified phone number to prevent duplicate shops. Temporary address digests limit signup checks. Shop owners control their catalogue, customer records and receipts. The admin preview uses temporary sample data. Staff accounts, service tickets, sales records and security events are processed using Supabase and Vercel to operate the workspace. Authorized staff in your organization can access shared records. Keep medical details and payment credentials out of tickets and receipts.</p>
   <p>For access, correction, deletion, withdrawal of consent or a suspicious message, contact your administrator or <a href={'mailto:'+email}>{email}</a>. Include only your organization and reference number. Records needed for accounting or security may have to be retained.</p>
-  <h2 id="terms">Pilot terms, cancellations and refunds</h2><p>Access is invitation-only. Use this pilot with test data while your organization verifies its workflow. A sample receipt is not proof of payment or a tax invoice. Online payments are disabled. For a retail refund or cancellation, contact the shop that issued your receipt. For workspace access or cancellation requests, contact Bright Group before transferring any funds.</p></article>
+  <h2 id="terms">Pilot terms, cancellations and refunds</h2><p>Staff access is invitation-only. Merchant accounts are separate from staff access. Use this pilot with test data while your organization verifies its workflow. A sample receipt is not proof of payment or a tax invoice. Online payments are disabled. Recording a payment or return does not move funds. For a retail refund or cancellation, contact the shop that issued your receipt. For workspace access or cancellation requests, contact Bright Group before transferring any funds.</p></article>
 }
 export function Page({page}:{page:PageId}){
-  if(page==='demo')return <div className="paper demo"><header><div className="wrap top"><a className="textLink" href="/brightbilling"><ArrowLeft/> Bright Billing</a><a href={login}>Staff login</a></div></header><main className="wrap"><Counter/></main></div>
+  if(page==='demo')return <div className="paper demo"><header><div className="wrap top"><a className="textLink" href="/brightbilling"><ArrowLeft/> Bright Billing</a><a href="/billingsys">Merchant login</a></div></header><main className="wrap"><Counter/></main></div>
   return <><a className="skip" href="#main">Skip to content</a><Header page={page}/><main id="main">
     {page==='home'?<Home/>:page==='help'?<Help/>:<Product billing={page==='billing'}/>}
     {page!=='help'&&<Pricing/>}</main><Footer/></>

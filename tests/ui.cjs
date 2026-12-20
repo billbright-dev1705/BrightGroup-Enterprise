@@ -18,7 +18,7 @@ await pg.route('**/*',async r=>{
  if(p.endsWith("/"))p+="index.html";if(!p.includes("."))p+=".html";
  let path=cwd+p;
  if(!fs.existsSync(path)){errors.push('missing '+path);return r.fulfill({status:404})}
- return r.fulfill({path,headers:Object.fromEntries(conf.headers[0].headers.map(h=>[h.key,h.value]))})
+ return r.fulfill({path,headers:Object.fromEntries(conf.headers.flatMap(x=>x.headers).map(h=>[h.key,h.value]))})
 });
 let paths=['/','/brightbilling','/brightdesk','/employees.html','/apps/billing/','/apps/amc/','/counter.html','/help.html','/error.html'];
 const go=async p=>{route=p;await pg.goto('https://local.test'+p);if(p==='/counter.html')await pg.waitForSelector('#counter');if(p==='/apps/amc/')await pg.waitForSelector('#view h1');if(p==='/employees.html')await pg.waitForSelector('#signed')};

@@ -1,5 +1,7 @@
 # BGOC Workspace
 
+See [BillingSys](BILLINGSYS.md) for merchant configuration, release checks and service limits.
+
 BGOC Workspace serves Bright Billing and Bright Desk. The public pages use React and TypeScript. The build renders HTML and bundles the interactive client with esbuild. The staff applications continue to use the same-origin /api/v1/workspace Node function and organization-scoped Supabase access.
 
 ## Local checks

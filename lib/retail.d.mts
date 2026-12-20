@@ -1,0 +1,12 @@
+export type Kind='products'|'customers'|'discounts'|'notes'|'campaigns'|'markets'
+export type Row={id:string,name:string,archived:boolean,sku:string,price:number,stock:number,category:string,phone:string,email:string,company:string,description:string,kind:string,value:number}
+export type Settings={name:string,address:string,phone:string,prefix:string,footer:string,width:string,showSku:boolean,threshold:number,methods:string[]}
+export type Line={id:string,qty:number}
+export type Sale={lines:Line[],customer?:string,campaign?:string,market?:string,discount?:string,draft?:string}
+export type Summary={lines:(Line&{name:string,sku:string,price:number})[],customer?:Row,campaign?:Row,market?:Row,discount?:Row,subtotal:number,reduction:number,total:number}
+export type Receipt=Summary&{id:string,number:string,created:string,method:string,shop:Settings,ref?:string,reason?:string}
+export type State=Record<Kind,Row[]>&{settings:Settings,next:number,returns:string[],drafts:(Summary&{created:string,id:string})[]}
+export type Command={action:string,section?:Kind,data:object}
+export function initial():State
+export function quote(state:State,data:Sale):Summary
+export function apply(state:State,cmd:Command,id:string,now:string,original?:Receipt):{state:State,receipt:Receipt|null}

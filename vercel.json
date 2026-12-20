@@ -4,10 +4,6 @@
       "source": "/(.*)",
       "headers": [
         {
-          "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; frame-ancestors 'none'; worker-src 'none'; upgrade-insecure-requests"
-        },
-        {
           "key": "Strict-Transport-Security",
           "value": "max-age=31536000"
         },
@@ -48,6 +44,15 @@
           "value": "private, no-store"
         }
       ]
+    },
+    {
+      "source": "/((?!billingsys(?:/|$)|admin(?:/|$)|api/billingsys(?:/|$)).*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; frame-ancestors 'none'; worker-src 'none'; upgrade-insecure-requests"
+        }
+      ]
     }
   ],
   "rewrites": [
@@ -58,6 +63,22 @@
     {
       "source": "/brightdesk",
       "destination": "/brightdesk.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/api/billingsys"
+    },
+    {
+      "source": "/admin/preview",
+      "destination": "/api/billingsys"
+    },
+    {
+      "source": "/billingsys",
+      "destination": "/api/billingsys"
+    },
+    {
+      "source": "/billingsys/create",
+      "destination": "/api/billingsys"
     }
   ],
   "redirects": [
