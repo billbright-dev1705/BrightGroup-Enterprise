@@ -1,0 +1,19 @@
+"use strict";
+try {sessionStorage.removeItem("bright.enterprise.session.v1")}catch{}
+async function request(action,data={}){
+ const response=await fetch("/api/v1/workspace",{method:"POST",cache:"no-store",credentials:"same-origin",
+   headers:{"Content-Type":"application/json","X-Workspace":"1"},body:JSON.stringify({action,data})});
+ if(!response.ok){
+   if(response.status===401 && !location.pathname.startsWith("/employees"))location.replace("/employees.html");
+   throw Object.assign(Error(response.status===429?"Too many requests. Wait five minutes.":response.status===403?"Access unavailable. Check your workspace permissions.":"Action failed. Check the details and try again."),{status:response.status});
+ }
+ return response.json()
+}
+function el(tag,value,cls){
+ const n=document.createElement(tag);
+ if(value!==undefined)n.textContent=value;
+ if(cls)n.className=cls;
+ return n
+}
+const $=id=>document.getElementById(id);
+window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});

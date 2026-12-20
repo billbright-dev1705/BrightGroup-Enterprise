@@ -1,2 +1,0 @@
-# Accounts UI pilot
-Zoho ERP/Accounts screenshot-inspired onboarding, sign-in, error and account dashboard. Existing Supabase password login and organization-admin API retained; no open signup or automatic provisioning. Onboarding is email enquiry only. MFA, passkeys, Google OAuth, device logs, preferences, recovery and privacy controls explicitly planned. Session remains tab-scoped existing storage for BrightDesk compatibility; migrate to secure server-managed sessions before production. No personal details from reference screenshots embedded.

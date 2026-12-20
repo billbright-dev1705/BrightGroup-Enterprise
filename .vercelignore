@@ -1,0 +1,9 @@
+products/
+public/
+supabase/
+tests/
+*.md
+.github/
+*.sql
+_headers
+.nojekyll

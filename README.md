@@ -1,12 +1,48 @@
-# Bright Group Enterprise
-SharePoint-inspired responsive internal workspace prototype. BrightDesk AMC is a browser-local demo; CRM, Invoice, Billing, HRMS and Documents are planned. No sample company records are bundled. Use fictional data only.
+# BGOC Workspace
 
-## Preview
-Serve repository root with a local static server, e.g. python3 -m http.server 8080. Open localhost:8080. GitHub Pages can preview the UI but does not enforce custom HTTP headers. Do not use it as an employee access boundary.
+The Vercel entry point serves Desk at /brightdesk and Billing at /brightbilling.
+The root build copies web assets only to public/. Account, retail and service operations
+use the same-origin /api/v1/workspace Node function and Supabase Auth with user-scoped PostgREST.
+No runtime npm dependencies are required. The earlier Next.js migration experiments in products/
+are separate, excluded from deployment and have no authority over authentication or pricing.
 
-## Hosting and security
-Vercel configuration and Cloudflare Pages/Netlify _headers are included. Verify effective headers on deployed HTTPS responses. The CSP intentionally prohibits remote code and network access until the approved Supabase endpoint and vetted SDK are configured. No live backend or staff authentication is provided. Protect deployment with identity-aware access, then implement invite-only Supabase Auth, role-based RLS, server-side authorization, database ticket numbering and immutable audit history. Never commit service-role keys, customer or employee records. Public repository visibility is not private hosting. Do not enable public signup. Review headers for compatibility before introducing OAuth, embeds or external APIs. 
+## Release procedure
 
-## Modules
-- apps/amc: existing BrightDesk UI and local ticket/technician workflows.
-- Root: responsive launcher and search, with planned module cards.
+Run node scripts/build.mjs and node --test tests/api.test.mjs. Use a dedicated Supabase staging project for preproduction checks.
+For a fresh database, apply supabase/workspace-foundation.sql then the retail_counter migration.
+Do not run the legacy employee_profiles bootstrap migration against this schema.
+Deploy the create-employee function with JWT verification enabled. Restrict public signup in Auth.
+Provision the verified owner through the Supabase dashboard and pair their user ID with
+an active employee_profiles row for the correct organization, username admin, role admin.
+Never auto-promote a signup based on email. Enroll an authenticator on first sign-in.
+Require MFA for all administrators and test logout, expired sessions, disallowed roles and a second organization before admitting customers.
+
+## Billing
+
+The staff counter uses integer paise, database prices, one transaction per sale, an organization-scoped
+request ID and stock checks. Use the SKU as a scan code. Review the 30 latest receipts or print to PDF.
+This is a non-GST pilot, without return, prescription, batch, expiry or statutory tax workflows.
+The public catalogue and dashboard are fictional previews. No messaging API is enabled.
+The WhatsApp handoff opens a draft with the receipt number only after customer consent.
+No phone number for retail receipts is stored. Desk phone numbers are encrypted separately and masked in the public row.
+Do not collect sensitive data in free text.
+
+## Six-month access
+
+Access applies to the shop, independent of sales at the counter. Existing lifetime organizations retain access.
+No QR is shown until Bright Group confirms its merchant QR and amount. The operator must match the
+organization, expected price, settled amount, reference and recipient in ICICI's merchant records.
+Only after reconciliation, a database operator can call bgoc_private.confirm_icici_payment with the organization UUID,
+unique transaction reference, amount in paise and reviewer ID. A repeated reference fails. The function
+extends from the later of now and the current expiry by six calendar months. Never activate from email,
+screenshots or a browser redirect. Refunds require reconciliation and review of any subsequent extensions.
+Do not provide the confirmation function to app accounts.
+
+## Operations before real use
+
+- Set short Auth token life and provider rate limits, disable public signup, validate platform WAF rules, TLS and private networking. The API's in-memory throttles are per instance only.
+- Keep secrets in managed vaults. Review privileged activity, native Auth audit events, private audit_events and request IDs. Configure alerts for abuse, 5xx and authentication failures. No secrets or customer payloads in logs.
+- Confirm encrypted daily backups and independent copies, perform a staging restore and compare receipt counts, totals, policies and access. Agree recovery objectives with the owner.
+- For an incident, freeze affected accounts and sales, revoke sessions and rotate affected credentials, preserve logs, reconcile with the bank and review customer and regulator notification with the privacy lead. Reopen after isolation and restore tests.
+- Obtain policy, tax, retention and refund review. No payment processing, attachment uploads, automated messaging or self-service password resets are enabled. Verify business sender identity and opt-in records before enabling messaging.
+- Use a dedicated staging project for identity tests. Verify the approved production hostname, security headers and redirects. Roll back the web deployment separately from the database. Never delete receipts to undo a release.

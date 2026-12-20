@@ -1,2 +1,5 @@
-# BGOC pilot
-Database foundation applied. Bright Group has lifetime Pro. Create owner in Supabase Auth with confirmed email contact.brightgroup@gmail.com; insert the matching employee profile using organization code BGOC-BG-0001 and role admin. Disable public signup in Auth settings. Verify RLS and all login/role flows before real records. Paid checkout and other apps are not implemented. Browser session is per tab and expires; no refresh flow yet. BrightDesk shared organization access for admin, employee, technician; no assigned-only restrictions yet. No immutable audit log yet. Existing local demo records are not imported.
+# Workspace setup
+
+See README.md for the active database schema, admin provisioning and release checklist.
+A signed-in account alone never grants staff access. Membership is assigned by a trusted operator.
+Use the existing Bright Group organization for the owner only after confirming identity and enrollment.

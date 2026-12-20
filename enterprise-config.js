@@ -1,1 +1,0 @@
-window.ENTERPRISE_CONFIG=Object.freeze({url:"https://iauwbyvjbjgqeguglhkl.supabase.co",publishableKey:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlhdXdieXZqYmpncWVndWdsaGtsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczMTI4MDEsImV4cCI6MjExMjg4ODgwMX0.X8mq8gyw-JWiiZFyxJDjtMCEBgDBl-Gg7HhTh_LRjek"});
