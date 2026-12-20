@@ -38,7 +38,9 @@ function list(){
  }
 }
 function receipt(r){
- active=r;$("send").reset();$("receipt-title").textContent=state.name;
+ active=r;$("send").reset();
+ $("delivery").textContent=({accepted:"WhatsApp accepted the receipt request. Delivery is not confirmed.",failed:"Receipt saved. WhatsApp declined the message. You can send a draft below.",unknown:"Receipt saved. Check WhatsApp before resending.",duplicate:"Sale already recorded. No additional message was sent."})[r.notification]||"";
+ $("send").hidden=r.notification==="accepted";$("receipt-title").textContent=state.name;
  $("lines").replaceChildren(el("p","Receipt #"+r.number+" · "+new Date(r.created_at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST"));
  for(const x of r.lines){const row=el("div",undefined,"line");row.append(el("strong",x.name+" × "+x.qty),el("b",money(x.qty*x.price_paise)));$("lines").append(row)}
  $("lines").append(el("h3","Total "+money(r.total_paise)),el("p","Recorded as "+r.payment_method));
@@ -46,7 +48,7 @@ function receipt(r){
 }
 async function load(){
  state=await request("counter");$("shop").textContent=state.name+" · Billing";
- $("catalog").hidden=!state.admin;$("history").replaceChildren();
+ $("automatic").hidden=!state.automatic;$("catalog").hidden=!state.admin;$("history").replaceChildren();
  for(const r of state.receipts){
    const row=el("div",undefined,"line");row.append(el("strong","#"+r.number+" · "+new Date(r.created_at).toLocaleDateString("en-IN")),el("b",money(r.total_paise)),button("Receipt",()=>receipt(r)));$("history").append(row)
  }
@@ -65,18 +67,20 @@ $("item").onsubmit=async e=>{
  }catch(err){$("notice").textContent=err.status===409?"SKU already exists. Edit the existing item.":err.message}
  finally{working=false}
 };
+$("opt").onchange=()=>{$("destination").hidden=!$("opt").checked;$("recipient").required=$("opt").checked;if(!$("opt").checked)$("recipient").value=""};
 $("paid").onchange=()=>{$("save").disabled=!cart.size||!$("paid").checked};
 $("method").onchange=()=>{$("paid").checked=false;$("save").disabled=true};
 function lock(value){for(const x of document.querySelectorAll("#counter .pair input,#counter .pair select,#counter .pair button:not(#save)")){if(value){x.dataset.disabled=String(x.disabled);x.disabled=true}else{x.disabled=x.dataset.disabled==="true"}}}
 $("save").onclick=async()=>{
  if(!cart.size||working||!$("paid").checked)return;
+ if(state.automatic&&$("opt").checked&&!$("recipient").reportValidity())return;
  working=true;$("save").disabled=true;
  if(!pending){
-   pending={request_id:crypto.randomUUID(),payment_method:$("method").value,lines:[...cart.values()].map(({id,qty,price_paise})=>({id,qty,price_paise}))};lock(true)
+   pending={request_id:crypto.randomUUID(),payment_method:$("method").value,lines:[...cart.values()].map(({id,qty,price_paise})=>({id,qty,price_paise}))};if(state.automatic&&$("opt").checked)pending.whatsapp={mobile:$("recipient").value,consent:true};lock(true)
  }
  try{
    const saved=await request("sale",pending);
-   pending=null;cart.clear();lock(false);update();$("save").textContent="Record sale";receipt(saved);
+   pending=null;cart.clear();lock(false);$("opt").checked=false;$("opt").onchange();update();$("save").textContent="Record sale";receipt(saved);
    try{await load()}catch{$("notice").textContent="Sale saved. Refresh before starting another bill."}
  }catch(err){
    if([400,403,409].includes(err.status)){pending=null;lock(false);$("result").textContent="Sale rejected. Refresh to check stock, prices and access."; $("paid").checked=false;$("save").textContent="Record sale"}

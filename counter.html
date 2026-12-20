@@ -14,16 +14,17 @@
 <p role="status" id="notice"></p>
 <div class="pair">
 <section class="panel"><h2>Items</h2><label>Scan a code or search by item name<input id="search" type="search" autocomplete="off" placeholder="Name or SKU"></label>
-<details id="catalog" hidden><summary>Manage items</summary><form id="item" autocomplete="off"><label>SKU or barcode<input name="sku" pattern="[A-Za-z0-9_\-]{1,48}" required></label><label>Item name<input name="name" maxlength="100" required></label>
+<details id="catalog" hidden><summary>Manage items</summary><form method="post" id="item" autocomplete="off"><label>SKU or barcode<input name="sku" pattern="[A-Za-z0-9_\-]{1,48}" required></label><label>Item name<input name="name" maxlength="100" required></label>
 <div class="pair"><label>Price (₹)<input name="price" type="number" min=".01" max="1000000" step=".01" required></label><label>Units in stock<input name="stock" type="number" min="0" max="1000000" step="1" required></label></div>
 <button>Save item</button> <button type="reset">Reset</button></form></details><div id="items"></div></section>
 <section class="panel"><h2>New bill</h2><div id="cart"></div><h2 id="total"></h2><label>Payment received by<select id="method"><option>Cash</option><option>UPI</option><option>Card</option></select></label>
+<div id="automatic" hidden><label class="check"><input id="opt" type="checkbox"> Customer agreed to a WhatsApp receipt reference for this sale.</label><label id="destination" hidden>Customer mobile number<input type="tel" id="recipient" pattern="[6-9][0-9]{9}" maxlength="10" autocomplete="off" inputmode="numeric"></label></div>
 <label class="check"><input type="checkbox" id="paid"> I verified the payment at the counter.</label><button id="save" disabled>Record sale</button>
 <p id="result" role="status"></p></section></div>
 <section class="panel"><h2>Recent receipts</h2><div id="history"></div></section></div>
 <dialog id="receipt" aria-labelledby="receipt-title"><div id="paper"><h2 id="receipt-title"></h2><div id="lines"></div><p>Sales receipt · Not a GST tax invoice</p></div>
 <div class="actions"><button id="print">Print / PDF</button><button id="close">Close</button></div>
-<form id="send" autocomplete="off"><label class="check"><input id="consent" required type="checkbox"> Customer agreed to receive this receipt reference on WhatsApp.</label><label>Indian mobile number<input id="mobile" type="tel" inputmode="numeric" autocomplete="off" required maxlength="10" pattern="[6-9][0-9]{9}"></label>
+<p role="status" id="delivery"></p><form method="post" id="send" autocomplete="off"><label class="check"><input id="consent" required type="checkbox"> Customer agreed to receive this receipt reference on WhatsApp.</label><label>Indian mobile number<input id="mobile" type="tel" inputmode="numeric" autocomplete="off" required maxlength="10" pattern="[6-9][0-9]{9}"></label>
 <button>Open WhatsApp draft</button><p>Review the reference and press Send in WhatsApp. The number is not saved in Billing.</p></form></dialog></main>
 <footer><a href="/help.html#privacy">Privacy</a><a href="/help.html#terms">Terms &amp; refunds</a><a href="mailto:contact.brightgroup@gmail.com?subject=Report%20a%20suspicious%20message">Report a suspicious message</a><span>© 2026 BGOC Workspace</span></footer>
 <script src="/client.js" defer></script><script src="/counter.js" defer></script></body></html>

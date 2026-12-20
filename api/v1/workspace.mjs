@@ -23,6 +23,26 @@ const statuses=['Ticket Created','Assigned','Diagnosis','Awaiting Approval','In 
 const ticketFields="id,number,subject,customer,customer_type,phone,category,mode,priority,technician,billing,description,status,notes,invoice,cost,created_at";
 const receiptFields="number,created_at,lines,payment_method,total_paise";
 const itemFields="id,sku,name,price_paise,stock";
+function messaging(org){
+ const e=process.env;
+ if(!org.id||e.WA_ORGANIZATION_ID!==org.id||!e.WA_TOKEN||!/^\d{5,30}$/.test(e.WA_PHONE_ID||"")||
+    !/^v\d{1,3}\.0$/.test(e.WA_VERSION||"")||!/^[a-z0-9_]{1,100}$/.test(e.WA_RECEIPT_TEMPLATE||"")||
+    !/^[a-z]{2}(_[A-Z]{2})?$/.test(e.WA_LANGUAGE||""))return null;
+ return {url:"https://graph.facebook.com/"+e.WA_VERSION+"/"+e.WA_PHONE_ID+"/messages",
+   token:e.WA_TOKEN,name:e.WA_RECEIPT_TEMPLATE,language:e.WA_LANGUAGE}
+}
+// Only the first successful receipt insert may trigger this request. No customer number is persisted.
+async function notifyCustomer(config,mobile,number){
+ try{
+  const response=await fetch(config.url,{method:"POST",redirect:"error",signal:AbortSignal.timeout(4500),
+   headers:{"Content-Type":"application/json",Authorization:"Bearer "+config.token},
+   body:JSON.stringify({messaging_product:"whatsapp",to:"91"+mobile,type:"template",
+    template:{name:config.name,language:{code:config.language},components:[{type:"body",parameters:[{type:"text",text:String(number)}]}]}})});
+  if(!response.ok)return "failed";
+  const result=await response.json();
+  return result.messages?.[0]?.id?"accepted":"unknown"
+ }catch{return "unknown"}
+}
 const auth="/auth/v1/",rest="/rest/v1/";
 export default async function handler(req,res){
   const id=randomUUID(),h=req.headers;
@@ -109,7 +129,7 @@ export default async function handler(req,res){
         return reply(200,{mfa:true,factor:f.id,secret:f.totp.secret});
       }else fail(403);
     }
-    const [org]=await call(rest+"organizations?select=name,plan,lifetime,active");
+    const [org]=await call(rest+"organizations?select=id,name,plan,lifetime,active");
     if(!org?.active)fail(403);
     const ok=data=>reply(200,data);
     if(["login","session","verify"].includes(action))return ok({...p,organization:org.name,email:user.email,expiry:claims().exp,desk:["admin","employee","technician"].includes(p.role)&&["plus","pro"].includes(org.plan),billing:["admin","employee","accounts"].includes(p.role)});
@@ -125,9 +145,10 @@ export default async function handler(req,res){
     }
     if(["counter","item","sale"].includes(action)){
       if(!["admin","accounts","employee"].includes(p.role))fail(403);
+      const config=messaging(org);
       if(action==="counter"){
         const [items,receipts]=await Promise.all([call(rest+"retail_items?select="+itemFields+"&order=name"),call(rest+"sales_receipts?select="+receiptFields+"&order=created_at.desc&limit=30")]);
-        return ok({items,receipts,admin,name:org.name});
+        return ok({items,receipts,admin,name:org.name,automatic:!!config});
       }
       if(action==="item"){
         if(!admin)fail(403);
@@ -137,17 +158,31 @@ export default async function handler(req,res){
         const rows=await call(rest+"retail_items?select="+itemFields+(id?"&id=eq."+id:""),id?"PATCH":"POST",item);
         if(!rows?.length)fail(403);return ok(rows[0]);
       }
-      shape(b,"request_id lines payment_method");
+      const wants=Object.hasOwn(b,"whatsapp");
+      shape(b,"request_id lines payment_method"+(wants?" whatsapp":""));
+      if(wants){
+        shape(b.whatsapp,"consent mobile");
+        check(config && b.whatsapp.consent===true && typeof b.whatsapp.mobile==="string" && /^[6-9]\d{9}$/.test(b.whatsapp.mobile));
+        throttle("wa:"+user.id,60)
+      }
       check(typeof b.request_id==="string"&&uuid.test(b.request_id)&&["Cash","UPI","Card"].includes(b.payment_method)&&Array.isArray(b.lines)&&b.lines.length>0&&b.lines.length<=100);
       for(const l of b.lines){shape(l,"id qty price_paise");check(typeof l.id==="string"&&uuid.test(l.id)&&Number.isInteger(l.qty)&&l.qty>0&&l.qty<=9999&&Number.isInteger(l.price_paise)&&l.price_paise>0)}
       if(new Set(b.lines.map(l=>l.id)).size!==b.lines.length)fail(400);
       const lookup=async()=> (await call(rest+"sales_receipts?select="+receiptFields+"&cashier=eq."+user.id+"&request_id=eq."+b.request_id))[0];
       const match=row=>{
         if(!row||row.payment_method!==b.payment_method||row.lines.length!==b.lines.length||!row.lines.every(x=>b.lines.some(l=>l.id===x.id&&l.qty===x.qty&&l.price_paise===x.price_paise)))fail(409);
-        return ok(row)
+        return ok({...row,notification:wants?"duplicate":undefined})
       };
       const prior=await lookup();if(prior)return match(prior);
-      try{return ok((await call(rest+"sales_receipts?select="+receiptFields,"POST",b))[0])}
+      try{
+        const {whatsapp,...sale}=b;
+        const [saved]=await call(rest+"sales_receipts?select="+receiptFields,"POST",{...sale,whatsapp_opt_in:wants});
+        if(wants){
+          saved.notification=await notifyCustomer(config,whatsapp.mobile,saved.number);
+          console.log(JSON.stringify({id,notification:saved.notification}))
+        }
+        return ok(saved)
+      }
       catch(e){if(e.status===409||e.status===400){const prior=await lookup();if(prior)return match(prior)}throw e}
     }
     if(!["admin","employee","technician"].includes(p.role)||!["plus","pro"].includes(org.plan))fail(403);

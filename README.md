@@ -46,3 +46,11 @@ Do not provide the confirmation function to app accounts.
 - For an incident, freeze affected accounts and sales, revoke sessions and rotate affected credentials, preserve logs, reconcile with the bank and review customer and regulator notification with the privacy lead. Reopen after isolation and restore tests.
 - Obtain policy, tax, retention and refund review. No payment processing, attachment uploads, automated messaging or self-service password resets are enabled. Verify business sender identity and opt-in records before enabling messaging.
 - Use a dedicated staging project for identity tests. Verify the approved production hostname, security headers and redirects. Roll back the web deployment separately from the database. Never delete receipts to undo a release.
+
+## Optional WhatsApp receipt references
+
+Keep messaging off until the merchant has an approved utility template with one positional body parameter for the receipt number, documented consent, and a managed sender.
+Configure WA_TOKEN as a protected server secret, WA_PHONE_ID, WA_VERSION, WA_RECEIPT_TEMPLATE, WA_LANGUAGE and WA_ORGANIZATION_ID for the approved organization in Vercel.
+Only that organization sees the opt-in control. The server passes just the destination and receipt number to Meta. Customer numbers are not saved by Billing.
+A committed sale survives a provider outage. An accepted message is not a delivery confirmation.
+Replaying a sale never retries delivery. Check the provider before a manual resend.

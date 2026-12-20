@@ -32,3 +32,33 @@ test("credentials remain server-side, roles and schemas gate writes",async t=>{
  role="admin";assert.equal((await send("desk",{},{cookie})).statusCode,403);
  assert.equal((await send("login",{username:"admin",password:"fake"})).body.mfa,true);
 });
+test("consent, one receipt, one WhatsApp call, no saved phone",async t=>{
+ const org="00000000-0000-4000-8000-000000000001",item="00000000-0000-4000-8000-000000000002";
+ Object.assign(process.env,{WA_TOKEN:"test-only",WA_ORGANIZATION_ID:org,WA_VERSION:"v22.0",WA_RECEIPT_TEMPLATE:"test_receipt",WA_LANGUAGE:"en",WA_PHONE_ID:"12345678"});
+ const stub="test."+Buffer.from(JSON.stringify({aal:"aal1"})).toString("base64url")+".test";
+ const headers={cookie:"__Host-bga="+stub};
+ let saved=[],sent=0;
+ t.mock.method(globalThis,"fetch",async (url,options)=>{
+  const u=new URL(url);
+  if(u.hostname==="graph.facebook.com"){
+    sent++;const msg=JSON.parse(options.body);
+    assert.equal(msg.template.components[0].parameters[0].text,"12");
+    return Response.json({messages:[{id:"mock"}]})
+  }
+  if(u.pathname.endsWith("/sales_receipts")){
+   if(options.method==="POST"){
+    const sale=JSON.parse(options.body);
+    assert.equal(sale.whatsapp_opt_in,true);assert.ok(!options.body.includes("9000000000"));
+    saved=[{...sale,number:12,total_paise:6000}]
+   }
+   return Response.json(saved)
+  }
+  return Response.json(({"/auth/v1/user":{id:"test"},"/rest/v1/employee_profiles":[{role:"employee",active:true}],"/rest/v1/organizations":[{id:org,active:true}]})[u.pathname])
+ });
+ const data={request_id:org,lines:[{id:item,price_paise:6000,qty:1}],payment_method:"Cash",whatsapp:{mobile:"9000000000",consent:false}};
+ assert.equal((await send("sale",data,headers)).statusCode,400);assert.equal(sent,0);
+ data.whatsapp.consent=true;
+ assert.equal((await send("sale",data,headers)).body.notification,"accepted");
+ assert.equal((await send("sale",data,headers)).body.notification,"duplicate");
+ assert.equal(sent,1)
+});
