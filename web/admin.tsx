@@ -1,6 +1,6 @@
 import {useEffect,useState,useRef, type ReactNode,type FormEvent} from 'react'
 import {Home,ShoppingBag,Tag,Users,Gauge,BadgePercent,Files,Globe2,ChartColumn,Settings as Gear,Search,Store,Bot,LockKeyhole,PanelLeft,ChevronRight,LogOut,Plus,Minus,Printer,X,ArrowRight,CreditCard,ReceiptText,Package,WalletCards,ShoppingBasket,Download,Menu,ScanBarcode} from 'lucide-react'
-import {apply,initial,quote,type Kind,type Row,type Sale,type Receipt,type State,type Command,type Settings,type Summary} from '../lib/retail.mjs'
+import {apply,initial,quote,type Kind,type Custom,type Row,type Sale,type Receipt,type State,type Command,type Settings,type Summary} from '../lib/retail.mjs'
 
 const navigation=[
  ['Home',Home],['Orders',ShoppingBag],['Products',Tag],['Customers',Users],['Growth',Gauge],
@@ -43,7 +43,7 @@ function Paper({r,preview}:{r:Receipt,preview:boolean}){
   <b>{r.ref?'Return':'Receipt'} {r.number}</b><p>{date(r.created)} IST</p>
   {r.ref&&<p>Against {r.ref} · {r.reason}</p>}
   {r.customer&&<p>{r.customer.name}</p>}
-  <hr/>{r.lines.map(l=><div key={l.id} className="spread"><span>{l.name}{r.shop.showSku?' · '+l.sku:''}<br/>{l.qty} × {cash(l.price)}</span><strong>{cash(l.qty*l.price*(r.ref?-1:1))}</strong></div>)}<hr/>
+  <hr/>{r.lines.map(l=><div key={l.id} className="spread"><span>{l.name}{r.shop.showSku&&l.sku?' · '+l.sku:''}<br/>{l.qty} × {cash(l.price)}</span><strong>{cash(l.qty*l.price*(r.ref?-1:1))}</strong></div>)}<hr/>
   <div className="spread">Subtotal <b>{cash(r.subtotal)}</b></div>
   {r.discount&&<div className="spread">{r.discount.name}<b>{cash(-r.reduction)}</b></div>}
   <div className="spread"><b>Total · {r.method}</b><b>{cash(r.total)}</b></div>
@@ -86,7 +86,7 @@ function SettingsForm({s,save,busy}:{s:Settings,save:(x:Settings)=>void,busy:boo
  <div className="panel previewPane"><h2>Receipt preview</h2><Paper r={sample} preview/></div></div>
 }
 type Props={preview:boolean,api:(x:object)=>Promise<any>,logout:()=>void}
-type Popup={type:'edit',section:Kind,row?:Row}|{type:'receipt'|'refund',order:Receipt}|{type:'search'}
+type Popup={type:'edit',section:Kind,row?:Row}|{type:'receipt'|'refund',order:Receipt}|{type:'search'|'custom'}
 export function Admin({preview,api,logout}:Props){
  const [page,setPage]=useState<Page>(current),[s,setState]=useState<State>(preview?seed:initial)
  const [version,setVersion]=useState(0),[orders,setOrders]=useState<Receipt[]>([])
@@ -135,6 +135,8 @@ export function Admin({preview,api,logout}:Props){
        receipt=result.receipt
        await load()
      }
+     if(page==='Point of sale'&&command.action==='save'&&command.section==='customers'&&!(command.data as Row).id)
+       update(prev=>({...prev,customer:request}))
      retry(null);pop(receipt?{type:'receipt',order:receipt}:null)
      if(['draft','sale'].includes(command.action)){update({lines:[]});confirm(false)}
      say(command.action==='draft'?'Draft saved in Orders.':preview?'Updated in this preview.':'Saved.')
@@ -161,7 +163,7 @@ export function Admin({preview,api,logout}:Props){
  const empty=(text:string)=><div className="empty"><ShoppingBasket/><p>{text}</p></div>
  function history(rows:Receipt[]){
    return <div className="history">{rows.length?rows.map(r=><button key={r.id} className="record" onClick={()=>pop({type:'receipt',order:r})}>
-    <div><b>{r.number} · {r.customer?.name||'Walk-in'}</b><small>{date(r.created)} · {r.method}</small></div>
+    <div><b>{r.number} · {r.customer?.name||'Walk-in'}</b><small>{date(r.created)} · {r.method}</small>{r.tags&&<small>{r.tags}</small>}</div>
     <span className="badge">{r.ref?'Return':s.returns.includes(r.id)?'Returned':'Paid'}</span><strong>{cash(r.total)}</strong><ChevronRight/>
    </button>):empty('No matching receipts.')}</div>
  }
@@ -205,12 +207,12 @@ export function Admin({preview,api,logout}:Props){
  }
  function ordersPage(){
    return <>{heading('Orders',<button className="primary" onClick={()=>go('Point of sale')}><Plus/>New order</button>)}
-     {s.drafts.length>0&&<section className="panel"><h2>Drafts</h2>{s.drafts.map(d=><div key={d.id} className="record"><div>{d.customer?.name||'Walk-in'}<small>{date(d.created)}</small></div><b>{cash(d.total)}</b>
-     <button disabled={!!cart.lines.length} onClick={()=>{update({draft:d.id,lines:d.lines.map(({id,qty})=>({id,qty})),customer:d.customer?.id,discount:d.discount?.id,campaign:d.campaign?.id,market:d.market?.id});go('Point of sale')}}>Resume</button>
+     {s.drafts.length>0&&<section className="panel"><h2>Drafts</h2>{s.drafts.map(d=><div key={d.id} className="record"><div>{d.customer?.name||'Walk-in'}<small>{date(d.created)}</small>{d.tags&&<small>{d.tags}</small>}</div><b>{cash(d.total)}</b>
+     <button disabled={!!cart.lines.length} onClick={()=>{update({draft:d.id,note:d.note,tags:d.tags,lines:d.lines.map(l=>l.custom?l:{id:l.id,qty:l.qty}),customer:d.customer?.id,discount:d.discount?.id,campaign:d.campaign?.id,market:d.market?.id});go('Point of sale')}}>Resume</button>
      <button disabled={busy||cart.draft===d.id} onClick={()=>save({action:'dropDraft',data:{id:d.id}})}>Discard</button></div>)}
      {!!cart.lines.length&&<p>Finish or clear the open sale before resuming another draft.</p>}</section>}
-     <section className="panel"><div className="tools">{tableSearch('Find receipt, customer or product')}<select aria-label="Order status" value={filter} onChange={e=>choose(e.target.value)}><option>All</option><option>Paid</option><option>Returns</option></select></div>
-     {history(orders.filter(r=>matches(r.number,r.customer?.name,r.method,r.lines.map(l=>l.name).join(' '))&&(filter==='All'||(filter==='Returns'?r.ref:!r.ref&&!s.returns.includes(r.id)))))}</section></>
+     <section className="panel"><div className="tools">{tableSearch('Find receipt, customer, item or tag')}<select aria-label="Order status" value={filter} onChange={e=>choose(e.target.value)}><option>All</option><option>Paid</option><option>Returns</option></select></div>
+     {history(orders.filter(r=>matches(r.number,r.tags,r.note,r.customer?.name,r.method,r.lines.map(l=>l.name).join(' '))&&(filter==='All'||(filter==='Returns'?r.ref:!r.ref&&!s.returns.includes(r.id)))))}</section></>
  }
  function analytics(){
    const start=day(new Date(Date.now()-(Number(days)-1)*86400000).toISOString())
@@ -228,24 +230,30 @@ export function Admin({preview,api,logout}:Props){
  function counter(){
    let summary:Summary|undefined,issue=''
    if(cart.lines.length)try{summary=quote(s,cart)}catch(e){issue=(e as Error).message}
-   function adjust(item:Row,delta:number){
+   function adjust(item:Row|Custom,delta:number){
      const qty=(cart.lines.find(l=>l.id===item.id)?.qty||0)+delta
-     if(delta>0&&qty>item.stock){warn('No more units available.');return}
+     if(delta>0&&qty>('stock' in item?Math.min(9999,item.stock):9999)){warn('No more units available.');return}
      const lines=cart.lines.filter(l=>l.id!==item.id)
-     if(qty>0)lines.push({id:item.id,qty})
+     if(qty>0)lines.push('custom' in item?{...item,qty}:{id:item.id,qty})
      update({...cart,lines});confirm(false);warn('')
    }
    const items=products.filter(r=>matches(r.name,r.sku,r.category))
    const link=(field:'customer'|'discount'|'market'|'campaign',k:Kind,label:string)=><label>{label}<select value={cart[field]||''} onChange={e=>update({...cart,[field]:e.target.value})}><option value="">{field==='customer'?'Walk-in':'None'}</option>{s[k].filter(active).map(r=><option key={r.id} value={r.id}>{r.name}{k==='discounts'?' · '+deal(r):''}</option>)}</select></label>
    return <>{heading('Point of sale',<button onClick={()=>action('products')}>Add product</button>)}
     <div className="posLayout"><div><form onSubmit={e=>{e.preventDefault();const item=items.find(r=>r.sku.toLowerCase()===term)||items[0];if(term&&item){adjust(item,1);query('')}}}>{tableSearch('Scan SKU or search products')}</form>
+    <button className="customLine" disabled={busy||cart.lines.length>=100} onClick={()=>{warn('');pop({type:'custom'})}}><Plus/>Custom item</button>
     <div className="itemGrid">{items.map(r=><button key={r.id} disabled={!r.stock} onClick={()=>adjust(r,1)}><div className={'thumb '+(r.id.startsWith('item')?'sample'+r.id.slice(-1):'')}>{!r.id.startsWith('item')&&<Package/>}</div><b>{r.name}</b><span>{cash(r.price)}</span><small>{r.stock} available</small></button>)}</div>
-    {!items.length&&empty('No matching products. Add a product to begin.')}</div>
+    {!items.length&&empty('No matching products. Add a product or a custom item.')}</div>
     <section className="panel cartBox"><div className="spread"><h2>Current sale</h2><button onClick={()=>update({lines:[]})}>Clear</button></div>
-    {cart.lines.map(l=>{const item=s.products.find(r=>r.id===l.id)!;return <div className="record" key={l.id}><div><b>{item.name}</b><small>{cash(item.price*l.qty)}</small></div>
+    {cart.lines.map(l=>{const item=l.custom?l:s.products.find(r=>r.id===l.id)!;return <div className="record" key={l.id}><div><b>{item.name}</b><small>{l.custom?'Custom · ':''}{cash(item.price*l.qty)}</small></div>
       <button aria-label={'Remove one '+item.name} onClick={()=>adjust(item,-1)}><Minus/></button>{l.qty}<button aria-label={'Add one '+item.name} onClick={()=>adjust(item,1)}><Plus/></button></div>})}
-    {!cart.lines.length&&empty('Choose a product to begin.')}
+    {!cart.lines.length&&empty('Select a product or add a custom item.')}
     <div className="two">{link('customer','customers','Customer')}{link('discount','discounts','Discount')}{link('market','markets','Market')}{link('campaign','campaigns','Campaign')}</div>
+    <div className="orderExtras"><button className="link" onClick={()=>action('customers')}><Plus/>New customer</button>
+    <details><summary>Notes and tags{cart.note||cart.tags?' •':''}</summary>
+      <label>Private note<textarea maxLength={500} value={cart.note||''} placeholder="Only visible to your shop" onChange={e=>update({...cart,note:e.target.value})}/></label>
+      <label>Tags<input maxLength={200} placeholder="Pickup, wholesale" value={cart.tags||''} onChange={e=>update({...cart,tags:e.target.value})}/></label>
+    </details></div>
     <label>Payment method<select value={method} onChange={e=>pay(e.target.value)}>{store.methods.map(m=><option key={m}>{m}</option>)}</select></label>
     {issue&&<div role="alert">{issue}</div>}
     {!!summary?.reduction&&<div className="spread">Discount <b>−{cash(summary.reduction)}</b></div>}
@@ -259,7 +267,7 @@ export function Admin({preview,api,logout}:Props){
    const find=(t:string)=>t.toLowerCase().includes(search.toLowerCase().trim())
    const links=navigation.filter(([p])=>find(p))
    const records=(Object.keys(labels) as Kind[]).flatMap(k=>s[k].filter(r=>find(r.name+' '+(r.sku||''))).slice(0,4).map(r=>({k,r})))
-   const bills=orders.filter(o=>find(o.number+' '+(o.customer?.name||''))).slice(0,6)
+   const bills=orders.filter(o=>find([o.number,o.customer?.name,o.tags,o.note,...o.lines.map(l=>l.name)].join(' '))).slice(0,6)
    return <><input autoFocus placeholder="Search BillingSys" aria-label="Search BillingSys" value={search} onChange={e=>searchAll(e.target.value)}/>
     <div className="results">{links.map(([p,I])=><button key={p} onClick={()=>go(p)}><I/>{p}</button>)}
      {records.map(({k,r})=><button key={r.id} onClick={()=>action(k,r)}>{r.name}<small>{labels[k]}</small></button>)}
@@ -302,19 +310,33 @@ export function Admin({preview,api,logout}:Props){
     <fieldset className="work" disabled={busy||!!pending}>{body()}</fieldset>
     </div>
   </main>
-  {popup&&<Modal title={popup.type==='edit'?(popup.row?'Edit ':'Add ')+labels[popup.section]:popup.type==='search'?'Search':popup.type==='refund'?'Return entire order':'Order details'} close={close}>
+  {popup&&<Modal title={popup.type==='custom'?'Add custom item':popup.type==='edit'?(popup.row?'Edit ':'Add ')+labels[popup.section]:popup.type==='search'?'Search':popup.type==='refund'?'Return entire order':'Order details'} close={close}>
    {errorBox}
    {popup.type==='search'&&results()}
+   {popup.type==='custom'&&<form className="form" onSubmit={e=>{
+     e.preventDefault()
+     const fields=new FormData(e.currentTarget)
+     const name=String(fields.get('customName')).trim()
+     if(!name){warn('Enter an item name.');return}
+     const item:Custom={custom:true,id:'custom-'+crypto.randomUUID(),name,price:Math.round(Number(fields.get('customPrice'))*100),qty:Number(fields.get('customQty'))}
+     update({...cart,lines:[...cart.lines,item]});close()
+   }}>
+    <label>Item name<input autoFocus name="customName" required maxLength={100}/></label>
+    <div className="two"><label>Price (₹)<input name="customPrice" type="number" min="0.01" step="0.01" max="1000000" placeholder="0.00" required/></label>
+    <label>Quantity<input name="customQty" type="number" min="1" max="9999" defaultValue="1" required/></label></div>
+    <p>For this order only. Custom items don’t change stock.</p>
+    <div className="tools"><button type="button" onClick={close}>Cancel</button><button className="primary">Add item</button></div>
+   </form>}
    {popup.type==='edit'&&<><form className="form" onSubmit={e=>submit(e,popup.section,popup.row)}>
     {editFields(popup.section,popup.row)}
     <button className="primary" disabled={busy}>Save {labels[popup.section]}</button></form>
     {popup.section==='customers'&&popup.row&&<><h3>Purchase history</h3>{history(related('customers',popup.row.id))}</>}</>}
-   {popup.type==='receipt'&&<><Paper r={popup.order} preview={preview}/><div className="tools">
+   {popup.type==='receipt'&&<><Paper r={popup.order} preview={preview}/>{popup.order.note&&<p className="orderMeta"><b>Private note</b> {popup.order.note}</p>}{popup.order.tags&&<p className="orderMeta"><b>Tags</b> {popup.order.tags}</p>}<div className="tools">
     <button className="primary" onClick={()=>window.print()}><Printer/>Print / PDF</button>
     {!popup.order.ref&&!s.returns.includes(popup.order.id)&&<button onClick={()=>pop({...popup,type:'refund'})}>Return order</button>}
     <button onClick={close}>Done</button></div></>}
    {popup.type==='refund'&&<form className="form" onSubmit={e=>{e.preventDefault();save({action:'return',data:{id:popup.order.id,confirmed:true,reason:new FormData(e.currentTarget).get('reason')}})}}>
-    <p>Restock all items from {popup.order.number} and record a refund of {cash(popup.order.total)}. This cannot be undone. No funds will be transferred.</p>
+    <p>Restock catalogue items from {popup.order.number} and record a refund of {cash(popup.order.total)}. This cannot be undone. No funds will be transferred.</p>
     <label>Reason<input name="reason" required maxLength={200}/></label>
     <label className="check"><input required type="checkbox"/>{preview?'Simulate a full refund':'I have already refunded the customer.'}</label>
     <button className="primary" disabled={busy}>Record return</button></form>}

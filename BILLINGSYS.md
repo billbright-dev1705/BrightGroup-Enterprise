@@ -21,3 +21,26 @@ The new shop owner routes are independent of employee sign-in. Existing employee
 ## Operating limits
 
 This stage supports one owner per shop, up to 2,000 entries per directory, 100 drafts and a bounded shop snapshot. Event history is append-only. The client loads receipt history in batches of 100 for reports. Large shops require server-side reporting and pagination before onboarding. Campaigns are manual attribution, Markets are local sales regions and Content is reusable receipt text. No customer communications are sent. Add dedicated retention, deletion, export and support procedures before collecting customer information.
+
+## Screen and source map
+
+The line numbers below refer to the version introducing custom items. Function names provide stable landmarks after later edits.
+
+| Screen | Source and lines | Workflow |
+| --- | --- | --- |
+| Public home, Billing and Desk | web/pages.tsx 15–130 | Navigation, product pages, pricing and help |
+| Merchant access | web/merchant.tsx 30–112, Access | Phone → account availability → name and password → SMS verification. Returning owners use password login with recovery and second factor support. |
+| Session entry | web/merchant.tsx 113–133, boot | Load Clerk or open the practice shop |
+| Navigation and search | web/admin.tsx 266–315, results and body | Ctrl K, page selection, mobile sidebar, account controls and locked channels |
+| Dashboard | web/admin.tsx 171–189, home | Setup actions and today's shop metrics |
+| Orders | web/admin.tsx 164–170 and 208–216, history and ordersPage | Resume a draft, find a receipt by customer, product, tag or note, and open details |
+| Products, Customers, Growth, Discounts, Content and Markets | web/admin.tsx 60–71 and 190–207, editFields and directory | Create, edit, archive, search and export records |
+| Sales reporting | web/admin.tsx 217–229, analytics | Filter dates, compare payment methods and export net sales |
+| Counter | web/admin.tsx 230–265 and 316–329, counter | Scan an SKU or add a custom item. Attach a customer, tags, internal notes and promotion. Save a draft or record external payment. |
+| Receipt builder | web/admin.tsx 39–52 and 72–88, Paper and SettingsForm | Edit store details, paper size, SKU visibility, footer and accepted methods |
+| Order details and return | web/admin.tsx 334–344 | Review internal details separately from printable receipt. Record a full refund after returning the funds separately. |
+| Shop data | web/admin.tsx 111–157, load and save | Load history and retry uncertain saves with the original request ID |
+| Server | api/billingsys.mjs 34–99, identity, run and handler | Verify the owner and load or commit that owner's records |
+| Billing rules | lib/retail.mjs 58–146, quote and apply | Reprice catalogue items, validate custom lines and totals, issue numbered receipts and update stock |
+
+Custom items belong only to one order and never adjust inventory. Drafts do not reserve stock. Resuming a draft recalculates catalogue prices. Internal notes and tags are visible to the shop owner in order details and omitted from printed receipts and sales CSV files.

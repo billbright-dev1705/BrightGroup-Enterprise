@@ -50,3 +50,24 @@ test('Retry after committed request returns prior receipt and does not change st
  await assert.rejects(run({...input,request:randomUUID()},owner,db),{status:409})
  assert.equal(commits,1)
 })
+
+test('One-off items round-trip with private notes and tags without touching stock',()=>{
+ const line={custom:true,id:'custom-'+randomUUID(),name:' Setup ',qty:2,price:1005}
+ const data={...order,lines:[...order.lines,line],total:26700,note:'  Private  ',tags:'NEW, pickup, new'}
+ const draft=apply(item,{action:'draft',data},'d','now').state
+ assert.equal(draft.products[0].stock,4)
+ assert.equal(draft.drafts[0].tags,'new, pickup')
+ const {state,receipt}=apply(draft,{action:'sale',data:{...data,draft:'d'}},'s','now')
+ assert.equal(state.products[0].stock,2)
+ assert.equal(receipt.lines[1].name,'Setup')
+ assert.equal(receipt.note,'Private')
+ assert.equal(receipt.total,26700)
+ assert.equal(state.drafts.length,0)
+ const ret=apply(state,{action:'return',data:{id:'s',reason:'unused',confirmed:true}},'r','now',receipt)
+ assert.equal(ret.state.products[0].stock,4)
+ assert.equal(ret.receipt.total,-26700)
+ for(const diff of [{id:'item'},{qty:0},{price:0},{price:2.5},{name:' '},{qty:10000}]){
+  assert.throws(()=>quote(item,{lines:[{...line,...diff}]}))
+ }
+ for(const diff of [{note:'x'.repeat(501)},{tags:'x'.repeat(33)},{lines:[line,line]}])assert.throws(()=>quote(item,{...data,...diff}))
+})

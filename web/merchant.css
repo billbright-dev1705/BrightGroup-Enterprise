@@ -159,6 +159,12 @@ aside button>svg:last-child:not(:only-child){margin-left:auto;width:14px}
  .previewPane,.cartBox{position:static}.topLine a{font-size:12px}
 }
 @media(max-width:395px){.cards{grid-template-columns:1fr}.itemGrid{grid-template-columns:1fr 1fr}.metrics{grid-template-columns:1fr}.setupCard{min-height:230px}.illustration{height:105px}}
+.customLine{margin:12px 0 0}
+.orderExtras{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px}
+.orderExtras summary{font-weight:550;cursor:pointer}
+.orderExtras details[open]{width:100%}
+.orderExtras details label{margin-top:10px}
+.orderMeta{white-space:pre-wrap;overflow-wrap:anywhere}
 @media print{
  body,.admin{background:white;padding:0}
  .admin>*,.sheet>*{display:none!important}
