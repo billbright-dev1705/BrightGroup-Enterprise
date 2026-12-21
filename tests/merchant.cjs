@@ -10,11 +10,7 @@ page.on('pageerror',e=>errors.push(e.message))
 page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text().slice(0,160))})
 const shell={headers:{},setHeader(k,v){this.headers[k]=v},end(s){this.body=s}}
 await handler({method:'GET'},shell)
-let simulate=false,operator=false,created=false
-const fixture=`window.Clerk={load:async()=>{},client:{
- signUp:{create:async input=>{if(input.firstName!=='Demo'||!input.lastName||!input.password)throw Error('Invalid signup')},preparePhoneNumberVerification:async()=>{},attemptPhoneNumberVerification:async()=>({status:'complete',createdSessionId:'fixture'})},
- signIn:{create:async()=>({status:'complete',createdSessionId:'fixture'})}
-},setActive:async()=>{sessionStorage.setItem('mock','ok')},addListener(){},session:sessionStorage.getItem('mock')?{getToken:async()=> 'test'}:null}`
+let operator=false,created=false
 const {initial}=await import('../lib/retail.mjs')
 await page.route('**/*',async r=>{
  const req=r.request(),u=new URL(req.url()),p=u.pathname
@@ -31,12 +27,13 @@ await page.route('**/*',async r=>{
      }
      if(data.action==='overview')return r.fulfill({json:{joined:created?1:0,logged:0,today:0,tests:1,recent:created?[{label:'example@example.invalid',kind:'merchant',joined:new Date().toISOString(),last_login:null,logins:0}]:[]}})
    }
-   if(data.action==='check'){assert.deepEqual(Object.keys(data).sort(),['action','phone']);return r.fulfill({json:{exists:data.phone.endsWith('1111')}})}
+   if(data.action==='providers')return r.fulfill({json:{google:true}})
+   if(data.action==='signup')return r.fulfill({json:{sent:true}})
+   if(['login','session','exchange'].includes(data.action))return r.fulfill({json:{kind:'merchant'}})
    return r.fulfill({json:{state:initial(),version:0,history:[]}})
  }
  if(p==='/_vercel/insights/script.js')return r.fulfill({contentType:'application/javascript',body:''})
- if(p.startsWith('/npm/'))return r.fulfill({body:fixture,contentType:'application/javascript'})
- if(p.startsWith('/admin')||p.startsWith('/billingsys'))return r.fulfill({headers:shell.headers,body:simulate?shell.body.replace('data-key="" data-host=""','data-key="test" data-host="https://local.test"'):shell.body})
+ if(p.startsWith('/admin')||p.startsWith('/billingsys'))return r.fulfill({headers:shell.headers,body:shell.body})
  return r.fulfill({path:'public'+p})
 })
 const go=async p=>page.goto('https://local.test'+p)
@@ -47,7 +44,8 @@ const fill=(field,val)=>page.locator('[name='+field+']').fill(val)
 const width=async w=>{const actual=await page.evaluate(()=>document.documentElement.scrollWidth);assert(actual<=w+1,'Overflow '+actual+' at '+w+' '+page.url())}
 await page.setViewportSize({width:1440,height:900})
 await go('/billingsys')
-assert(await btn('Continue with phone').isDisabled())
+await btn('Continue with Google').waitFor()
+assert.equal(await page.getByText('Platform administrator').count(),0)
 await shot('login')
 await go('/admin/preview')
 await page.getByText('Welcome to BillingSys',{exact:false}).waitFor()
@@ -125,20 +123,14 @@ assert.equal(created,true)
 await shot('platform')
 await page.setViewportSize({width:360,height:800});await click('Create user');await width(360)
 operator=false
-simulate=true
 await go('/billingsys/create')
-const phone=page.getByPlaceholder('10-digit mobile number')
-await phone.fill('9000001111');await click('Continue with phone')
-assert.match(await page.getByRole('alert').innerText(),/already exists/)
-await phone.fill('9000000000');await click('Continue with phone')
-await fill('first','Demo');await fill('last','Person');await fill('password','FixtureOnly!123')
+await fill('email','example@example.invalid');await fill('password','FixtureOnly!123')
 await shot('signUp');await click('Create account')
-await fill('code','000000');await click('Continue')
-await page.waitForURL('**/admin');await page.getByText('Welcome to BillingSys',{exact:false}).waitFor()
-await page.evaluate(()=>sessionStorage.clear())
-await go('/billingsys');await phone.fill('9000000000');await click('Continue with phone')
-await fill('password','FixtureOnly!123');await click('Log in');await page.waitForURL('**/admin')
+await page.getByText('Check your inbox').waitFor()
+await go('/billingsys/email?code=testcallback123');await page.waitForURL('**/admin/managed')
+await go('/billingsys');await fill('email','example@example.invalid')
+await fill('password','FixtureOnly!123');await click('Log in');await page.waitForURL('**/admin/managed')
 assert.deepEqual(errors,[])
-console.log('PASS 55 layouts, admin workflows, preview receipts, duplicate check, mocked Clerk signup, verification and login')
+console.log('PASS 55 layouts, admin workflows, preview receipts, mocked Supabase signup, verification and login')
 }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

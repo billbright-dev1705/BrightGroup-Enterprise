@@ -393,3 +393,12 @@ aside button>svg:last-child:not(:only-child){margin-left:auto;width:14px}
  .posReport .heading .tools{gap:6px}
  .posReport .heading button{padding:7px 8px;font-size:12px}
 }
+
+.googleAuth{width:100%;height:46px;font-size:15px;font-weight:550;gap:10px;border-radius:10px}
+.googleAuth svg{width:20px;height:20px}
+.authDivider{display:flex;align-items:center;gap:14px;color:#707677;font-size:13px;margin:19px 0}
+.authDivider:before,.authDivider:after{content:"";height:1px;background:#e4e7e6;flex:1}
+.passwordField{position:relative}
+.passwordField input{padding-right:46px}
+.passwordField button.bare{position:absolute;bottom:5px;right:5px;width:36px;height:36px;color:#636967}
+.authPanel .authSwitch a{font-weight:600}

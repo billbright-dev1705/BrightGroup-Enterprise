@@ -1,0 +1,79 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {randomUUID,createHash} from 'node:crypto'
+import {managed} from '../api/billingsys.mjs'
+const origin='https://example.invalid',email='shop@example.invalid',password='Demo-password-123'
+const settings={external:{email:true,google:true},mailer_autoconfirm:false}
+function fixture(){
+ const uid=randomUUID(),session={sub:uid,email,session_id:randomUUID(),exp:Math.floor(Date.now()/1000)+1200}
+ const events=[]
+ const f={uid,events,user:{id:uid,email,email_confirmed_at:'today'},settings:structuredClone(settings),cookie:'',kind:'merchant'}
+ const res={setHeader(k,v){f.cookie=v},getHeader(){return f.cookie}}
+ const auth=async(c,path,payload)=>{
+   events.push({path,payload})
+   if(path==='settings')return f.settings
+   if(path==='user')return f.user
+   if(path.startsWith('signup?'))return {user:f.user}
+   if(path.startsWith('token?'))return {access_token:'x.'+Buffer.from(JSON.stringify(session)).toString('base64url')+'.x'}
+   throw Error('Unexpected endpoint')
+ }
+ const call=async(method,data)=>{
+   events.push({method,data})
+   if(method==='check')return {limited:false}
+   if(method==='access'&&data.op==='allowed')return {allowed:!!f.reserved}
+   if(method==='access'&&data.op==='login')return null
+   if(method==='enroll')return f.kind?{kind:f.kind,uid}:null
+   throw Error('Unexpected database request')
+ }
+ f.run=body=>managed({db:'fixture',origin},{body,headers:{cookie:f.cookie}},res,call,auth)
+ return f
+}
+test('Public signup requests confirmation and never issues a shop session or accepts a role',async()=>{
+ const f=fixture()
+ assert.deepEqual(await f.run({action:'signup',email,password,kind:'operator'}),{sent:true})
+ assert.match(f.cookie,/^__Host-bgverify=.*Secure; HttpOnly; SameSite=Lax/)
+ const req=f.events.find(e=>e.path?.startsWith('signup?'))
+ assert.equal(new URLSearchParams(req.path.split('?')[1]).get('redirect_to'),origin+'/billingsys/email')
+ assert.deepEqual(Object.keys(req.payload).sort(),['code_challenge','code_challenge_method','email','password'])
+ assert.equal(f.events.some(e=>e.method==='enroll'),false)
+})
+test('Registration respects disabled signup, required verification and reserved operator addresses',async()=>{
+ const f=fixture()
+ const body={action:'signup',email,password}
+ await assert.rejects(f.run({...body,password:'short'}),{status:400})
+ f.settings.disable_signup=true
+ await assert.rejects(f.run(body),{status:503})
+ f.settings.disable_signup=false;f.settings.mailer_autoconfirm=true
+ await assert.rejects(f.run(body),{status:503})
+ f.reserved=true
+ assert.deepEqual(await f.run(body),{sent:true})
+ assert.equal(f.events.some(e=>e.path?.startsWith('signup')),false)
+})
+test('Google authorization uses the production callback and browser-bound PKCE before merchant enrollment',async()=>{
+ const f=fixture()
+ await assert.rejects(f.run({action:'exchange',code:randomUUID()}),{status:400})
+ const url=new URL((await f.run({action:'google'})).url)
+ assert.equal(url.searchParams.get('provider'),'google')
+ assert.equal(url.searchParams.get('redirect_to'),origin+'/billingsys/email')
+ const result=await f.run({action:'exchange',code:randomUUID(),kind:'operator',email:'someone@example.invalid'})
+ assert.equal(result.kind,'merchant')
+ const exchange=f.events.find(e=>e.path==='token?grant_type=pkce')
+ assert.equal(createHash('sha256').update(exchange.payload.code_verifier).digest('base64url'),url.searchParams.get('code_challenge'))
+ const record=f.events.find(e=>e.method==='enroll').data
+ assert.equal(record.account_id,f.uid)
+ assert.equal(record.address,email)
+ assert.match(f.cookie[0],/__Host-bgmanaged=.*Secure; HttpOnly; SameSite=Strict/)
+ assert.match(f.cookie[1],/Max-Age=0/)
+})
+test('Unverified identities and inactive or operator-only accounts cannot obtain merchant access',async()=>{
+ const f=fixture()
+ const login={action:'login',email,password}
+ f.user.email_confirmed_at=null
+ await assert.rejects(f.run(login),{status:401})
+ assert.equal(f.events.some(e=>e.method==='enroll'),false)
+ f.user.email_confirmed_at='now';f.kind=null
+ await assert.rejects(f.run(login),{status:403})
+ f.kind='operator'
+ await assert.rejects(f.run(login),{status:401})
+ assert.equal(f.cookie,'')
+})

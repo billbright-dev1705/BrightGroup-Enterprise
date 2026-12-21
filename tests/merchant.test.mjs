@@ -10,7 +10,7 @@ const item=apply(initial(),save('products',product),'item','now').state
 const order={lines:[{id:'item',qty:2,price:1}],method:'UPI',confirmed:true,total:24690}
 test('Shop login fails closed without production configuration and a trusted origin',async()=>{
  assert.equal(config({}).ready,false)
- assert.equal(config({CLERK_PUBLISHABLE_KEY:'pk_test_ZG9tYWluLm5ldCQ',CLERK_SECRET_KEY:'sk_test_a',BILLINGSYS_ENABLED:'true',BILLINGSYS_HASH_KEY:'x'.repeat(32),SUPABASE_SERVICE_ROLE_KEY:'key',VERCEL_ENV:'production'}).ready,false)
+ assert.equal(config({BILLINGSYS_SUPABASE_SECRET:'sb_secret_fixture',BILLINGSYS_EMAIL_DISABLED:'true'}).ready,false)
  const res={setHeader(){},status(n){this.code=n;return this},json(){}}
  await handler({method:'POST',headers:{origin:'https://example.org'}},res)
  assert.equal(res.code,403)
