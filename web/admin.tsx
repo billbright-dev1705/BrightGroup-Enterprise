@@ -1,3 +1,4 @@
+import {Reports} from './reports'
 import {useEffect,useState,useRef, type ReactNode,type FormEvent} from 'react'
 import {Catalogue,OrderList,TransferList,TransferForm,WhatsAppOption} from './commerce'
 import type {Transfer} from '../lib/retail.mjs'
@@ -10,7 +11,7 @@ const navigation=[
  ['Discounts',BadgePercent],['Content',Files],['Markets',Globe2],['Analytics',ChartColumn],
  ['Point of sale',ScanBarcode],['Settings',Gear],['Inventory',Boxes],['Transfers',ArrowLeftRight]
 ] as const
-type Page=typeof navigation[number][0]
+type Page=typeof navigation[number][0]|'POS overview'
 const sections:Partial<Record<Page,Kind>>={Customers:'customers',Growth:'campaigns',Discounts:'discounts',Content:'notes',Markets:'markets'}
 const labels={products:'product',customers:'customer',campaigns:'campaign',discounts:'discount',notes:'note',markets:'market'}
 const descriptions={
@@ -27,7 +28,7 @@ const day=(s:string)=>new Intl.DateTimeFormat('sv-SE',{year:'numeric',month:'2-d
 const value=(rows:Receipt[])=>rows.reduce((n,r)=>n+r.total,0)
 const deal=(r:Row)=>r.kind==='Fixed'?cash(r.value):r.value/100+'%'
 const active=(r:Row)=>!r.archived
-const current=()=>navigation.find(([p])=>p.toLowerCase().replaceAll(' ','-')===location.hash.slice(1))?.[0]||'Home'
+const current=():Page=>location.hash==='#pos-overview'?'POS overview':navigation.find(([p])=>p.toLowerCase().replaceAll(' ','-')===location.hash.slice(1))?.[0]||'Home'
 const seed=()=>sampleStore(new URLSearchParams(location.search).get('industry')||'')
 function download(rows:(string|number)[][],name:string){
  const csv=rows.map(row=>row.map(v=>'"'+(typeof v==='string'&&/^\s*[=+@-]/.test(v)?"'":'')+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')
@@ -55,11 +56,26 @@ function Modal({title,close,children}:{title:string,close:()=>void,children:Reac
    <div className="spread"><h2>{title}</h2><button className="bare" onClick={close} aria-label="Close"><X/></button></div>{children}
  </dialog>
 }
+function ProductPricing({row}:{row?:Row}){
+ const [price,setPrice]=useState(row?String(row.price/100):'')
+ const [cost,setCost]=useState(row?.purchasePrice==null?'':String(row.purchasePrice/100))
+ const amount=Math.round(Number(price)*100),profit=amount-Math.round(Number(cost)*100)
+ return <div className="pricing">
+   <div className="two">
+     <label>Selling price (₹)<input type="number" min=".01" max="1000000" step=".01" name="price" placeholder="0.00" required value={price} onChange={e=>setPrice(e.target.value)}/></label>
+     <label>Purchase price (₹)<input type="number" min="0" max="1000000" step=".01" name="purchasePrice" placeholder="Optional" value={cost} onChange={e=>setCost(e.target.value)}/></label>
+   </div>
+   <div className="estimate" aria-live="polite">{amount>0&&cost!==''&&Number(cost)>=0?
+     <><span>Profit per unit <b>{cash(profit)}</b></span><span>Margin <b>{(profit*100/amount).toFixed(1)}%</b></span></>:
+     'Enter both prices to see profit before discounts.'}</div>
+ </div>
+}
 function editFields(k:Kind,r?:Row,industry?:string){
  return <>
  <label>{k==='discounts'?'Discount code':k==='notes'?'Title':'Name'}<input name="name" required maxLength={100} defaultValue={r?.name}/></label>
  {k==='products'&&<><label>SKU or barcode<input name="sku" required maxLength={48} defaultValue={r?.sku}/></label>
- <div className="two"><label>Price (₹)<input type="number" min=".01" max="1000000" step=".01" name="price" required defaultValue={r?r.price/100:''}/></label><label>Units in stock · Main store<input name="stock" required type="number" min="0" max="1000000" defaultValue={r?.stock??0}/></label></div>
+ <ProductPricing row={r}/>
+ <label>Units in stock · Main store<input name="stock" required type="number" min="0" max="1000000" defaultValue={r?.stock??0}/></label>
  <label className="check"><input type="checkbox" name="unlimited" defaultChecked={r?!!r.unlimited:industry==='Digital seller'}/>Skip stock tracking for digital goods or services</label>
  <label>Category<input name="category" maxLength={60} defaultValue={r?.category}/></label><label>Vendor<input name="vendor" maxLength={80} defaultValue={r?.vendor}/></label></>}
  {k==='customers'&&<><label>Mobile number<input type="tel" name="phone" maxLength={16} defaultValue={r?.phone}/></label>
@@ -93,17 +109,19 @@ export function Admin({testing=false,preview,api,logout}:Props){
  const [version,setVersion]=useState(0),[orders,setOrders]=useState<Receipt[]>([])
  const [busy,wait]=useState(false),[ready,setReady]=useState(preview),[error,warn]=useState(''),[message,say]=useState('')
  const [popup,pop]=useState<Popup|null>(null),[collapsed,fold]=useState(false),[open,menu]=useState(false)
- const [q,query]=useState(''),[search,searchAll]=useState(''),[filter,choose]=useState('All'),[days,period]=useState('30')
+ const [q,query]=useState(''),[search,searchAll]=useState(''),[filter,choose]=useState('All')
  const [cart,update]=useState<Sale>({lines:[]}),[method,pay]=useState('Cash'),[paid,confirm]=useState(false)
  const [pending,retry]=useState<{command:Command,request:string,version:number}|null>(null)
  const lock=useRef(false)
  const {settings:store}=s, kind=sections[page], term=q.trim().toLowerCase()
  const matches=(...values:unknown[])=>values.join(' ').toLowerCase().includes(term)
  function close(){if(!lock.current){pop(null);warn('')}}
- function go(p:Page){confirm(false);menu(false);pop(null);location.hash=p.toLowerCase().replaceAll(' ','-');setPage(p);query('');choose('All');warn('');say('');window.scrollTo(0,0)}
+ function go(p:Page){pageRef.current=p;confirm(false);menu(false);pop(null);location.hash=p.toLowerCase().replaceAll(' ','-');setPage(p);query('');choose('All');warn('');say('');window.scrollTo(0,0)}
+ const pageRef=useRef(page)
+ pageRef.current=page
  function searchBox(){searchAll('');pop({type:'search'})}
  useEffect(()=>{
-   const route=()=>{confirm(false);setPage(current());query('');choose('All');pop(null);menu(false)}
+   const route=()=>{if(current()===pageRef.current)return;confirm(false);setPage(current());query('');choose('All');pop(null);menu(false)}
    const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!document.querySelector('dialog[open]'))searchBox()}}
    window.addEventListener('hashchange',route);document.addEventListener('keydown',key)
    return ()=>{window.removeEventListener('hashchange',route);document.removeEventListener('keydown',key)}
@@ -153,6 +171,7 @@ export function Admin({testing=false,preview,api,logout}:Props){
    e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget))
    const data:Record<string,unknown>={...d,id:row?.id}
    for(const k of ['price','value'])if(k in d)data[k]=Math.round(Number(d[k])*100)
+   if('purchasePrice' in d)data.purchasePrice=d.purchasePrice===''?null:Math.round(Number(d.purchasePrice)*100)
    if('stock' in d){data.stock=Number(d.stock);data.unlimited=d.unlimited==='on'}
    save({action:'save',section,data})
  }
@@ -168,7 +187,7 @@ export function Admin({testing=false,preview,api,logout}:Props){
     <span className="badge">{r.ref?'Return':s.returns.includes(r.id)?'Returned':'Paid'}</span><strong>{cash(r.total)}</strong><ChevronRight/>
    </button>):empty('No matching receipts.')}</div>
  }
- const tableSearch=(placeholder:string)=><label className="search"><Search/><input type="search" placeholder={placeholder} value={q} onChange={e=>query(e.target.value)}/></label>
+ const tableSearch=(placeholder:string)=><label className="search"><Search/><input type="search" aria-label={placeholder} placeholder={placeholder} value={q} onChange={e=>query(e.target.value)}/></label>
  function home(){
    const cards=[
      ['Add a product','Enter a price, SKU and opening stock.','Add product',()=>action('products'),Package],
@@ -214,19 +233,6 @@ export function Admin({testing=false,preview,api,logout}:Props){
    return <OrderList orders={orders} s={s} cash={cash} date={date} download={download} drafts={drafts}
     create={()=>go('Point of sale')} open={order=>pop({type:'receipt',order})}/>
  }
- function analytics(){
-   const start=day(new Date(Date.now()-(Number(days)-1)*86400000).toISOString())
-   const rows=orders.filter(r=>days==='0'||day(r.created)>=start)
-   const sales=rows.filter(r=>!r.ref)
-   const totals=new Map<string,number>()
-   for(const r of rows)for(const l of r.lines)totals.set(l.name,(totals.get(l.name)||0)+l.qty*(r.ref?-1:1))
-   return <>{heading('Analytics',<><select aria-label="Report period" value={days} onChange={e=>period(e.target.value)}><option value="1">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="0">All time</option></select>
-   <button disabled={!rows.length} onClick={()=>download([['Receipt','Timestamp UTC','Payment','Subtotal INR','Discount INR','Net INR','Market','Campaign','Reference type','Reference'],...rows.map(r=>[r.number,r.created,r.method,r.subtotal/100,r.reduction/100,r.total/100,r.market?.name||'',r.campaign?.name||'',r.referenceLabel||'',r.reference||''])],'billingsys-sales')}><Download/>Export CSV</button></>)}
-   <div className="metrics">{metric('Net sales',cash(value(rows)))}{metric('Orders',sales.length)}{metric('Refunds',cash(-value(rows.filter(r=>r.ref))))}</div>
-   <div className="two"><section className="panel"><h2>Payment breakdown</h2>{['Cash','UPI','Card'].map(m=><div className="record" key={m}>{m}<b>{cash(value(rows.filter(r=>r.method===m)))}</b></div>)}</section>
-   <section className="panel"><h2>Net units by product</h2>{totals.size?[...totals].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([name,n])=><div className="record" key={name}>{name}<b>{n}</b></div>):<p>No sales yet.</p>}</section></div>
-   <section className="panel"><h2>Daily net sales · IST</h2>{[...new Set(rows.map(r=>day(r.created)))].map(d=><div className="record" key={d}>{d}<b>{cash(value(rows.filter(r=>day(r.created)===d)))}</b></div>)}{!rows.length&&<p>No transactions in this period.</p>}</section></>
- }
  function counter(){
    const [industry,fieldName,hint]=profileFor(store.industry)
    let summary:Summary|undefined,issue=''
@@ -240,8 +246,19 @@ export function Admin({testing=false,preview,api,logout}:Props){
    }
    const items=products.filter(r=>matches(r.name,r.sku,r.category))
    const link=(field:'customer'|'discount'|'market'|'campaign',k:Kind,label:string)=><label>{label}<select value={cart[field]||''} onChange={e=>update({...cart,[field]:e.target.value})}><option value="">{field==='customer'?'Walk-in':'None'}</option>{s[k].filter(active).map(r=><option key={r.id} value={r.id}>{r.name}{k==='discounts'?' · '+deal(r):''}</option>)}</select></label>
-   return <div className="orderEditor"><button className="link" onClick={()=>go('Orders')}>← Orders</button>
-    {heading(cart.draft?'Edit draft':'Create order',<button onClick={()=>action('products')}><Plus/>Add product</button>)}
+   if(page==='POS overview')return <Reports orders={orders} cash={cash} download={download} pos={{
+     open:()=>go('Point of sale'),units:cart.lines.reduce((n,l)=>n+l.qty,0),store:store.name,
+     inventory:()=>go('Inventory'),settings:()=>go('Settings'),analytics:()=>go('Analytics'),
+     quick:<div className="quickSale"><form onSubmit={e=>{
+       e.preventDefault()
+       const match=items.find(r=>r.sku.toLowerCase()===term)
+       if(match){go('Point of sale');adjust(match,1)}
+       else {go('Point of sale');query(q)}
+     }}>{tableSearch('Scan SKU or search products')}</form>
+     <button onClick={()=>{go('Point of sale');pop({type:'custom'})}}><Plus/>Custom item</button></div>
+   }}/>
+   return <div className="orderEditor"><button className="link" onClick={()=>go('POS overview')}>← Point of sale</button>
+    {heading(cart.draft?'Edit draft':'Create order',<><button onClick={()=>go('Orders')}><ShoppingBag/>View orders</button><button onClick={()=>action('products')}><Plus/>Add product</button></>)}
     <div className="billLayout"><div className="billMain"><section><h2>Products</h2><form onSubmit={e=>{e.preventDefault();const item=items.find(r=>r.sku.toLowerCase()===term)||items[0];if(term&&item){adjust(item,1);query('')}}}>{tableSearch('Scan SKU or search products')}</form>
     <button className="customLine" disabled={busy||cart.lines.length>=100} onClick={()=>{warn('');pop({type:'custom'})}}><Plus/>Custom item</button> <button className="link" onClick={()=>go('Settings')}>{industry} · Change</button>
     <div className="itemGrid picker">{items.map(r=><button key={r.id} disabled={!r.unlimited&&!r.stock} onClick={()=>adjust(r,1)}><div className={'thumb '+(r.id.startsWith('item')?'sample'+r.id.slice(-1):'')}>{!r.id.startsWith('item')&&<Package/>}</div><b>{r.name}</b><span>{cash(r.price)}</span><small>{r.unlimited?'No stock limit':r.stock+' available'}</small></button>)}</div>
@@ -295,12 +312,12 @@ export function Admin({testing=false,preview,api,logout}:Props){
     case 'Products':case 'Inventory':return <Catalogue key={page} s={s} cash={cash} date={date} download={download}
       edit={row=>action('products',row)} save={save} busy={busy} inventory={page==='Inventory'} transfer={()=>pop({type:'transfer'})}/>
     case 'Transfers':return <TransferList s={s} date={date} create={()=>pop({type:'transfer'})} open={selected=>pop({type:'transfer',selected})}/>
-    case 'Analytics':return analytics()
-    case 'Point of sale':return counter()
+    case 'Analytics':return <Reports orders={orders} cash={cash} download={download}/>
+    case 'POS overview':case 'Point of sale':return counter()
     case 'Settings':return <>{heading('Settings')}<SettingsForm s={store} busy={busy} save={data=>save({action:'settings',data})}/></>
    }
  }
- const nav=(entry:typeof navigation[number])=>{const [p,I]=entry;return <button key={p} title={p} aria-label={p} aria-current={page===p?'page':undefined} onClick={()=>go(p)}><I/><span>{p}</span></button>}
+ const nav=(entry:typeof navigation[number])=>{const [p,I]=entry;return <button key={p} title={p} aria-label={p} aria-current={page===p||p==='Point of sale'&&page==='POS overview'?'page':undefined} onClick={()=>go(p==='Point of sale'?'POS overview':p)}><I/><span>{p}</span></button>}
  const errorBox=error&&<div role="alert">{error} {!pending&&<button onClick={()=>location.reload()}>Reload</button>}</div>
  return <div className={'admin'+(collapsed?' folded':'')+(open?' opened':'')}>
   {open&&<button className="shade" aria-label="Close navigation" onClick={()=>menu(false)}/>}
