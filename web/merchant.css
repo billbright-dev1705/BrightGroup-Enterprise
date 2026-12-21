@@ -183,3 +183,120 @@ aside button>svg:last-child:not(:only-child){margin-left:auto;width:14px}
 @media(max-width:610px){.operator .record{grid-template-columns:1fr}.operator .heading{margin-top:22px}}
 
 .cartBox .bulkQty{width:70px;min-width:55px;padding:6px 3px;text-align:center}
+
+/* Merchant catalogue and order workspace */
+.desk:has(.wideList,.orderEditor){background:white}
+.content.wideList{width:calc(100% - 44px);margin:8px auto}
+.admin .subnav{padding-left:16px}
+.admin .subnav button{color:#c9c9c9;font-size:13px;min-height:31px}
+.admin .subnav button[aria-current]{color:#fff}
+.admin.folded .subnav{padding:0}
+.commerce .heading{margin:0 0 18px}
+.commerce h1{display:flex;align-items:center;gap:9px;font-size:19px;letter-spacing:-.02em}
+.commerce .heading button,.transferStart button,.orderEditor .heading button{border-radius:24px;padding:7px 14px}
+.overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:10px 0 22px;padding:12px 0}
+.overview>div{padding:3px 20px;border-left:1px solid #ececec}
+.overview>div:first-child{padding-left:6px;border:0}
+.overview small{font-size:13px;color:#5b5c61;margin-bottom:6px}
+.overview strong{font-weight:600;font-size:17px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.viewBar,.find,.productLink,.countForm,.pickList button{display:flex;align-items:center;gap:9px}
+.viewBar{border:1px solid #dedfe1;box-shadow:0 2px 12px #00000009;border-radius:22px;margin:0 0 12px;padding:3px 9px}
+.viewBar input,.viewBar select{border:0;padding:6px 4px;background:transparent;min-height:32px;font-size:13px}
+.find{flex:1;color:#63676b;padding-left:10px;border-left:1px solid var(--edge)}
+.find input{color:#191c20}
+.viewBar select{width:auto;max-width:25%;cursor:pointer}
+.gridScroll{overflow-x:auto;max-width:100%;border-bottom:1px solid #eee}
+.listGrid{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+.listGrid th{font-size:12px;font-weight:500;background:#f6f6f7;color:#52555a;padding:7px 12px}
+.listGrid th:first-child{border-radius:9px 0 0 9px}
+.listGrid th:last-child{border-radius:0 9px 9px 0}
+.listGrid th button{background:none;border:0;padding:0;font-size:inherit;box-shadow:none;font-weight:inherit}
+.listGrid th svg{width:12px;height:12px;color:#87888a}
+.listGrid th button:hover{color:#006c52}
+.listGrid td{padding:10px 12px;border-bottom:1px solid #eee;max-width:265px;white-space:normal;overflow-wrap:anywhere}
+.listGrid td:last-child,.listGrid td:nth-child(2){white-space:nowrap;max-width:none}
+.listGrid td:last-child,.listGrid th:last-child{text-align:right}
+.listGrid tr:last-child td{border:0}
+.listGrid tbody tr:hover{background:#f7f8f9}
+.listGrid tr:has(.bare){cursor:pointer}
+.listGrid tr.record,.history .listGrid tr.record{display:table-row;font-weight:400;text-align:left}
+.listGrid td button{padding:5px 9px;font-size:12px}
+.listGrid td .productLink,.listGrid td .bare{padding:0;background:none;border:0;box-shadow:none;text-align:left;font-size:13px;justify-content:flex-start;overflow-wrap:anywhere;min-width:125px}
+.listGrid td .bare{min-width:0}
+.productLink:hover,.listGrid td .bare:hover{text-decoration:underline}
+.productLink .thumb{height:36px;width:36px;flex:none;margin:0;border:1px solid #e4e4e4}
+.productLink .thumb[class*=sample] svg{display:none}
+.flag{display:inline-flex;white-space:nowrap;align-items:center;gap:5px;padding:3px 8px;background:#d7f7df;color:#14593c;font-size:12px;font-weight:500;border-radius:8px}
+.flag:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.flag.gray{background:#efefef;color:#555}
+.flag.amber{background:#fff1c7;color:#854905}
+.warnUnits{color:#a44700}
+.commerce footer{font-size:12px;padding:16px 4px;color:var(--quiet)}
+.countForm{justify-content:flex-end;gap:5px}
+.countForm input,.moveLine input{width:88px;min-height:32px;padding:4px 8px}
+.transferStart{border:1px solid var(--edge);border-radius:18px;box-shadow:0 4px 18px #00000006;text-align:center;padding:54px 18px}
+.transferStart p{margin:10px 0 20px}
+.routeArt{margin:0 auto 25px;display:flex;align-items:center;justify-content:center;height:122px;width:180px;background:radial-gradient(circle,#e3f5ef,transparent 72%)}
+.routeArt svg{width:66px;height:86px;padding:14px;border-radius:12px;background:#fff;box-shadow:0 3px 12px #083c2920;color:#20624f;transform:rotate(-6deg)}
+.routeArt svg:last-child{transform:rotate(6deg)}
+.routeArt svg:nth-child(2){width:40px;height:40px;padding:8px;border-radius:50%;background:#08785b;color:white;z-index:1;margin:0 -6px;transform:none}
+.pickList{max-height:168px;overflow:auto}
+.pickList button{width:100%;justify-content:start;border:0;box-shadow:none;text-align:left;overflow-wrap:anywhere}
+.pickList small{margin-left:auto;white-space:nowrap}
+.moveLine span{flex:1;overflow-wrap:anywhere}
+.sheet{overflow-wrap:anywhere}
+.orderEditor>.link{font-size:13px;color:#595d62;margin-bottom:14px}
+.billLayout{display:grid;grid-template-columns:minmax(0,2.25fr) minmax(240px,1fr);gap:clamp(18px,4vw,52px);align-items:start}
+.billLayout h2{margin:0 0 12px}
+.billLayout .cartBox{position:static;box-shadow:0 3px 12px #00000007;margin:18px 0}
+.cartBox h2,.customerRail h2{margin:0}
+.cartBox .record>div{overflow-wrap:anywhere}
+.cartBox .record button{padding:6px}
+.cartBox .bulkQty{width:64px;text-align:center;padding:6px}
+.billMain .search{border-radius:22px}
+.billMain .picker{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:8px;max-height:258px;overflow:auto;padding:3px}
+.picker button{display:grid;grid-template-columns:40px 1fr;gap:1px 10px;border-radius:11px;align-items:center;overflow-wrap:anywhere}
+.picker .thumb{width:40px;height:40px;margin:0;grid-row:1/span 3}
+.picker span,.picker small{grid-column:2}
+.picker small{font-size:11px}
+.customerRail,.contactFields{display:grid;gap:14px}
+.customerRail .link{justify-self:start;font-size:13px}
+.customerRail hr{width:100%;margin:3px auto}
+.customerRail .orderExtras{display:block}
+.customerRail .orderExtras details{width:100%}
+.customerRail summary{cursor:pointer}
+.whatsappOption:disabled{display:flex;width:100%;background:#ecf8f1;color:#297458;border:1px solid #d2e9db;opacity:1;box-shadow:none;font-size:13px;padding:10px;flex-wrap:wrap}
+.whatsappOption small{color:#486653;font-size:11px}
+.sheet>.whatsappOption{margin-top:14px}
+@media(max-width:1050px){
+ .overview>div{padding-inline:12px}
+ .billLayout{grid-template-columns:minmax(0,1fr) 225px}
+ .cartBox .record>div{flex-basis:100%}
+}
+@media(max-width:760px){
+ .content.wideList{width:92%;margin:20px auto}
+ .overview{grid-template-columns:1fr 1fr;row-gap:15px;padding:6px 0;margin-bottom:16px}
+ .overview>div:nth-child(odd){border:0;padding-left:5px}
+ .overview small{margin-bottom:3px}
+ .overview strong{font-size:16px}
+ .viewBar{flex-wrap:wrap;border-radius:14px;gap:0}
+ .viewBar select{max-width:48%;padding:4px;font-size:12px}
+ .viewBar select:last-child{margin-left:auto}
+ .viewBar .find{order:-1;flex:1 0 100%;border:0;border-bottom:1px solid var(--edge);padding:2px}
+ .listGrid td,.listGrid th{padding:9px 8px}
+ .listGrid td:first-child,.listGrid th:first-child{position:sticky;left:0;background:white;box-shadow:1px 0 #eee;max-width:145px;z-index:1}
+ .listGrid th:first-child{background:#f6f6f7}
+ .listGrid td{white-space:nowrap;max-width:none}
+ .listGrid td:first-child{white-space:normal}
+ .listGrid td .productLink{min-width:106px;max-width:130px}
+ .productLink .thumb{display:none}
+ .billLayout,.billMain{display:flex;flex-direction:column;align-items:stretch;gap:18px}
+ .billMain{display:contents}
+ .customerRail{order:1;border-block:1px solid var(--edge);padding-block:18px}
+ .billLayout .cartBox{order:2;margin:0}
+ .billMain .picker{grid-template-columns:1fr 1fr}
+ .picker button{grid-template-columns:1fr;padding:9px;display:flex}
+ .picker .thumb{display:none}
+ .cartBox .two{grid-template-columns:1fr}
+}
+@media(max-width:420px){.commerce .heading{align-items:flex-start;flex-direction:column}.viewBar input{font-size:12px}}
