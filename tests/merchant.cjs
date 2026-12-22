@@ -25,7 +25,7 @@ await page.route('**/*',async r=>{
        created=true
        return r.fulfill({json:{created}})
      }
-     if(data.action==='overview')return r.fulfill({json:{joined:created?1:0,logged:0,today:0,tests:1,recent:created?[{label:'example@example.invalid',kind:'merchant',joined:new Date().toISOString(),last_login:null,logins:0}]:[]}})
+     if(data.action==='overview')return r.fulfill({json:{month:new Date(Date.now()+19800000).toISOString().slice(0,7),records:[],companies:created?[{actor:'one',company:'Example',enabled:true,label:'example@example.invalid',kind:'merchant',joined:new Date().toISOString(),last_login:null,logins:0}]:[]}})
    }
    if(data.action==='providers')return r.fulfill({json:{google:true}})
    if(data.action==='signup')return r.fulfill({json:{sent:true}})

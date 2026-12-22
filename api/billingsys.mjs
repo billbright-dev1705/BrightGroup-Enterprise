@@ -4,6 +4,7 @@ import {initial,sampleStore,apply,InputError} from '../lib/retail.mjs'
 const base='https://iauwbyvjbjgqeguglhkl.supabase.co/rest/v1/rpc/billingsys_'
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 function fail(status,message){throw Object.assign(new Error(message),{status,public:true})}
+const unauthorized=()=>fail(403,'You are not authorized.')
 const deny=()=>fail(401,'Log in again to continue.')
 const conflict=()=>fail(409,'The shop changed. Reload and review the latest records before continuing.')
 export function config(env){
@@ -114,7 +115,7 @@ export async function managed(c,req,res,call,auth=authRequest){
  const setCookie=(value,age)=>res.setHeader('Set-Cookie',cookieName+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age)
  const stored=(req.headers.cookie||'').split(/;\s*/).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1)
  const lookup=(op,token,extra={})=>call('access',{op,key_hash:hash('access:'+token),...extra})
- const eligible=async()=> (await lookup('allowed','',{address})).allowed
+ const eligible=async (candidate=address)=> (await lookup('allowed','',{address:candidate}))?.allowed===true
  const callback=c.origin+'/billingsys/email'
  const verifierName='__Host-bgverify'
  function challenge(){
@@ -132,6 +133,7 @@ export async function managed(c,req,res,call,auth=authRequest){
    return {url:url.href}
  }
  if(action==='login'||action==='link'||action==='signup'){
+   if(action==='link'&&(!validEmail||!await eligible()))unauthorized()
    if(!validEmail)fail(400,'Enter a valid email address.')
    const ip=req.headers['x-vercel-forwarded-for']||req.socket?.remoteAddress||'unknown'
    const throttle=await call('check',{p_ip:digest(c.db,action+':'+ip),p_phone:'-'})
@@ -147,7 +149,7 @@ export async function managed(c,req,res,call,auth=authRequest){
      return {sent:true}
    }
    if(action==='link'){
-     if(await eligible())await auth(c,'otp?redirect_to='+encodeURIComponent(c.origin+'/billingsys/owner'),{email:address,create_user:true})
+     await auth(c,'otp?redirect_to='+encodeURIComponent(c.origin+'/billingsys/owner'),{email:address,create_user:true})
      return {sent:true}
    }
  }
@@ -171,11 +173,13 @@ export async function managed(c,req,res,call,auth=authRequest){
    // Only inspect claims after Supabase authenticated this exact token.
    const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString())
    if(claims.sub!==user.id||!Number.isFinite(claims.exp)||claims.exp<=Date.now()/1000||!claims.session_id)deny()
+   if(owner&&!await eligible(user.email.toLowerCase()))unauthorized()
    if(owner&&(!claims.amr?.some(m=>['otp','magiclink'].includes(m.method))||claims.email?.toLowerCase()!==user.email.toLowerCase()))deny()
    const identity={account_id:user.id,address:user.email.toLowerCase()}
    let member=await lookup(owner?'owner':'login',token,identity)
    if(!owner&&!member)member=await call('enroll',{...identity,key_hash:hash('access:'+token)})
    if(member&&(member.uid!==user.id||(owner?member.kind!=='operator':!['merchant','test'].includes(member.kind))))deny()
+   if(owner&&!member)unauthorized()
    if(!member)fail(403,'This account does not have access to this workspace.')
    setCookie(token,Math.min(3600,Math.max(0,claims.exp-Math.floor(Date.now()/1000))))
    if(action==='exchange')res.setHeader('Set-Cookie',[res.getHeader('Set-Cookie'),verifierName+'=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0'])
@@ -191,9 +195,26 @@ export async function managed(c,req,res,call,auth=authRequest){
  if(!member)deny()
  const user=await auth(c,'user',null,stored)
  if(user.id!==member.uid)deny()
+ if(member.kind==='operator'&&(!user.email_confirmed_at||!user.email||!await eligible(user.email.toLowerCase())))unauthorized()
  if(action==='session')return {kind:member.kind,...(member.kind==='operator'?{}:{email:user.email,name:typeof user.user_metadata?.full_name==='string'?user.user_metadata.full_name.slice(0,80):''})}
  if(member.kind==='operator'){
-   if(action==='overview')return lookup('overview',stored)
+   if(action==='overview'||action==='subscription'){
+     const params={key_hash:hash('access:'+stored)}
+     if(action==='subscription'){
+       const {actor,month,status,amount,revision}=req.body
+       if(typeof actor!=='string'||(!uuid.test(actor)&&!/^user_[a-zA-Z0-9]{1,160}$/.test(actor))||
+          typeof month!=='string'||!/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(month)||
+          !['Paid','Unpaid','Unrecorded'].includes(status)||!Number.isSafeInteger(amount)||
+          amount<0||amount>1000000000||(status==='Unrecorded')!==(amount===0)||
+          !Number.isSafeInteger(revision)||revision<0||revision>2147483646)
+         fail(400,'Check the company, billing month, status and amount.')
+       Object.assign(params,{p_actor:actor,p_period:month+'-01',p_status:status,p_amount:amount,p_revision:revision})
+     }
+     const data=await call('desk',params)
+     if(!data)unauthorized()
+     if(data.stale)fail(409,'This record changed. Close the form and refresh before editing.')
+     return data
+   }
    if(action!=='register')fail(403,'Only account administration is available here.')
    if(!validEmail||await eligible()||typeof password!=='string'||password.length<12||password.length>128)
      fail(400,'Use a merchant email and a password with at least 12 characters.')

@@ -27,7 +27,7 @@ test('Managed sessions are restricted to their role and never trust client IDs',
  const db=async(method,p)=>{
   if(method==='check')return {}
   if(method==='read'){assert.equal(p.p_owner,'user_BGEMAIL'+uid.replaceAll('-',''));return {state:{},version:0,history:[]}}
-  if(p.op==='allowed')return {allowed:false}
+  if(p.op==='allowed')return {allowed:p.address===email&&kind==='operator'}
   if(p.op==='login')session=p.key_hash
   if(p.key_hash!==session)return null
   if(p.op==='logout')session=''
