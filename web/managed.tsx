@@ -1,4 +1,5 @@
 import {useEffect,useState,type FormEvent} from 'react'
+import {PlanContext,PlanPanel,type Plan} from './plans'
 import {Admin} from './admin'
 import {Platform} from './platform'
 import {ArrowRight,ShieldCheck,Eye,EyeOff} from 'lucide-react'
@@ -14,10 +15,13 @@ const code=location.pathname===emailUrl?params.get('code'):null
 const failed=(owner||merchantLogin)&&(location.hash.includes('error=')||params.has('error'))
 if((owner||merchantLogin)&&(location.search||location.hash))history.replaceState(null,'',location.pathname)
 const errorText=(e:unknown)=>e instanceof Error?e.message:'Please try again.'
+let csrf=''
 async function request(body:object){
- const res=await fetch('/api/billingsys',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,channel:'email'}),signal:AbortSignal.timeout(25000)})
+ const res=await fetch('/api/billingsys',{method:'POST',headers:{'Content-Type':'application/json',...(csrf?{'X-Billing-CSRF':csrf}:{})},body:JSON.stringify({...body,channel:'email'}),signal:AbortSignal.timeout(25000)})
  if((res.status===401||(platform&&res.status===403))&&!owner&&!merchantLogin)location.replace(platform?ownerUrl:emailUrl)
+ if(res.status===402)location.reload()
  const data=await res.json()
+ if(data.csrf)csrf=data.csrf
  if(!res.ok)throw Object.assign(Error(data.error||'Could not complete this action.'),{status:res.status})
  return data
 }
@@ -56,7 +60,7 @@ function Email(){
   <a className="wordmark" href="/brightbilling"><img src="/assets/brand-icon.webp" alt=""/>Bright Billing</a>
   <section className="authPanel">{owner&&<div className="deskSecure"><ShieldCheck/>Private access</div>}
   <h1>{sent?'Check your inbox':owner?'Platform admin':signup?'Create your account':'Log in to Bright Billing'}</h1>
-  <p>{owner?(sent?'Open the sign-in link on this device to continue.':'Enter your administrator email to receive a secure sign-in link.'):sent?'Open the verification link in the same browser to finish signing up. If you already have an account, log in instead.':signup?'Create a merchant account to start your own shop.':'Access your products, orders and sales.'}</p>
+  <p>{owner?(sent?'Open the sign-in link on this device to continue.':'Enter your administrator email to receive a secure sign-in link.'):sent?'Open the verification link in the same browser to finish signing up. If you already have an account, log in instead.':signup?'Start your 7-day free trial. Plus is ₹399 monthly or ₹1,794 for six months. No automatic charges.':'Access your products, orders and sales.'}</p>
   {google&&!sent&&<><button className="googleAuth" disabled={busy} onClick={openGoogle}>
     <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.09Z"/><path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.16v2.84A11 11 0 0 0 12 23Z"/><path fill="#fbbc05" d="M5.84 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.16a11 11 0 0 0 0 9.9Z"/><path fill="#ea4335" d="M12 5.36c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.54 10.54 0 0 0 12 1a11 11 0 0 0-9.84 6.05l3.68 2.84C6.71 7.29 9.14 5.36 12 5.36Z"/></svg>
     Continue with Google</button><div className="authDivider">or use email</div></>}
@@ -77,6 +81,7 @@ function Email(){
 export function Managed(){
  const [account,identify]=useState({email:'',name:''})
  const [kind,set]=useState(''),[error,warn]=useState('')
+ const [plan,setPlan]=useState<Plan>()
  const login=owner||merchantLogin
  useEffect(()=>{
    if(login)return
@@ -84,11 +89,15 @@ export function Managed(){
    window.addEventListener('pageshow',fresh)
    request({action:'session'}).then(result=>{
      if(platform!==(result.kind==='operator'))location.replace(platform?ownerUrl:emailUrl)
-     else {identify({email:result.email||'',name:result.name||''});set(result.kind)}
+     else {setPlan(result.plan);identify({email:result.email||'',name:result.name||''});set(result.kind)}
    }).catch(e=>warn(errorText(e)))
    return ()=>window.removeEventListener('pageshow',fresh)
  },[])
  if(login)return <Email/>
  if(!kind)return <main className="operator">{error||'Opening BillingSys…'} {error&&<button onClick={()=>location.reload()}>Retry</button>}</main>
- return platform?<Platform api={request} logout={logout}/>:<Admin account={account} preview={false} testing={kind==='test'} api={request} logout={logout}/>
+ if(platform)return <Platform api={request} logout={logout}/>
+ return <PlanContext.Provider value={{plan,api:request,update:setPlan,testing:kind==='test'}}>
+   {plan&&!plan.active?<main className="operator"><div className="spread"><h1>Bright Billing</h1><button onClick={logout}>Log out</button></div><PlanPanel/></main>
+     :<Admin account={account} preview={false} testing={kind==='test'} api={request} logout={logout}/>}
+ </PlanContext.Provider>
 }

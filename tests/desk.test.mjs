@@ -55,18 +55,6 @@ test('Every operator request rechecks the current verified email before dashboar
  await assert.rejects(f.run({action:'overview'}),reject)
  assert.ok(!f.calls.some(([m])=>m==='desk'))
 })
-test('Only operators may save monthly records, in integer paise, with revision checks',async()=>{
- const f=setup()
- const body={action:'subscription',actor:randomUUID(),month:'2026-12',amount:10099,status:'Paid',revision:0}
- f.role='merchant'
- await assert.rejects(f.run(body),{status:403})
- f.role='operator'
- for(const diff of [{amount:0},{amount:0.25},{amount:-1},{revision:-1},{status:'Unrecorded'},{status:'Other'},{actor:''},{month:'2026-13'}])
-  await assert.rejects(f.run({...body,...diff}),{status:400})
- f.result={stale:true}
- await assert.rejects(f.run(body),{status:409})
- f.result={month:body.month,companies:[],records:[]}
- assert.deepEqual(await f.run(body),f.result)
- assert.equal(f.calls.at(-1)[1].p_amount,10099)
- assert.equal(f.calls.at(-1)[1].p_period,'2026-12-01')
+test('The old manual report action can no longer mark a merchant paid',async()=>{
+ await assert.rejects(setup().run({action:'subscription',status:'Paid'}),{status:403})
 })

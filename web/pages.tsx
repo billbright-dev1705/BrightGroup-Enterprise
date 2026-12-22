@@ -119,7 +119,11 @@ function Product({billing}:{billing:boolean}){
     {billing&&<section className="paper block" id="interactive-counter"><div className="wrap"><h2>Try a sale.</h2><p>Pick a few items and preview the receipt. No account or payment needed.</p><Counter compact/></div></section>}
   </>
 }
-function Pricing(){
+function Pricing({billing=false}:{billing?:boolean}){
+  if(billing)return <section className="pricing" id="pricing"><div className="wrap">
+    <div><h2>Try Plus free for 7 days.</h2><p>Start with a verified email. No card required and no automatic renewal.</p><a href="/billingsys/create" className="btn lime">Start free trial <ArrowRight/></a></div>
+    <div><h3>₹399 a month</h3><p>Pay ₹1,794 for six months and save ₹600. That’s ₹299 per month. Pay by UPI in Settings after signup.</p><a className="textLink" href="/billingsys/email">Log in <ArrowUpRight/></a></div>
+  </div></section>
   return <section className="pricing" id="pricing"><div className="wrap">
     <div><h2>Start for ₹0.</h2><p>Explore the sample counter for free. No card or sign-up required.</p><a href={demo} className="btn lime">Try a sample sale <ArrowRight/></a></div>
     <div><h3>Need staff access?</h3><p>Get a six-month quote for your shop. Tell us which products you need and how many people will use them. Pilot access is by invitation.</p><a className="textLink" href={quote}>Request pricing <ArrowUpRight/></a></div>
@@ -137,5 +141,5 @@ export function Page({page}:{page:PageId}){
   if(page==='demo')return <div className="paper demo"><header><div className="wrap top"><a className="textLink" href="/brightbilling"><ArrowLeft/> Bright Billing</a><a href="/billingsys/email">Merchant login</a></div></header><main className="wrap"><Counter/></main></div>
   return <><a className="skip" href="#main">Skip to content</a><Header page={page}/><main id="main">
     {page==='home'?<Home/>:page==='help'?<Help/>:<Product billing={page==='billing'}/>}
-    {(page==='home'||page==='billing')&&<Industries/>}{page!=='help'&&<Pricing/>}</main><Footer/></>
+    {(page==='home'||page==='billing')&&<Industries/>}{page!=='help'&&<Pricing billing={page==='billing'}/>}</main><Footer/></>
 }

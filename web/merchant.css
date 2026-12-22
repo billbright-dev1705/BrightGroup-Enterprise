@@ -538,8 +538,8 @@ aside button>svg:last-child:not(:only-child){margin-left:auto;width:14px}
 /* Private platform desk */
 .deskSecure,.deskBrand,.deskIdentity,.deskHead,.deskPeriod,.deskStats span,.deskName,.deskFilters,.deskActions,.deskSearch{display:flex;align-items:center;gap:10px}
 .deskSecure{font-size:12px;font-weight:650;color:#126655;margin-bottom:16px}
-.desk{display:grid;grid-template-columns:214px 1fr;background:#f6f7f9;color:#171c26;min-height:100svh;font-variant-numeric:tabular-nums;--deskline:#e4e6ec}
-.desk small,.desk p{color:#656b78}
+.platformDesk{display:grid;grid-template-columns:214px 1fr;background:#f6f7f9;color:#171c26;min-height:100svh;font-variant-numeric:tabular-nums;--deskline:#e4e6ec}
+.platformDesk small,.platformDesk p{color:#656b78}
 .deskRail{position:sticky;top:0;display:flex;flex-direction:column;height:100svh;padding:24px 13px 16px;background:#101218;color:#fff}
 .deskBrand{font-size:18px;letter-spacing:-.65px;font-weight:650;padding:0 8px 20px;border-bottom:1px solid #ffffff17}
 .deskBrand img{width:30px;border-radius:8px}
@@ -551,7 +551,7 @@ aside button>svg:last-child:not(:only-child){margin-left:auto;width:14px}
 .deskRail button[aria-current=page] svg{color:#c8bfff}
 .deskIdentity{margin-top:auto;border-top:1px solid #ffffff17;padding-top:19px}
 .deskIdentity svg{color:#6adfb1}
-.desk main{width:min(100%,1320px);margin:0 auto;padding:36px clamp(20px,3.4vw,58px) 42px}
+.platformDesk main{width:min(100%,1320px);margin:0 auto;padding:36px clamp(20px,3.4vw,58px) 42px}
 .deskHead{justify-content:space-between;margin-bottom:26px;gap:16px;flex-wrap:wrap}
 .deskHead h1{font-size:29px;margin-top:5px}
 .deskHead .tools>button,.deskPeriod{height:37px}
@@ -616,15 +616,15 @@ aside button>svg:last-child:not(:only-child){margin-left:auto;width:14px}
 .deskFacts small{text-align:left}
 .deskActions{justify-content:flex-end}
 @media(max-width:1100px){
- .desk{grid-template-columns:185px 1fr}.deskStats,.deskGraphs{gap:10px}.deskStats button{padding:13px}.deskStats svg:last-child{display:none}
+ .platformDesk{grid-template-columns:185px 1fr}.deskStats,.deskGraphs{gap:10px}.deskStats button{padding:13px}.deskStats svg:last-child{display:none}
  .deskRow{gap:8px;padding-inline:14px;grid-template-columns:1.9fr 1fr 1fr 94px .9fr 14px}
 }
 @media(max-width:960px){
- .desk{display:block}.deskRail{height:auto;position:static;display:grid;grid-template-columns:1fr auto;padding:10px 14px;gap:8px}
+ .platformDesk{display:block}.deskRail{height:auto;position:static;display:grid;grid-template-columns:1fr auto;padding:10px 14px;gap:8px}
  .deskBrand{padding:0;border:0}.deskRail small,.deskIdentity{display:none}
  .deskRail nav{grid-row:2;grid-column:1/-1;grid-template-columns:repeat(4,1fr)}
  .deskRail button{justify-content:center;font-size:13px;padding:9px 6px;gap:7px}
- .desk main{padding:22px 16px}.deskHead h1{font-size:25px}
+ .platformDesk main{padding:22px 16px}.deskHead h1{font-size:25px}
 }
 @media(max-width:730px){
  .deskHead{margin-bottom:16px}.deskHead .tools{gap:6px}.deskHead .tools>button{padding:7px 9px}
@@ -638,8 +638,55 @@ aside button>svg:last-child:not(:only-child){margin-left:auto;width:14px}
  .deskGraphs .deskBox{padding:17px}.deskSearch{width:100%}.deskPeriod>svg{display:none}
 }
 @media(max-width:430px){
- .desk main{padding:18px 10px}.deskPeriod{gap:1px;font-size:12px}.deskHead .tools>button{font-size:12px;gap:4px}
+ .platformDesk main{padding:18px 10px}.deskPeriod{gap:1px;font-size:12px}.deskHead .tools>button{font-size:12px;gap:4px}
  .deskName i{display:none}.deskStats button{padding:11px}.deskStats span{font-size:12px;gap:5px}
  .deskRail{padding-inline:7px}.deskBrand{padding-left:7px}.deskRail nav{gap:0}
  .deskModal{padding:16px}.deskBars b{font-size:10px}
+}
+
+/* Account subscription and UPI settlement */
+.plusWrap{display:grid;gap:14px;margin:16px auto;max-width:720px;width:100%}
+.plusSummary,.plusNotice,.plusRecord{display:flex;align-items:center;gap:12px;flex-wrap:wrap;overflow-wrap:anywhere}
+.plusSummary,.plusNotice,.plusCard{border-radius:15px;border:1px solid #e2e5ec;background:white;padding:20px}
+.plusSummary{background:#ecf2ff;color:#243f84;border-color:#dce6ff}
+.plusSummary>div,.plusNotice>div,.plusRecord>span:first-child{flex:1 1 150px}
+.plusSummary small{color:#475e90;margin-top:3px}
+.plusSummary>svg,.plusNotice>svg{width:22px;height:22px}
+section.plusSummary{background:#f9f9fc;color:#424657;border-color:#e3e4ea}
+.plusNotice{background:#fff6e7;border-color:#fae2b9;color:#795212}
+.plusCard,.plusPay,.plusPay form{display:grid;gap:13px}
+.plusCard h2{font-size:20px}
+.plusChoices{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.plusChoices button{display:grid;text-align:left;align-content:start;justify-content:stretch;gap:6px;border-radius:12px;padding:16px;box-shadow:none}
+.plusChoices button[aria-pressed=true]{background:#f4f8ff;border-color:#225ae0;box-shadow:inset 0 0 0 1px #225ae0;opacity:1}
+.plusChoices span{display:flex;align-items:center;justify-content:space-between}
+.plusChoices svg{color:#225ae0}
+.plusChoices strong{font-size:25px;letter-spacing:-1px}
+.plusChoices b{font-size:12px;color:#0b7753;border-radius:5px;padding:4px 7px;background:#e2f7ed;justify-self:start}
+.plusCTA,.admin button.plusCTA{box-shadow:none;display:flex;align-items:center;justify-content:center;gap:9px;border:0;padding:12px 16px;border-radius:10px;background:#2157d9;color:white;font-weight:600;width:100%;font-size:14px}
+.plusCTA:hover,.admin button.plusCTA:hover{background:#1947bb;text-decoration:none}
+.plusCheckout{width:min(710px,95vw);max-height:95svh;border:0;padding:0;border-radius:19px;overflow:auto;color:#171e32;box-shadow:0 28px 100px #0003}
+.plusCheckout::backdrop{background:#07152aa6}
+.plusGrid{display:grid;grid-template-columns: .86fr 1.14fr}
+.plusInvoice{background:linear-gradient(145deg,#13264e,#1b4498);color:#fff;padding:30px 26px}
+.plusInvoice img{border-radius:7px}
+.plusInvoice .tools{font-size:18px;font-weight:650;letter-spacing:-.5px;margin-bottom:44px}
+.plusInvoice strong{display:block;font-size:36px;letter-spacing:-1.5px}
+.plusInvoice p,.plusInvoice small{color:#dce7ff}
+.plusInvoice hr{border-color:#ffffff36;margin:23px 0}
+.plusInvoice p:last-child{margin-top:30px;font-size:13px}
+.plusPay{padding:22px 26px;text-align:center;align-content:start;gap:9px}
+.plusPay h2{font-size:19px}.plusPay form{border-top:1px solid #e1e4e9;text-align:left;margin-top:6px;padding-top:14px}
+.plusPay button,.plusPay input{min-height:36px}
+.plusPay .bare{color:#2c518f;overflow-wrap:anywhere}
+.plusQR{width:min(206px,100%);margin:0 auto;image-rendering:pixelated;border:1px solid #dde4f4;border-radius:10px}
+.plusRecord{border-top:1px solid #e2e6ee;padding:13px 0}
+.plusRecord>span:nth-child(2){text-align:right}
+.plusReview{margin-bottom:16px}.plusReview h2{margin-bottom:12px}
+@media(max-width:650px){
+ .plusGrid{grid-template-columns:1fr}.plusInvoice,.plusPay{padding:16px}
+ .plusInvoice .tools{margin-bottom:12px;font-size:15px}.plusInvoice hr,.plusInvoice p:last-child{margin:7px 0}
+ .plusInvoice strong{font-size:25px}.plusInvoice p,.plusInvoice p:last-child{font-size:12px}
+ .plusSummary,.plusCard,.plusNotice{padding:14px}.plusChoices button{padding:11px}.plusChoices strong{font-size:21px}
+ .plusChoices{gap:6px}.plusRecord{font-size:13px}
 }

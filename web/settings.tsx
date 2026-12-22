@@ -2,6 +2,7 @@ import {useEffect,useState,type ReactNode} from 'react'
 import {Store,Layers,ReceiptText,Users,WalletCards,ShoppingCart,Contact,Truck,Landmark,MapPin,Blocks,PanelsTopLeft,Globe2,Activity,Bell,Database,Languages,ShieldCheck,FileText,Search,ChevronLeft,ChevronRight,ChevronDown,Plus,Trash2,Check,ArrowUpRight,Printer,Shield,UserRound,LogOut,CircleHelp,CirclePlus,Package,ArrowLeftRight,ShoppingBag} from 'lucide-react'
 import type {State,Settings,Preferences,Command} from '../lib/retail.mjs'
 import {mainLocation,unitsAt} from '../lib/retail.mjs'
+import {PlanPanel,PlanSummary} from './plans'
 import {industries,profileFor} from '../lib/industries.mjs'
 
 const sections=[
@@ -132,6 +133,7 @@ export function SettingsDesk({dirtyRef,s,section,navigate,account,go,save,busy,p
  const tax=text('taxId','Business tax ID',30)
  const rules=()=>{switch(section){
  case 'General':return <>
+  <PlanSummary open={()=>navigate('Plan')}/>
   <Group title="Business details"><div className="configFields two">{text('legalName','Legal business name',100)}
    <label>Industry<select value={v.industry} onChange={e=>set({...v,industry:e.target.value})}>{industries.map(([name])=><option key={name}>{name}</option>)}</select></label>
    </div><p>{profileFor(v.industry)[3]}</p></Group>
@@ -139,18 +141,11 @@ export function SettingsDesk({dirtyRef,s,section,navigate,account,go,save,busy,p
   <Group title="Store defaults"><Row label="Currency">Indian rupee (INR)</Row><Row label="Time zone">India Standard Time (UTC +05:30)</Row>{threshold}</Group>
   <Group title="Order ID format"><div className="configFields two">{field('prefix','Receipt prefix',8)}<div><small>Next order</small><b>{v.prefix.toUpperCase()}-{String(s.next).padStart(5,'0')}</b></div></div>{next('Receipts','Paper size, footer and receipt preview')}{next('Checkout','Order rules and contact details')}</Group>
  </>
- case 'Plan':return <>
-  <Group title="Plan details"><Row label="Current access">{status(preview?'Preview':testing?'Test shop':'Merchant workspace',true)}</Row><Row label="Store">{identifier}</Row>
-   <Row label="Included">POS, inventory, transfers and reports</Row>
-   <Row label="Products">{s.products.length} of 2,000</Row><Row label="Draft orders">{s.drafts.length} of 100</Row></Group>
-  <Group title="Staff access" info="Bright Group provides staff access by invitation. Request a six-month quote for your team.">{mail('Request pricing','Please send a quote for '+identifier+'.')}{next('Billing')}</Group>
- </>
+ case 'Plan':return <PlanPanel/>
  case 'Billing':return <>
-   <Group title="Upcoming bill" info="This page covers your Bright Group subscription. Customer transactions appear in Orders."><Row label="Automatic payments">{status('Not connected')}</Row>
-    <p>Subscription invoices are handled directly by Bright Group.</p>{next('Billing profile','Billing email, address and tax ID')}</Group>
-   <Group title="Past bills"><p>There are no subscription invoices available in this app.</p>{mail('Request invoice history','Store: '+identifier)}</Group>
-   <Group title="Related settings">{next('Plan')}{next('Payments','Payment methods accepted at the counter')}</Group>
- </>
+   <PlanPanel billing/>
+   <Group title="Related settings">{next('Plan')}{next('Billing profile','Billing email, address and tax ID')}{next('Payments','Payment methods accepted at the counter')}</Group>
+  </>
  case 'Billing profile':return <>
    <Group title="Address and currency">{text('billingEmail','Billing email')}{text('billingAddress','Billing address',240)}<Row label="Currency">INR</Row></Group>
    <Group title="Tax ID">{tax}</Group><Group title="Payment methods"><p>Billing details are private store records. Bright Billing does not collect card or bank details here.</p>{next('Billing')}</Group>

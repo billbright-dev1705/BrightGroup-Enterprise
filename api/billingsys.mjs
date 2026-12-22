@@ -1,4 +1,5 @@
 import {createHash,createHmac,randomBytes} from 'node:crypto'
+import {planRequest,protect,combine} from '../lib/plans.mjs'
 import {initial,sampleStore,apply,InputError} from '../lib/retail.mjs'
 
 const base='https://iauwbyvjbjgqeguglhkl.supabase.co/rest/v1/rpc/billingsys_'
@@ -69,7 +70,9 @@ export default async function handler(req,res){
     if(!req.body||typeof req.body!=='object'||Buffer.byteLength(JSON.stringify(req.body))>32000)fail(400,'Invalid submission.')
     if(!c.matchesDb)fail(503,'Database integration does not match the configured workspace.')
     if(!c.ready||req.body.channel!=='email')fail(503,'Please reload the merchant sign-in page.')
+    const csrf=protect(req,c.db)
     const result=await managed(c,req,res,(method,data)=>rpc(c,method,data))
+    if(req.body.action==='session')result.csrf=csrf
     return res.status(200).json(result)
   }catch(e){
     const known=e instanceof InputError||e.public===true
@@ -196,24 +199,16 @@ export async function managed(c,req,res,call,auth=authRequest){
  const user=await auth(c,'user',null,stored)
  if(user.id!==member.uid)deny()
  if(member.kind==='operator'&&(!user.email_confirmed_at||!user.email||!await eligible(user.email.toLowerCase())))unauthorized()
- if(action==='session')return {kind:member.kind,...(member.kind==='operator'?{}:{email:user.email,name:typeof user.user_metadata?.full_name==='string'?user.user_metadata.full_name.slice(0,80):''})}
+ const plans=(op)=>planRequest(call,hash('access:'+stored),op,req.body)
+ if(action==='session')return {kind:member.kind,...(member.kind==='merchant'?{plan:await plans('plan')} : {}),...(member.kind==='operator'?{}:{email:user.email,name:typeof user.user_metadata?.full_name==='string'?user.user_metadata.full_name.slice(0,80):''})}
  if(member.kind==='operator'){
-   if(action==='overview'||action==='subscription'){
-     const params={key_hash:hash('access:'+stored)}
-     if(action==='subscription'){
-       const {actor,month,status,amount,revision}=req.body
-       if(typeof actor!=='string'||(!uuid.test(actor)&&!/^user_[a-zA-Z0-9]{1,160}$/.test(actor))||
-          typeof month!=='string'||!/^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(month)||
-          !['Paid','Unpaid','Unrecorded'].includes(status)||!Number.isSafeInteger(amount)||
-          amount<0||amount>1000000000||(status==='Unrecorded')!==(amount===0)||
-          !Number.isSafeInteger(revision)||revision<0||revision>2147483646)
-         fail(400,'Check the company, billing month, status and amount.')
-       Object.assign(params,{p_actor:actor,p_period:month+'-01',p_status:status,p_amount:amount,p_revision:revision})
-     }
-     const data=await call('desk',params)
-     if(!data)unauthorized()
-     if(data.stale)fail(409,'This record changed. Close the form and refresh before editing.')
-     return data
+   if(['approve','reject'].includes(action)){
+     const payments=await plans(action)
+     return combine(await call('desk',{key_hash:hash('access:'+stored)}),payments)
+   }
+   if(action==='overview'){
+     const [desk,queue]=await Promise.all([call('desk',{key_hash:hash('access:'+stored)}),plans('review')])
+     return combine(desk,queue)
    }
    if(action!=='register')fail(403,'Only account administration is available here.')
    if(!validEmail||await eligible()||typeof password!=='string'||password.length<12||password.length>128)
@@ -224,7 +219,9 @@ export async function managed(c,req,res,call,auth=authRequest){
    if(!registered)fail(503,'The account needs review before use.')
    return {created:true}
  }
+ if(member.kind==='merchant'&&['open','submit','cancel','plan'].includes(action))return plans(action)
  if(!['merchant','test'].includes(member.kind)||!['read','write'].includes(action))fail(403,'Permission denied.')
+ if(member.kind==='merchant'&&(await plans('access')).active!==true)fail(402,'Choose Plus to continue.')
  const owner={p_owner:'user_BGEMAIL'+member.uid.replaceAll('-',''),p_phone:hash('managed:'+member.uid)}
  return run(req.body,owner,call,member.kind==='test')
 }

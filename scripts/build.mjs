@@ -3,6 +3,14 @@ import { build } from 'esbuild'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 
+// Check the checkout dependency with a non-payable sample before publishing.
+const {planRequest}=await import('../lib/plans.mjs')
+const check=await planRequest(async()=>({
+ account:{vpa:'demo@invalid',payee:'Test'},
+ orders:[{status:'Open',id:'00000000-0000-4000-8000-000000000001',months:6,amount:179400}]
+}), 'fixture','plan',{})
+if(!check.qr?.startsWith('data:image/gif;base64,'))throw Error('Checkout QR generation failed')
+
 // Only generated output goes in public. Keep staff apps and their API contracts intact.
 await rm('public', {force:true, recursive:true})
 await mkdir('public/apps/billing', {recursive:true})
