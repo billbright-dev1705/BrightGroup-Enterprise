@@ -690,3 +690,109 @@ section.plusSummary{background:#f9f9fc;color:#424657;border-color:#e3e4ea}
  .plusSummary,.plusCard,.plusNotice{padding:14px}.plusChoices button{padding:11px}.plusChoices strong{font-size:21px}
  .plusChoices{gap:6px}.plusRecord{font-size:13px}
 }
+
+/* Dedicated cashier workspace */
+.admin:has(>.till){display:block;padding:0;background:#161719}
+.till,.till *{box-sizing:border-box}
+.till{color-scheme:dark;--blue:#3184ff;--line:#35373d;display:grid;grid-template-columns:68px minmax(0,1fr) clamp(320px,33vw,470px);background:#191a1d;color:#f7f8fb;height:100svh;width:100%;font-size:15px;line-height:1.4;overflow:hidden;font-variant-numeric:tabular-nums}
+.till :is(h1,h2,h3,b){color:inherit;letter-spacing:-.02em}
+.till :is(small,p){color:#b1b4bd;font-size:13px;overflow-wrap:anywhere}
+.till svg{width:21px;height:21px;stroke-width:1.9}
+.till button,.till .tillBlue{padding:12px;min-height:43px;display:flex;gap:10px;align-items:center;justify-content:center;box-shadow:none;border:0;border-radius:10px;color:#f7f8fb;background:#303237;font-size:14px;font-weight:550;overflow-wrap:anywhere}
+.till button:hover:not(:disabled){background:#3c4048;text-decoration:none}
+.till button:disabled{opacity:.52}
+.till button:active:not(:disabled){transform:scale(.985)}
+.till :focus-visible{outline:2px solid #76abff}
+.till fieldset{display:flex;flex-direction:column;gap:14px;min-height:0;padding:0;margin:0;border:none}
+.till nav{display:flex;flex-direction:column;gap:10px;padding:15px 9px;background:#131416;border-right:1px solid #26272c}
+.till nav button{position:relative;background:transparent;color:#bfc2cc;border-radius:12px;min-height:49px;padding:0}
+.till nav span{display:none}
+.till nav button[aria-current]{background:#292b30;color:white}
+.till nav button[aria-current]::before{content:"";position:absolute;left:-9px;width:5px;height:34px;background:#1873ff;border-radius:0 5px 5px 0}
+.till nav .tillStore{margin-top:auto;background:#26282e;color:#e1ebff;overflow:hidden}
+.tillStore img{width:100%;max-height:50px;object-fit:contain}
+.tillMain,.tillCart{min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#48494d transparent}
+.tillMain{padding:clamp(14px,2.2vw,32px);background:#1a1b1e}
+.tillMain>fieldset{gap:16px}
+.till .tillSearch{display:flex;align-items:center;justify-content:start;width:100%;gap:12px;min-height:52px;border-radius:12px;background:#2b2d32;color:#c3c6cd;font-size:15px;font-weight:450;padding:0 17px}
+.till .tillSearch input{padding:0;background:none;border:0;outline:none}
+.tillSearch:focus-within{box-shadow:0 0 0 2px var(--blue)}
+.till .tillSearch input::placeholder{color:#b1b4bd}
+.tillTiles{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.till .tillTiles button{background:#292b30;min-height:clamp(110px,18vh,175px);flex-direction:column;align-items:start;text-align:left;justify-content:space-between;padding:19px;border-radius:14px;border:1px solid #313339;font-size:clamp(14px,1.25vw,18px);letter-spacing:-.02em}
+.tillTiles button svg{color:#4698ff;width:24px;height:24px}
+.till .tillTiles button:hover:not(:disabled){background:#34373e;border-color:#465166}
+.tillHeading,.tillCart header,.tillPerson,.tillChosen,.tillSum,.tillLine>div,.tillPills,.tillMetrics{display:flex;align-items:center;gap:12px}
+.tillHeading{margin-bottom:17px}
+.tillHeading h1{font-size:22px}
+.till .tillHeading button,.tillCart header button{padding:8px;min-height:38px;background:transparent}
+.till .tillBlue,.till .tillMobile,.till .tillCustomer{background:#1159f6;color:white;min-height:50px;width:100%;font-size:16px;text-decoration:none}
+.till .tillBlue:hover:not(:disabled),.till .tillMobile:hover:not(:disabled),.till .tillCustomer:hover:not(:disabled){background:#276cff}
+.till .tillCustomer{background:#163f80;min-height:45px;font-size:15px;color:#e7f0ff}
+.till .tillBlue:disabled{background:#214a93}
+.tillList{display:grid;gap:6px}
+.tillList button,.tillChosen button{justify-content:start;text-align:left;background:#25272c;padding:14px;gap:14px}
+.tillList button>span,.tillChosen button>span,.tillChosen button:first-child,.tillPerson button:first-child{flex:1}
+.tillList small,.tillChosen small{display:block;font-weight:400;margin-top:3px}
+.tillPerson,.tillChosen{gap:5px}
+.tillPerson>.picked{background:#ff843e;color:#27190c}
+.tillPerson .picked small{color:#492409}
+.tillAvatar{flex:none;width:39px;height:39px;display:grid;place-items:center;background:#383c46;color:#f7f8fa;border-radius:10px;font-size:14px;font-style:normal}
+.till .tillEmpty{text-align:center;padding:45px 16px;font-size:14px;line-height:1.6;color:#a8acb6}
+.till .tillForm{display:grid;gap:16px;background:#23252a;border:1px solid var(--line);border-radius:16px;padding:20px}
+.tillForm strong{font-size:32px}
+.tillForm label{font-size:14px;gap:9px}
+.till :is(input,textarea,select){background:#17191d;border:1px solid #484b53;color:white;font-size:16px}
+.till .tillConfirm{display:flex;align-items:center;gap:10px}
+.till input[type=checkbox]{accent-color:#356eff}
+.tillPills{gap:7px;flex-wrap:wrap}
+.tillPills button{font-size:13px;padding:9px;min-height:36px}
+.till button.on{background:#183b77;box-shadow:inset 0 0 0 1px #539aff}
+.till .tillMethod{justify-content:start;gap:14px}
+.tillMethod svg:nth-child(2){margin-left:auto}
+.tillMetrics>*{flex:1;background:#25272c;border-radius:10px;padding:14px;color:#c0c5ce;font-size:13px}
+.tillMetrics b{display:block;margin-top:6px;font-size:19px;overflow-wrap:anywhere}
+.tillCart{display:flex;flex-direction:column;padding:18px 20px 21px;background:#141517;border-left:1px solid #2c2e32}
+.tillCart header{position:relative;gap:5px;margin-bottom:14px}
+.tillCart h2{margin-right:auto;font-size:19px}
+.tillCart>fieldset{flex:1;gap:10px}
+.tillCart>fieldset>*{flex-shrink:0}
+.tillCart .tillLines{overflow-y:auto;flex:1;min-height:76px;scrollbar-width:thin}
+.tillCart .tillLine{display:grid;grid-template-columns:1fr auto;gap:9px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere;font-size:14px}
+.tillLine>:nth-child(even){text-align:right}
+.tillLine button{padding:6px;min-height:30px;border-radius:8px}
+.tillLine svg{width:16px;height:16px}
+.till .tillSum{width:100%;justify-content:space-between;padding:3px 0;min-height:22px;font-size:14px;background:none;font-weight:400;color:#c1c3cc}
+.till .tillSum b{color:#fff;font-weight:550}
+.till button.tillSum span,.till .tillInfo{color:#77b1ff}
+.till .tillInfo{padding:7px;font-size:13px;min-height:30px}
+.tillMenu{position:absolute;z-index:4;right:0;top:44px;background:#2c2e34;border:1px solid #42454d;border-radius:13px;padding:6px;box-shadow:0 14px 40px #0007;width:min(270px,100%)}
+.tillMenu button{justify-content:start;width:100%;padding:11px}
+.till .tillBack,.till .tillMobile{display:none}
+.till [role=alert]{color:#ffc9c4;background:#502c30}
+.till [role=status]{margin:0 0 16px;color:#91e6be}
+.registerTabs{margin:14px 0 20px}
+@media(max-width:880px){
+ .till{grid-template-columns:54px minmax(0,1fr) 300px}.tillCart{padding:14px}.till nav{padding-inline:6px}.tillMain{padding:14px}
+ .till .tillTiles button{padding:14px;min-height:110px}.tillMetrics{gap:5px}.tillMetrics>*{padding:9px}.tillMetrics b{font-size:14px}
+}
+@media(max-width:700px){
+ .till{display:flex;flex-direction:column}
+ .till nav{flex-direction:row;gap:2px;padding:5px 8px;border-bottom:1px solid var(--line)}
+ .till nav button{flex:1;flex-direction:column;gap:4px;min-height:54px}
+ .till nav span{display:block;font-size:10px}.till nav button[aria-current]::before{display:none}
+ .till nav .tillStore{display:none}
+ .tillMain{flex:1;padding:14px}
+ .till .tillMobile{display:flex;margin:8px 12px max(12px,env(safe-area-inset-bottom));width:auto;justify-content:start;padding-inline:18px}
+ .tillMobile b{margin-left:auto}
+ .tillCart{display:none}.till.seeCart .tillCart{display:flex;flex:1}
+ .till.seeCart .tillMain,.till.seeCart .tillMobile{display:none}
+ .till .tillBack{display:flex}
+ .till .tillSearch{font-size:14px;min-height:46px}
+ .till .tillTiles button{min-height:clamp(91px,16svh,135px)}
+ .tillTiles{gap:9px}.tillForm{padding:13px}.tillList button{padding:11px}
+}
+
+.till button.tillInfo{max-height:60px;overflow:auto}
+.tillCart>.tillChosen button{padding:10px}
+@media(max-height:590px){.tillCart fieldset{min-height:auto}.tillCart .tillLines{overflow:visible;flex:auto;min-height:0}.till nav{gap:4px;overflow:auto}}

@@ -111,6 +111,7 @@ function Product({billing}:{billing:boolean}){
       <h1>{billing?<>Keep the line<br/>moving.</>:<>Stay on top<br/>of repairs.</>}</h1>
       <p>{billing?'From retail counters to wholesale orders, bill products and services, track stock and print receipts.':'Assign service tickets, follow each repair and give customers a clear answer when they call.'}</p>
       <div className="actions"><a className="btn" href={billing?'/billingsys/email':'/apps/amc/'}>{billing?'Log in':'Open Desk'} <ArrowUpRight/></a>
+      {billing&&<a className="textLink" href="/pos">Open POS <ArrowUpRight/></a>}
       <a className="textLink" href={billing?'/admin/preview':'#features'}>{billing?'Try the demo':'How it works'} <ArrowRight/></a></div></div>
       <div className="showcase">{billing?<Register/>:<Queue/>}</div>
     </div></section>

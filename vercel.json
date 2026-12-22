@@ -46,7 +46,7 @@
       ]
     },
     {
-      "source": "/((?!billingsys(?:/|$)|admin(?:/|$)|api/billingsys(?:/|$)).*)",
+      "source": "/((?!pos(?:/|$)|billingsys(?:/|$)|admin(?:/|$)|api/billingsys(?:/|$)).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -56,6 +56,7 @@
     }
   ],
   "rewrites": [
+    {"source":"/pos","destination":"/api/billingsys"},
     {
       "source": "/brightbilling",
       "destination": "/brightbilling.html"

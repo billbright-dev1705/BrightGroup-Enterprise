@@ -1,4 +1,5 @@
 import {SettingsDesk,StoreMenu,currentSection,slug,type Section,type Account} from './settings'
+import {Register,restoreCart,abandoned} from './register'
 import {Reports} from './reports'
 import {useEffect,useState,useRef, type ReactNode,type FormEvent} from 'react'
 import {Catalogue,OrderList,TransferList,TransferForm,WhatsAppOption} from './commerce'
@@ -39,13 +40,16 @@ function download(rows:(string|number)[][],name:string){
 function Paper({r,preview}:{r:Receipt,preview:boolean}){
  return <div className={'paperReceipt '+(r.shop.width==='58 mm'?'smallPaper':r.shop.width==='A4'?'a4':'')}>
   {preview&&<b>PREVIEW · SAMPLE ONLY</b>}
-  <h2>{r.shop.name}</h2><p>{r.shop.address}<br/>{r.shop.phone}</p>
+  {r.shop.logo&&<img src={r.shop.logo} width="74" alt="Store logo"/>}<h2>{r.shop.name}</h2><p>{r.shop.address}<br/>{r.shop.phone}</p>
   <b>{r.ref?'Return':'Receipt'} {r.number}</b><p>{date(r.created)} IST</p>
   {r.ref&&<p>Against {r.ref} · {r.reason}</p>}
   {!r.shop.hideCustomer&&r.customer&&<p>{r.customer.name}</p>}
   <hr/>{r.lines.map(l=><div key={l.id} className="spread"><span>{l.name}{r.shop.showSku&&l.sku?' · '+l.sku:''}<br/>{l.qty} × {cash(l.price)}</span><strong>{cash(l.qty*l.price*(r.ref?-1:1))}</strong></div>)}<hr/>
   <div className="spread">Subtotal <b>{cash(r.subtotal)}</b></div>
-  {r.discount&&<div className="spread">{r.discount.name}<b>{cash(-r.reduction)}</b></div>}
+  {(r.discount||r.manual)&&<div className="spread">{r.discount?.name||'Discount'}<b>{cash(-r.reduction)}</b></div>}
+  {!!r.tax&&<div className="spread">Tax {(r.taxRate||0)/100}% <b>{cash(r.tax)}</b></div>}
+  {!!r.earned&&<p>Loyalty points {r.earned}</p>}
+  {r.issued&&!r.ref&&<p>Gift card · {r.issued}</p>}
   <div className="spread"><b>Total · {r.method}</b><b>{cash(r.total)}</b></div>
   {r.fulfillment&&<p>{r.fulfillment}</p>}<p>{r.shop.footer}</p>{r.shop.policy&&<p>{r.shop.policy}</p>}<small>Non-GST receipt · Not a tax invoice</small>
  </div>
@@ -100,6 +104,9 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
  const [cart,update]=useState<Sale>({lines:[]}),[method,pay]=useState('Cash'),[paid,confirm]=useState(false)
  const [pending,retry]=useState<{command:Command,request:string,version:number}|null>(null)
  const [storeId,chooseStore]=useState(''),[section,selectSection]=useState<Section>(currentSection)
+ const standalone=location.pathname==='/pos'
+ const register=standalone||page==='Point of sale'
+ const [orderGroup,group]=useState('Orders')
  const [homeDays,range]=useState(30)
  const previous=useRef<Page>('Home')
  const dirtySettings=useRef(false)
@@ -113,6 +120,9 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
  const matches=(...values:unknown[])=>values.join(' ').toLowerCase().includes(term)
  function close(){if(!lock.current){pop(null);warn('')}}
  function go(p:Page,tab:Section='General'){
+   if(!preview&&!standalone&&p==='Point of sale'){if(!allowDeparture())return
+     location.assign('/pos');return
+   }
    if(p!=='Settings'&&page==='Settings'&&!allowDeparture())return
    if(page!=='Settings'&&p==='Settings')previous.current=page
    pageRef.current=p;confirm(false);menu(false);pop(null)
@@ -131,7 +141,7 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
    const route=()=>{
      if(current()!=='Settings'&&pageRef.current==='Settings'&&!allowDeparture()){window.history.replaceState(null,'','#settings');selectSection('General');return}
      selectSection(currentSection());if(current()===pageRef.current)return;confirm(false);setPage(current());query('');choose('All');pop(null);menu(false)}
-   const key=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!document.querySelector('dialog[open]'))searchBox()}}
+   const key=(e:KeyboardEvent)=>{if(!standalone&&pageRef.current!=='Point of sale'&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!document.querySelector('dialog[open]'))searchBox()}}
    window.addEventListener('hashchange',route);document.addEventListener('keydown',key)
    return ()=>{window.removeEventListener('hashchange',route);document.removeEventListener('keydown',key)}
  },[])
@@ -146,6 +156,15 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
    }
    if(!ready){
      try{
+       const draftId=standalone?new URLSearchParams(location.search).get('draft'):null
+       if(draftId){
+         const storeId=sessionStorage.getItem('billingActiveStore')
+         const state:State=data.state.stores?.find((r:{id:string})=>r.id===storeId)?.state||data.state
+         const draft=state.drafts.find(d=>d.id===draftId)
+         if(draft)update(restoreCart(draft))
+         else warn('This draft has already been closed or belongs to another store.')
+         window.history.replaceState(null,'','/pos')
+       }
        const last=sessionStorage.getItem('billingActiveStore')
        if(last&&data.state.stores?.some((store:{id:string})=>store.id===last))chooseStore(last)
      }catch{}
@@ -171,13 +190,15 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
        receipt=result.receipt
        await load()
      }
-     if(page==='Point of sale'&&command.action==='save'&&command.section==='customers'&&!(command.data as Row).id)
+     if(register&&command.action==='save'&&command.section==='customers'&&!(command.data as Row).id)
        update(prev=>({...prev,customer:request}))
+     if(command.action==='checkout')update(prev=>({...prev,draft:request}))
      if(command.action==='createStore'){chooseStore(request);update({lines:[]});go('Home')}
      if(command.action==='settings'){window.scrollTo(0,0);pay((command.data as Settings).methods[0])}
      retry(null);pop(receipt?{type:'receipt',order:receipt}:null)
      if(['draft','sale'].includes(command.action)){update({lines:[]});confirm(false)}
      say(command.action==='draft'?'Draft saved in Orders.':preview?'Updated in this preview.':'Saved.')
+     return request
    }catch(e){
      const err=e as Error&{status?:number}
      if(!preview&&(!err.status||err.status>=500)){retry({command,request,version:rev});pop(null)}
@@ -186,6 +207,12 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
      warn(err.message)
    }finally{lock.current=false;wait(false)}
  }
+ useEffect(()=>{
+   if(standalone||preview)return
+   const refresh=()=>{if(!lock.current&&!dirtySettings.current&&!pending&&!popup&&!cart.lines.length&&ready)void load().catch(e=>warn(e.message))}
+   window.addEventListener('focus',refresh)
+   return ()=>window.removeEventListener('focus',refresh)
+ },[preview,standalone,pending,popup,cart,ready])
  const action=(section:Kind,row?:Row)=>{warn('');pop({type:'edit',section,row})}
  function submit(e:FormEvent<HTMLFormElement>,section:Kind,row?:Row){
    e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget))
@@ -247,15 +274,19 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
     <select aria-label="Filter view" value={filter} onChange={e=>choose(e.target.value)}><option>All</option>{k==='products'&&<option>Low stock</option>}{k==='customers'&&<option>Repeat buyers</option>}<option>Archived</option></select></div>
     {rows.length?rows.map(r=><div key={r.id} className="record">
       <button className="rowName" onClick={()=>action(k,r)}><b>{r.name}</b><small>{k==='products'?r.sku+' · '+(r.category||'Uncategorised'):k==='customers'?[r.company,r.phone,r.email].filter(Boolean).join(' · '):k==='discounts'?deal(r)+' off':r.description}</small></button>
-      {k==='products'?<><span className={!r.unlimited&&r.stock<=store.threshold?'badge low':'badge'}>{r.unlimited?'Untracked':r.stock+' in stock'}</span><strong>{cash(r.price)}</strong></>:k==='notes'?<button disabled={r.archived||r.description.length>200} title="Footers can have up to 200 characters" onClick={()=>save({action:'settings',data:{...store,footer:r.description}})}>Use as footer</button>:<span>{cash(value(related(k,r.id)))} sales</span>}
+      {k==='products'?<><span className={!r.unlimited&&r.stock<=store.threshold?'badge low':'badge'}>{r.unlimited?'Untracked':r.stock+' in stock'}</span><strong>{cash(r.price)}</strong></>:k==='notes'?<button disabled={r.archived||r.description.length>200} title="Footers can have up to 200 characters" onClick={()=>save({action:'settings',data:{...store,footer:r.description}})}>Use as footer</button>:<span>{cash(value(related(k,r.id)))} sales{k==='customers'&&<small>{r.points||0} loyalty points · {related(k,r.id).filter(o=>!o.ref).length} orders</small>}</span>}
       <button onClick={()=>action(k,r)}>Edit</button><button disabled={busy} onClick={()=>save({action:'archive',section:k,data:{id:r.id}})}>{r.archived?'Restore':'Archive'}</button>
     </div>):empty('No '+labels[k]+' records in this view.')}</section></>
  }
  function ordersPage(){
-   const drafts=s.drafts.length>0&&(<section className="panel"><h2>Drafts</h2>{tableSearch('Search drafts')}{s.drafts.filter(d=>matches(d.reference,d.tags,d.note,d.customer?.name,d.lines.map(l=>l.name).join(' '))).map(d=><div key={d.id} className="record"><div>{d.customer?.name||'Walk-in'}<small>{date(d.created)}</small>{d.reference&&<small>{d.referenceLabel} · {d.reference}</small>}{d.tags&&<small>{d.tags}</small>}</div><b>{cash(d.total)}</b>
-     <button disabled={!!cart.lines.length} onClick={()=>{update({draft:d.id,fulfillment:d.fulfillment,reference:d.reference,note:d.note,tags:d.tags,lines:d.lines.map(l=>l.custom?l:{id:l.id,qty:l.qty}),customer:d.customer?.id,discount:d.discount?.id,campaign:d.campaign?.id,market:d.market?.id});go('Point of sale')}}>Resume</button>
-     <button disabled={busy||cart.draft===d.id} onClick={()=>save({action:'dropDraft',data:{id:d.id}})}>Discard</button></div>)}
-     {!!cart.lines.length&&<p>Finish or clear the open sale before resuming another draft.</p>}</section>)
+   const type=(d:State['drafts'][number])=>abandoned(d)?'Abandoned checkouts':d.checkout?'In progress':'Drafts'
+   const visible=s.drafts.filter(d=>type(d)===orderGroup&&matches(d.reference,d.tags,d.note,d.customer?.name,d.lines.map(l=>l.name).join(' ')))
+   const drafts=<div className="tools registerTabs">{['Orders','Drafts','Abandoned checkouts','In progress'].map(n=><button key={n} className={n===orderGroup?'primary':''} onClick={()=>{group(n);query('')}}>{n} · {n==='Orders'?orders.filter(o=>!o.ref).length:s.drafts.filter(d=>type(d)===n).length}</button>)}</div>
+   if(orderGroup!=='Orders')return <>{heading(orderGroup)}{drafts}<section className="panel">{tableSearch('Search drafts')}
+     {visible.map(d=><div className="record" key={d.id}><div><b>{d.customer?.name||'Walk-in'}</b><small>{date(d.created)} · {d.lines.length} items · {d.reference}</small></div><b>{cash(d.total)}</b>
+      <button onClick={()=>{if(!preview)location.assign('/pos?draft='+encodeURIComponent(d.id));else{update(restoreCart(d));go('Point of sale')}}}>Resume</button>
+      <button disabled={busy} onClick={()=>{if(window.confirm('Discard this saved cart?'))void save({action:'dropDraft',data:{id:d.id}})}}>Discard</button></div>)}
+     {!visible.length&&<p>No matching carts.</p>}</section></>
    return <OrderList orders={orders} s={s} cash={cash} date={date} download={download} drafts={drafts}
     create={()=>go('Point of sale')} open={order=>pop({type:'receipt',order})}/>
  }
@@ -348,15 +379,19 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
     case 'Settings':return <SettingsDesk dirtyRef={dirtySettings} s={s} section={section} navigate={n=>go('Settings',n)} account={profile} go={go} save={save} busy={busy} preview={preview} testing={testing} receipt={receiptPreview} back={()=>go(previous.current)} logout={logout}/>
    }
  }
- const nav=(entry:typeof navigation[number])=>{const [p,I]=entry;return <button key={p} title={p} aria-label={p} aria-current={page===p||p==='Point of sale'&&page==='POS overview'?'page':undefined} onClick={()=>go(p==='Point of sale'?'POS overview':p)}><I/><span>{p}</span>{p==='Orders'&&s.drafts.length>0&&<b className="orderCount">{s.drafts.length}</b>}</button>}
+ const nav=(entry:typeof navigation[number])=>{const [p,I]=entry;return <button key={p} title={p} aria-label={p} aria-current={page===p||p==='Point of sale'&&page==='POS overview'?'page':undefined} onClick={()=>{if(p==='Orders')group('Orders');go(p)}}><I/><span>{p}</span>{p==='Orders'&&s.drafts.length>0&&<b className="orderCount">{s.drafts.length}</b>}</button>}
  const errorBox=error&&<div role="alert">{error} {!pending&&<button onClick={()=>location.reload()}>Reload</button>}</div>
  return <div className={'admin'+(collapsed?' folded':'')+(page==='Settings'?' configuring':'')+(open?' opened':'')}>
+  {register?<>{!ready?<div className="operator">{errorBox||'Opening POS…'}</div>:<Register s={s} cart={cart} update={update} orders={orders} save={save} busy={busy||!!pending} 
+   alert={<>{!popup&&errorBox}{pending&&<button disabled={busy} onClick={()=>save(pending.command,pending.request,pending.version)}>Retry request</button>}</>}
+   edit={action} receipt={order=>pop({type:'receipt',order})} preview={preview} testing={testing} logout={logout}
+   admin={()=>preview?go('Home'):location.assign('/admin/managed')} refresh={()=>load().catch(e=>warn(e.message))} />}</>:<>
   {open&&<button className="shade" aria-label="Close navigation" onClick={()=>menu(false)}/>}
   <aside>
     <div className="spread logo"><a href="/brightbilling"><img src="/assets/brand-icon.webp" alt="Bright Group"/><b>BillingSys</b></a>
     <button className="bare fold" aria-label="Toggle sidebar" onClick={()=>fold(!collapsed)}><PanelLeft/></button></div>
     <button className="navSearch" onClick={searchBox} aria-label="Search"><Search/><span>Search</span><kbd>Ctrl K</kbd></button>
-    <nav aria-label="Store">{navigation.slice(0,3).map(nav)}
+    <nav aria-label="Store">{navigation.slice(0,2).map(nav)}{page==='Orders'&&<div className="subnav">{['Drafts','Abandoned checkouts'].map(n=><button key={n} onClick={()=>{query('');group(n);menu(false)}}>{n}</button>)}</div>}{nav(navigation[2])}
     <div className="subnav">{navigation.slice(11).map(nav)}</div>
     {navigation.slice(3,9).map(nav)}
     <button className="navGroup" aria-label="Manage sales channels" onClick={()=>go('Settings','Sales channels')}><span>Sales channels</span><ChevronRight/></button>
@@ -380,7 +415,7 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
     {message&&!popup&&<div className="success" role="status">{message}<button className="bare" aria-label="Dismiss" onClick={()=>say('')}><X/></button></div>}
     <fieldset className="work" disabled={busy||!!pending}>{body()}</fieldset>
     </div>
-  </main>
+  </main></>}
   {popup&&<Modal title={popup.type==='store'?'Create store':popup.type==='transfer'?(popup.selected?.number||'Create transfer'):popup.type==='custom'?'Add custom item':popup.type==='edit'?(popup.row?'Edit ':'Add ')+labels[popup.section]:popup.type==='search'?'Search':popup.type==='refund'?'Return entire order':'Order details'} close={close}>
    {errorBox}
    {popup.type==='store'&&<form className="form" onSubmit={e=>{
@@ -408,7 +443,8 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
     {editFields(popup.section,popup.row,store.industry)}
     <button className="primary" disabled={busy}>Save {labels[popup.section]}</button></form>
     {popup.section==='customers'&&popup.row&&<><h3>Purchase history</h3>{history(related('customers',popup.row.id))}</>}</>}
-   {popup.type==='receipt'&&<><Paper r={popup.order} preview={preview||testing}/>{popup.order.reference&&<p className="orderMeta"><b>{popup.order.referenceLabel}</b> {popup.order.reference}</p>}{popup.order.note&&<p className="orderMeta"><b>Private note</b> {popup.order.note}</p>}{popup.order.tags&&<p className="orderMeta"><b>Tags</b> {popup.order.tags}</p>}<div className="tools">
+   {popup.type==='receipt'&&<><Paper r={popup.order} preview={preview||testing}/>{popup.order.staff&&<p>Sold by {popup.order.staff}</p>}{popup.order.shipping&&<p>Ship to {popup.order.shipping}</p>}{popup.order.reference&&<p className="orderMeta"><b>{popup.order.referenceLabel}</b> {popup.order.reference}</p>}{popup.order.note&&<p className="orderMeta"><b>Private note</b> {popup.order.note}</p>}{popup.order.tags&&<p className="orderMeta"><b>Tags</b> {popup.order.tags}</p>}<div className="tools">
+    {s.customers.find(c=>c.id===popup.order.customer?.id)?.email&&<a href={'mailto:'+encodeURIComponent(s.customers.find(c=>c.id===popup.order.customer?.id)!.email)+'?subject='+encodeURIComponent(store.name+' receipt '+popup.order.number)+'&body='+encodeURIComponent(popup.order.lines.map(l=>l.qty+' × '+l.name+' '+cash(l.qty*l.price)).join('\n')+'\nDiscount '+cash(popup.order.reduction)+'\nTax '+cash(popup.order.tax||0)+'\nTotal '+cash(popup.order.total))}>Email receipt</a>}
     <button className="primary" onClick={()=>window.print()}><Printer/>Print / PDF</button>
     {!popup.order.ref&&!s.returns.includes(popup.order.id)&&<button onClick={()=>pop({...popup,type:'refund'})}>Return order</button>}
     <button onClick={close}>Done</button></div>{!popup.order.ref&&<WhatsAppOption/>}</>}

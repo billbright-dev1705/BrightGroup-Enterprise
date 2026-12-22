@@ -95,6 +95,22 @@ export function SettingsDesk({dirtyRef,s,section,navigate,account,go,save,busy,p
  const [key,fieldName]=useState(''),[value,fieldValue]=useState('')
  const dirty=JSON.stringify(v)!==JSON.stringify(s.settings)||JSON.stringify(p)!==JSON.stringify(s.preferences||{})
  const update=(patch:Partial<Preferences>)=>change({...p,...patch})
+ const [logoError,logoWarn]=useState('')
+ async function upload(file?:File){
+  if(!file)return
+  logoWarn('')
+  try{
+   if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>5000000)throw Error()
+   const bitmap=await createImageBitmap(file)
+   const ratio=Math.min(1,200/bitmap.width,160/bitmap.height)
+   const canvas=document.createElement('canvas')
+   canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio))
+   canvas.getContext('2d')!.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close()
+   const logo=canvas.toDataURL('image/webp',0.78)
+   if(logo.length>24576)throw Error()
+   set(prev=>({...prev,logo}))
+  }catch{logoWarn('Choose a smaller PNG, JPEG or WebP logo up to 5 MB.')}
+ }
  const reset=()=>{set(s.settings);change(s.preferences||{})}
  useEffect(reset,[s])
  useEffect(()=>{dirtyRef.current=dirty;return ()=>{dirtyRef.current=false}},[dirty,dirtyRef])
@@ -134,6 +150,10 @@ export function SettingsDesk({dirtyRef,s,section,navigate,account,go,save,busy,p
  const rules=()=>{switch(section){
  case 'General':return <>
   <PlanSummary open={()=>navigate('Plan')}/>
+  <Group title="Store logo" info="Appears on your POS and new receipts.">
+   {v.logo&&<div className="spread"><img width="88" src={v.logo} alt="Current store logo"/><button type="button" onClick={()=>set({...v,logo:''})}>Remove logo</button></div>}
+   <label>Upload logo<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>void upload(e.target.files?.[0])}/></label>
+   {logoError&&<p role="alert">{logoError}</p>}</Group>
   <Group title="Business details"><div className="configFields two">{text('legalName','Legal business name',100)}
    <label>Industry<select value={v.industry} onChange={e=>set({...v,industry:e.target.value})}>{industries.map(([name])=><option key={name}>{name}</option>)}</select></label>
    </div><p>{profileFor(v.industry)[3]}</p></Group>
@@ -190,6 +210,8 @@ export function SettingsDesk({dirtyRef,s,section,navigate,account,go,save,busy,p
    {toggle('delivery','Local delivery')}{p.delivery&&text('deliveryNote','Delivery instructions for staff',200)}</Group>
    <Group title="Fulfillment"><Row label="Dispatch location">Main store</Row><Row label="Carrier accounts">{status('Not connected')}</Row>{next('Locations')}{next('Policies')}</Group></>
  case 'Taxes and duties':return <>
+   <Group title="Sales tax" info="Added after discounts. Set to zero to leave prices unchanged.">
+    <label>Tax rate (%)<input type="number" step="0.01" min="0" max="100" defaultValue={(v.taxRate||0)/100} onChange={e=>set({...v,taxRate:Math.round(Number(e.target.value)*100)})}/></label></Group>
    <Group title="Tax service"><Row label="Receipt type">{status('Non-GST')}</Row><p>Tax IDs are for your records only. The register does not calculate GST or customs duties.</p>{tax}</Group>
    <Group title="Customs information">{text('origin','Default country of origin',60)}</Group></>
  case 'Locations':return <>

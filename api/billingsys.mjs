@@ -1,4 +1,4 @@
-import {createHash,createHmac,randomBytes} from 'node:crypto'
+import {randomUUID,createHash,createHmac,randomBytes} from 'node:crypto'
 import {planRequest,protect,combine} from '../lib/plans.mjs'
 import {initial,sampleStore,apply,InputError} from '../lib/retail.mjs'
 
@@ -54,7 +54,7 @@ export async function run(body,owner,call,testing=false){
     if(!uuid.test(command.data?.id))fail(400,'Invalid order.')
     original=(await event(command.data.id))?.receipt
   }
-  const next=apply(state,command,request,new Date().toISOString(),original)
+  const next=apply(state,command,request,new Date().toISOString(),original,randomUUID())
   const saved=await call('commit',{...owner,p_request:request,p_version:version,p_command:command.action,
     p_state:next.state,p_receipt:next.receipt})
   if(saved.stale)conflict()
@@ -67,7 +67,7 @@ export default async function handler(req,res){
   if(req.method==='GET')return shell(res)
   try{
     if(req.method!=='POST'||req.headers.origin!==c.origin||req.headers['content-type']?.split(';')[0]!=='application/json')fail(403,'Invalid origin or method.')
-    if(!req.body||typeof req.body!=='object'||Buffer.byteLength(JSON.stringify(req.body))>32000)fail(400,'Invalid submission.')
+    if(!req.body||typeof req.body!=='object'||Buffer.byteLength(JSON.stringify(req.body))>(req.body?.command?.action==='settings'?65000:32000))fail(400,'Invalid submission.')
     if(!c.matchesDb)fail(503,'Database integration does not match the configured workspace.')
     if(!c.ready||req.body.channel!=='email')fail(503,'Please reload the merchant sign-in page.')
     const csrf=protect(req,c.db)

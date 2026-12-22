@@ -12,9 +12,9 @@ function details(ctx:Context|null){
  const p=ctx?.plan
  if(ctx?.testing)return ['Pro · Test account','Full merchant access in an isolated store. No subscription charges.']
  if(!p)return ['7-day free trial','Your trial starts when you finish setting up a verified account.']
- if(!p.active)return ['Access expired','Choose Plus to reopen your store. Your data stays saved.']
+ if(!p.active)return ['Access expired',p.until?'Choose Plus to reopen your store.':p.orders.some(o=>o.status==='Pending')?'Automatic deletion is paused during bank review.':'Choose Plus before '+date(new Date(Date.parse(p.trialEnd)+864000000).toISOString())+' to avoid permanent deletion of your account and store data.']
  if(p.until)return ['Plus · Active','Access until '+date(p.until)]
- return ['7-day free trial','Trial ends '+date(p.trialEnd)]
+ return ['7-day free trial','Trial ends '+date(p.trialEnd)+'. Never-paid accounts are deleted 10 days after lock unless a payment is awaiting review.']
 }
 export function PlanSummary({open}:{open?:()=>void}){
  const ctx=useContext(PlanContext),[name,text]=details(ctx)
