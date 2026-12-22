@@ -31,7 +31,7 @@ function useView(){
  return {search,filter,toolbar,head,order}
 }
 function Empty({children}:{children:ReactNode}){return <div className="empty"><Package/><p>{children}</p></div>}
-const locations=(s:State)=>[...new Set([mainLocation,...(s.transfers||[]).flatMap(t=>[t.from,t.to])])]
+const locations=(s:State)=>[...new Set([mainLocation,...(s.preferences?.locations||[]),...(s.transfers||[]).flatMap(t=>[t.from,t.to])])]
 const units=(t:{lines:{qty:number}[]})=>t.lines.reduce((n,l)=>n+l.qty,0)
 export function Catalogue({s,edit,save,download,cash,busy,inventory,transfer}:Shared&{inventory:boolean,transfer:()=>void}){
  const {filter,search,toolbar,head,order}=useView()

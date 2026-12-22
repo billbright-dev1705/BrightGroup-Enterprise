@@ -402,3 +402,135 @@ aside button>svg:last-child:not(:only-child){margin-left:auto;width:14px}
 .passwordField input{padding-right:46px}
 .passwordField button.bare{position:absolute;bottom:5px;right:5px;width:36px;height:36px;color:#636967}
 .authPanel .authSwitch a{font-weight:600}
+
+/* Store navigation */
+.admin{--rail:218px}
+.admin aside{padding:10px 10px 7px;overflow:visible}
+.admin aside nav{min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#393939 transparent;flex:1}
+.admin aside :is(nav,.bottom) button{min-height:30px;padding:6px 9px;gap:9px;font-size:13px}
+.admin aside nav .subnav button{min-height:26px;padding-block:4px;font-size:12.5px}
+.admin aside nav .navGroup{color:#aaa;margin-top:18px;font-size:12px;gap:4px}
+.admin aside nav .navGroup svg{margin-left:0!important}
+.admin .bottom{padding-top:7px}
+.admin .orderCount{margin-left:auto;background:#333;padding:1px 6px;border-radius:6px;font-size:11px}
+.admin aside .navSearch{margin:12px 0 10px;min-height:32px}
+.accountDock,.storeIdentity,.ownerLine{display:flex;align-items:center;gap:9px}
+.accountDock{margin-top:5px;justify-content:space-between}
+.storeTile,.personTile,.profile i.storeTile{display:inline-grid;place-items:center;color:#463606;background:#ffda28;width:24px;height:24px;flex:none;font:600 11px/1 system-ui;border-radius:6px}
+.personTile{width:30px;height:30px;border-radius:50%;background:#ece6f7;color:#5e4387}
+.admin aside .bottom .profile{width:auto;max-width:78%;padding:4px 7px 4px 4px;background:#232323;font-weight:600;gap:6px}
+.admin aside .bottom .bellButton{width:34px;padding:6px;position:relative}
+.bellButton b{position:absolute;right:0;top:0;background:#c62b28;color:#fff;font-size:10px;border-radius:8px;padding:0 4px}
+.accountPop{position:fixed;bottom:49px;left:6px;width:min(306px,calc(100vw - 14px));max-height:calc(100svh - 62px);overflow:auto;border-radius:15px;padding:6px;background:white;color:#222;box-shadow:0 12px 45px #0003,0 0 0 1px #0001;z-index:30}
+.accountPop hr{margin:5px 0}
+.admin aside .bottom .accountPop button,.accountPop a{display:flex;align-items:center;gap:10px;justify-content:start;padding:9px 10px;font-size:13px;color:#222;border-radius:9px;overflow-wrap:anywhere;min-height:36px}
+.admin aside .bottom .accountPop button:hover:not(:disabled),.accountPop a:hover,.admin aside .accountPop .selectedStore{background:#efefef!important;color:#151515;text-decoration:none}
+.admin aside .accountPop .selectedStore{font-weight:600;padding:5px}
+.admin aside .accountPop :is(svg,b){color:#282828}
+.admin aside .bottom .accountPop :is(span,small){display:block;overflow-wrap:anywhere}
+.accountPop small,.storeIdentity small,.ownerLine small,.railShop small{font-size:12px;color:#6d7175;padding:0;margin-top:2px}
+.accountPop>.spread,.accountPop>p,.accountPop>small{padding:10px}
+.admin aside .accountPop .spread button{width:auto}
+.accountPop .storeChoices{max-height:150px;overflow:auto}
+.home .welcome{margin-bottom:24px}
+.home .welcome h1 span{display:block;font-size:19px;color:#686868;margin-top:7px}
+.homeToolbar{position:absolute;left:calc(var(--rail) + 25px);top:16px;display:flex;align-items:center;gap:5px;font-size:13px;color:#484848}
+.homeToolbar select{font-size:13px;padding:2px 0;min-height:27px;width:auto;border:none;background:transparent;cursor:pointer}
+.homeNumbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 0 22px;border:1px solid #e4e4e4;box-shadow:0 2px 7px #00000006;border-radius:16px;padding:6px}
+.homeNumbers button{display:block;padding:0;border:0;box-shadow:none;text-align:left}
+.homeNumbers .metric{border:0;box-shadow:none;background:none;padding:10px 16px}
+.homeNumbers .metric strong{font-size:22px;margin-top:2px;letter-spacing:-.6px}
+.homeNumbers p{font-size:13px}
+.admin .desk:has(.home,.settingsBody){background:white}
+@media(min-width:851px){
+ .desk:has(.home) .topLine{justify-content:flex-end;padding-left:240px}
+ .desk:has(.home) .topLine a,.desk:has(.home) .topLine>.bare:last-child{margin-left:12px}
+ .content.home{margin-top:30px}
+ .admin.folded{--rail:62px}
+ .admin.configuring{--rail:302px}
+ .admin.configuring aside{width:58px;border-right:1px solid #222;padding-inline:8px}
+ .admin.configuring aside :is(.fold,.logo b,kbd,.orderCount,.profile span,nav button span,.bottom>button span,.navSearch span,nav .navGroup),.folded aside :is(.orderCount,nav .navGroup){display:none}
+ .admin.configuring aside .logo,.admin.configuring aside nav button,.admin.configuring aside .bottom>button,.admin.configuring aside .navSearch{justify-content:center}
+ .admin.configuring aside .subnav{padding:0}
+ .configuring .accountDock,.folded .accountDock{flex-direction:column;margin:4px 0;gap:3px}
+ .configuring .accountPop,.folded .accountPop{bottom:91px}
+ .admin.configuring aside .bottom .profile,.admin.folded aside .bottom .profile{padding:4px}
+}
+@media(max-width:850px){
+ .homeToolbar{position:static;margin:0 0 25px}
+ .homeNumbers .metric{padding:8px 6px}
+ .homeNumbers .metric strong{font-size:17px}
+ .homeNumbers p{font-size:12px}
+}
+@media(max-width:480px){
+ .homeNumbers .metric strong{font-size:15px;letter-spacing:-.3px}
+ .homeNumbers .metric{padding:6px 3px}
+ .homeNumbers button{align-self:start}
+ .homeNumbers{grid-template-columns:1.25fr .8fr 1fr}
+}
+/* Store settings */
+.content.settingsBody{max-width:790px;margin-top:6px}
+.configRail{position:fixed;left:58px;top:0;bottom:0;width:244px;padding:14px 13px 7px 10px;background:#0b0b0c;color:#eee;display:flex;flex-direction:column;z-index:5}
+.configRail button{width:100%;background:none;color:inherit;text-align:left;justify-content:start;box-shadow:none;border:0;gap:10px;font-size:13px;padding:7px 10px;min-height:31px;font-weight:500;overflow-wrap:anywhere}
+.configRail button:hover,.configRail button[aria-current]{background:#282828;color:white}
+.configRail svg{color:#bbb;width:16px;height:16px}
+.configRail .configBack{font-weight:600;margin-bottom:11px}
+.configSearch{display:flex;align-items:center;gap:8px;background:#272727;padding:0 9px;border-radius:10px;margin:0 4px}
+.configSearch input{border:0;background:none;font-size:13px;color:white;min-height:33px;padding:5px 0}
+.configSearch input::placeholder{color:#bcbcbc}
+.configRail .railShop{font-weight:600;justify-content:space-between;margin:10px 0 4px;gap:8px}
+.railShop small,.configRail .storeIdentity small{color:#a9a9ad;font-weight:400}
+.railShop .storeTile{width:28px;height:28px}
+.configRail nav{overflow-y:auto;flex:1;scrollbar-width:thin;scrollbar-color:#3a3a3a transparent}
+.configRail nav button{line-height:1.3}
+.configRail nav button.configSub{padding-left:30px;color:#ccc}
+.configRail .storeIdentity{margin-top:5px;padding:9px 6px;border-top:1px solid #262626;border-radius:0;overflow-wrap:anywhere}
+.storeIdentity span,.ownerLine span{overflow-wrap:anywhere}
+.mobileSettings{display:none}
+.configHeading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff;position:sticky;top:0;z-index:2;padding:13px 0}
+.configHeading h1{display:flex;align-items:center;gap:11px;font-weight:560;font-size:25px}
+.configHeading .storeTile{width:33px;height:33px;border-radius:10px;font-size:13px}
+.configHeading button,.configCard button:not(.bare,.configLink){border-radius:20px}
+.configPending{font-size:12px;color:#865309;background:#fff5da;padding:8px 12px;border-radius:9px}
+.configSection{margin:23px 0 32px}
+.configSection h2{font-size:15.5px;letter-spacing:-.015em;font-weight:600}
+.configSection p,.configSection small{line-height:1.48}
+.configSection>p{margin-top:5px;color:#56595e;font-size:13px}
+.configCard{margin-top:12px;background:white;border:1px solid #e3e3e3;border-radius:18px;padding:0 18px;box-shadow:0 3px 12px #00000007;font-size:13px}
+.configCard>*{margin:0;padding:16px 0}
+.configCard>*+*{border-top:1px solid #eee}
+.configCard :is(input:not([type=checkbox],[type=radio]),textarea,select){font-size:14px;min-height:38px;padding:9px 10px}
+.configCard textarea{resize:vertical;min-height:85px}
+.configFields{align-items:center}
+.configRow,.configToggle,.configChoice,.configLink,.configCard>a,.configAdd{display:flex;align-items:center;gap:14px;justify-content:space-between}
+.configRow>div{text-align:right}
+.configRow>span{font-weight:550}
+.configCard>a,.configChoice{justify-content:flex-start;gap:9px}
+.configCard>a svg{width:14px}
+.configChoice,.configToggle{cursor:pointer}
+.configChoice input{appearance:auto;min-height:16px;height:16px;width:16px;accent-color:#181818;margin:0}
+.configToggle input[role=switch]{appearance:none;width:36px;height:21px;border:0;background:#bbb;border-radius:21px;position:relative;cursor:pointer}
+.configToggle input[role=switch]:checked{background:#252525}
+.configToggle input[role=switch]:before{content:'';position:absolute;top:3px;left:3px;width:15px;height:15px;background:white;border-radius:50%;transition:transform .14s}
+.configToggle input[role=switch]:checked:before{transform:translateX(15px)}
+.configLink{width:100%;text-align:left;box-shadow:none;background:transparent;border:0;border-radius:0;font-weight:500}
+.configCard .configLink:not(:first-child){border-top:1px solid #eee}
+.configLink:hover{background:#fafafa}
+.configLink small,.configToggle small{font-weight:400;margin-top:4px}
+.configStatus{display:inline-block;font-size:12px;border-radius:7px;background:#f2f2f2;color:#52555a;padding:3px 7px}
+.configStatus.live{background:#d3f9bc;color:#235021}
+.ownerLine .configStatus{margin-left:auto}
+.configAdd{align-items:end;flex-wrap:wrap}
+.configAdd label{flex:1 1 160px}
+.configAdd button{min-height:38px}
+.configSample{overflow:auto}
+@media(max-width:850px){
+ .configRail{display:none;position:static;width:100%;border-radius:14px;max-height:70svh;margin:8px auto}
+ .configRail.expanded{display:flex}
+ .configBack{display:none}
+ .mobileSettings{display:flex;margin-top:16px;width:100%;justify-content:space-between}
+ .configHeading h1{font-size:21px}
+ .configSection{margin:14px 0 23px}
+ .configCard{padding:0 13px}
+ .configCard :is(input:not([type=checkbox],[type=radio]),textarea,select){font-size:16px}
+}

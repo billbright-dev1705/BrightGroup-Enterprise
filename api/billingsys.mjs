@@ -191,7 +191,7 @@ export async function managed(c,req,res,call,auth=authRequest){
  if(!member)deny()
  const user=await auth(c,'user',null,stored)
  if(user.id!==member.uid)deny()
- if(action==='session')return {kind:member.kind}
+ if(action==='session')return {kind:member.kind,...(member.kind==='operator'?{}:{email:user.email,name:typeof user.user_metadata?.full_name==='string'?user.user_metadata.full_name.slice(0,80):''})}
  if(member.kind==='operator'){
    if(action==='overview')return lookup('overview',stored)
    if(action!=='register')fail(403,'Only account administration is available here.')

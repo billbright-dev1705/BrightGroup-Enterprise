@@ -109,6 +109,7 @@ function Platform(){
  {!data.recent.length&&<p>No accounts created yet.</p>}</section></>}</main>
 }
 export function Managed(){
+ const [account,identify]=useState({email:'',name:''})
  const [kind,set]=useState(''),[error,warn]=useState('')
  const login=owner||merchantLogin
  useEffect(()=>{
@@ -117,11 +118,11 @@ export function Managed(){
    window.addEventListener('pageshow',fresh)
    request({action:'session'}).then(result=>{
      if(platform!==(result.kind==='operator'))location.replace(platform?ownerUrl:emailUrl)
-     else set(result.kind)
+     else {identify({email:result.email||'',name:result.name||''});set(result.kind)}
    }).catch(e=>warn(errorText(e)))
    return ()=>window.removeEventListener('pageshow',fresh)
  },[])
  if(login)return <Email/>
  if(!kind)return <main className="operator">{error||'Opening BillingSys…'} {error&&<button onClick={()=>location.reload()}>Retry</button>}</main>
- return platform?<Platform/>:<Admin preview={false} testing={kind==='test'} api={request} logout={logout}/>
+ return platform?<Platform/>:<Admin account={account} preview={false} testing={kind==='test'} api={request} logout={logout}/>
 }
