@@ -3,3 +3,13 @@ public/
 node_modules/
 .env*
 !.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+*.dump
+*.backup
+*.sql.gz
+backups/
+*.log
+scripts/local-*.mjs

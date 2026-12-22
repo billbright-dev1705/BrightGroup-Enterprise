@@ -21,7 +21,7 @@
         },
         {
           "key": "Permissions-Policy",
-          "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+          "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=(), serial=(), hid=()"
         },
         {
           "key": "Cross-Origin-Opener-Policy",
@@ -140,7 +140,7 @@
       "permanent": false
     }
   ],
-  "buildCommand": "node scripts/build.mjs",
+  "buildCommand": "npm run check && node scripts/build.mjs",
   "outputDirectory": "public",
   "installCommand": "npm install --no-audit --no-fund"
 }

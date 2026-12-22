@@ -796,3 +796,5 @@ section.plusSummary{background:#f9f9fc;color:#424657;border-color:#e3e4ea}
 .till button.tillInfo{max-height:60px;overflow:auto}
 .tillCart>.tillChosen button{padding:10px}
 @media(max-height:590px){.tillCart fieldset{min-height:auto}.tillCart .tillLines{overflow:visible;flex:auto;min-height:0}.till nav{gap:4px;overflow:auto}}
+
+.authPanel .setupKey{display:block;overflow-wrap:anywhere;user-select:all;background:#f3f5f7;border:1px solid #dfe3e8;padding:14px;border-radius:10px;letter-spacing:.07em;font-size:15px;color:#17212e}

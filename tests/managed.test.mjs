@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
+import {hash} from '../lib/security.mjs'
 import {managed,config} from '../api/billingsys.mjs'
 import {apply,sampleStore,quote} from '../lib/retail.mjs'
 import {industries} from '../lib/industries.mjs'
@@ -20,7 +21,7 @@ test('Managed sessions are restricted to their role and never trust client IDs',
  const request=body=>({body,headers:{cookie}})
  const res={setHeader(name,v){assert.match(v,/Secure; HttpOnly; SameSite=Strict/);cookie=v.split(';')[0]}}
  const auth=async(c,path)=>{
-  if(path==='user')return {id:uid,email,email_confirmed_at:'now'}
+  if(path==='user')return {id:uid,email,email_confirmed_at:'now',factors:kind==='operator'?[{factor_type:'totp',status:'verified'}]:[]}
   if(path==='admin/users'){created=true;return {id:randomUUID(),email:'new@example.invalid'}}
   return {access_token:'a.'+Buffer.from(JSON.stringify({sub:uid,session_id:'one',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url')+'.b'}
  }
@@ -42,6 +43,10 @@ test('Managed sessions are restricted to their role and never trust client IDs',
  assert.equal(created,false)
  assert.equal((await invoke({action:'read',uid:'other'})).state.products.length,6)
  kind='operator'
+ await assert.rejects(invoke(user),{status:401})
+ const verified='a.'+Buffer.from(JSON.stringify({sub:uid,email,amr:[{method:'otp'}],aal:'aal2',session_id:'two',exp:Math.floor(Date.now()/1000)+600})).toString('base64url')+'.b'
+ cookie='__Host-bgmanaged='+verified
+ session=hash('access:'+verified)
  await assert.rejects(invoke({action:'read'}),{status:403})
  assert.deepEqual(await invoke(user),{created:true})
  await invoke({action:'logout'})
@@ -54,7 +59,8 @@ test('An unrelated integration never supplies a paired key to the BillingSys dat
  const local=config({...env,BILLINGSYS_SUPABASE_SECRET:'sb_secret_fixture'})
  assert.equal(local.matchesDb,true)
  assert.equal(local.db,'sb_secret_fixture')
- assert.equal(local.authKey,local.db)
+ assert.notEqual(local.authKey,local.db)
+ assert.equal(config({SUPABASE_SECRET_KEY:'unpaired'}).ready,false)
 })
 
 test('Untracked items sell and return without stock movements, ignoring cart overrides',()=>{

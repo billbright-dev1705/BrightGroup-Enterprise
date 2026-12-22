@@ -1,5 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {hash} from "../lib/security.mjs";
 import api from "../api/v1/workspace.mjs";
 const headers={host:"local.test",origin:"https://local.test","x-workspace":"1","content-type":"application/json"};
 async function send(action,data={},overrides={}){
@@ -19,15 +20,18 @@ test("credentials remain server-side, roles and schemas gate writes",async t=>{
  let role="employee";
  t.mock.method(globalThis,"fetch",async url=>{
   const path=new URL(url).pathname;
-  const data={"/auth/v1/token":{access_token:stub,refresh_token:"fake",expires_in:3600},"/auth/v1/user":{id:"user1"},"/rest/v1/employee_profiles":[{role,active:true}],"/rest/v1/organizations":[{name:"Mock",plan:"pro",active:true}],"/auth/v1/factors":{id:"example",totp:{secret:"mock"}}};
+  const data={"/auth/v1/token":{access_token:stub,refresh_token:"fake",expires_in:3600},"/auth/v1/user":{id:"user1"},"/rest/v1/employee_profiles":[{role,active:true}],"/rest/v1/organizations":[{id:"org",name:"Mock",plan:"pro",active:true}],"/auth/v1/factors":{id:"example",totp:{secret:"mock"}}};
   assert.ok(Object.hasOwn(data,path));return Response.json(data[path])
  });
  const login=await send("login",{username:"staff",password:"fake"});
  assert.equal(login.statusCode,200);assert.equal(login.body.access_token,undefined);
  for(const cookie of login.headers["Set-Cookie"])assert.match(cookie,/HttpOnly; Secure; SameSite=Strict/);
  const cookie="__Host-bga="+stub;
+ const proof={"x-workspace-csrf":hash("workspace-csrf:"+stub),cookie};
+ assert.equal(login.headers["X-Workspace-CSRF"],hash("workspace-csrf:fake"));
+ assert.equal((await send("sale",{},{cookie})).statusCode,403);
  assert.equal((await send("directory",{},{cookie})).statusCode,403);
- assert.equal((await send("sale",{amount:5},{cookie})).statusCode,400);
+ assert.equal((await send("sale",{amount:5},proof)).statusCode,400);
  role="technician";assert.equal((await send("counter",{},{cookie})).statusCode,403);
  role="admin";assert.equal((await send("desk",{},{cookie})).statusCode,403);
  assert.equal((await send("login",{username:"admin",password:"fake"})).body.mfa,true);
@@ -36,7 +40,7 @@ test("consent, one receipt, one WhatsApp call, no saved phone",async t=>{
  const org="00000000-0000-4000-8000-000000000001",item="00000000-0000-4000-8000-000000000002";
  Object.assign(process.env,{WA_TOKEN:"test-only",WA_ORGANIZATION_ID:org,WA_VERSION:"v22.0",WA_RECEIPT_TEMPLATE:"test_receipt",WA_LANGUAGE:"en",WA_PHONE_ID:"12345678"});
  const stub="test."+Buffer.from(JSON.stringify({aal:"aal1"})).toString("base64url")+".test";
- const headers={cookie:"__Host-bga="+stub};
+ const headers={cookie:"__Host-bga="+stub,"x-workspace-csrf":hash("workspace-csrf:"+stub)};
  let saved=[],sent=0;
  t.mock.method(globalThis,"fetch",async (url,options)=>{
   const u=new URL(url);

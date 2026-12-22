@@ -8,7 +8,7 @@ export function restoreCart(d:Draft):Sale{
  return {draft:d.id,customer:d.customer?.id,discount:d.discount?.id,manual:d.manual,reference:d.reference,fulfillment:d.fulfillment,shipping:d.shipping,
   staff:d.staff,market:d.market?.id,campaign:d.campaign?.id,note:d.note,tags:d.tags,lines:d.lines.map(l=>l.custom?l:{id:l.id,qty:l.qty})}
 }
-type Props={s:State,cart:Sale,update:(c:Sale)=>void,orders:Receipt[],save:(c:Command)=>Promise<string|undefined>,busy:boolean,alert:ReactNode,
+type Props={start:string,s:State,cart:Sale,update:(c:Sale)=>void,orders:Receipt[],save:(c:Command)=>Promise<string|undefined>,busy:boolean,alert:ReactNode,
  edit:(k:Kind,r?:Row)=>void,receipt:(r:Receipt)=>void,preview:boolean,testing:boolean,logout:()=>void,admin:()=>void,refresh:()=>void}
 const cash=(v:number)=>(v/100).toLocaleString('en-IN',{style:'currency',currency:'INR'})
 const stamp=(s:string)=>new Date(s).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'})
@@ -16,8 +16,9 @@ const tabs=[['Home',Home],['Orders',ShoppingBag],['Discounts',Tag],['Customers',
 const tiles=[['Add custom sale',Box],['Apply discount',Percent],['Ship all items',Truck],['Attribute sale',UserRoundCheck],['Email to customer',Mail],['Add gift card',Gift]] as const
 const initials=(n:string)=>n.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase()
 const active=(r:Row)=>!r.archived
-export function Register({s,cart,update,orders,save,busy,alert,edit,receipt,preview,testing,logout,admin,refresh}:Props){
- const [page,setPage]=useState('Home'),[query,search]=useState(''),[menu,more]=useState(false),[issue,warn]=useState(''),[message,tell]=useState('')
+export function Register({start,s,cart,update,orders,save,busy,alert,edit,receipt,preview,testing,logout,admin,refresh}:Props){
+ const scanning=start.startsWith('search:')
+ const [page,setPage]=useState(scanning?'Search':start==='custom'?'Add custom sale':'Home'),[query,search]=useState(scanning?start.slice(7):''),[menu,more]=useState(false),[issue,warn]=useState(''),[message,tell]=useState('')
  const [filter,choose]=useState('Sales'),[method,pay]=useState(s.settings.methods[0]),[received,tender]=useState(''),[card,gift]=useState('')
  const [percent,unit]=useState(false),[mobileCart,expand]=useState(false)
  const {settings:shop}=s,lines=cart.lines,customer=s.customers.find(r=>r.id===cart.customer),code=s.discounts.find(r=>r.id===cart.discount)

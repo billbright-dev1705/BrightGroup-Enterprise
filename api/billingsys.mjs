@@ -1,39 +1,22 @@
-import {randomUUID,createHash,createHmac,randomBytes} from 'node:crypto'
+import {randomUUID,createHash,randomBytes} from 'node:crypto'
 import {planRequest,protect,combine} from '../lib/plans.mjs'
 import {initial,sampleStore,apply,InputError} from '../lib/retail.mjs'
 
-const base='https://iauwbyvjbjgqeguglhkl.supabase.co/rest/v1/rpc/billingsys_'
-const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-function fail(status,message){throw Object.assign(new Error(message),{status,public:true})}
+import {config,rpc,project} from '../lib/database.mjs'
+import {audit,clientIP,fail,hash,limitLogin,throttle,uuidV4 as uuid} from '../lib/security.mjs'
+import {beginStep,readStep,finishStep,clearStep,claimsFor,requireOperator} from '../lib/operator.mjs'
+export {config}
+
 const unauthorized=()=>fail(403,'You are not authorized.')
 const deny=()=>fail(401,'Log in again to continue.')
 const conflict=()=>fail(409,'The shop changed. Reload and review the latest records before continuing.')
-export function config(env){
-  // The general Vercel integration can belong to another project. Never mix pairs.
-  const dedicated=env.BILLINGSYS_SUPABASE_SECRET?.trim()
-  const db=(dedicated||env.SUPABASE_SECRET_KEY||env.SUPABASE_SERVICE_ROLE_KEY||'').trim()
-  const matchesDb=dedicated?dedicated.startsWith('sb_secret_'):!env.SUPABASE_PROJECT_REF||env.SUPABASE_PROJECT_REF.trim()===new URL(base).hostname.split('.')[0]
-  const origin=env.BILLINGSYS_ORIGIN||'https://brightgroup-tau.vercel.app'
-  const authKey=dedicated?(env.BILLINGSYS_SUPABASE_PUBLISHABLE||db):(env.SUPABASE_PUBLISHABLE_KEY||env.SUPABASE_ANON_KEY||db)
-  const ready=Boolean(matchesDb&&db&&env.BILLINGSYS_EMAIL_DISABLED!=='true')
-  return {db,authKey,matchesDb,origin,ready}
-}
 function shell(res){
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('X-Robots-Tag','noindex, nofollow')
-  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'none'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'")
+  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; worker-src 'none'; frame-src 'none'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests")
   res.setHeader('Content-Type','text/html; charset=utf-8')
   res.end(`<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BillingSys · Bright Group</title><link rel="icon" href="/assets/brand-icon.webp"><link rel="stylesheet" href="/merchant.css"></head>
 <body><div id="merchant">Opening BillingSys…</div><script src="/merchant.js" defer></script></body></html>`)
-}
-const digest=(key,text)=>createHmac('sha256',key).update(text).digest('hex')
-async function rpc(c,action,data){
-  const headers={'Content-Type':'application/json',apikey:c.db}
-  if(!c.db.startsWith('sb_secret_'))headers.Authorization='Bearer '+c.db
-  const r=await fetch(base+action,{method:'POST',headers,body:JSON.stringify(data),signal:AbortSignal.timeout(8500)})
-  if(r.status===401||r.status===403)fail(503,'Database connection needs administrator attention.')
-  if(!r.ok)fail(503,'Storage unavailable. Retry the same request before starting another sale.')
-  return r.json()
 }
 export async function run(body,owner,call,testing=false){
   const {action,version,request,command,before}=body
@@ -65,30 +48,38 @@ export default async function handler(req,res){
   res.setHeader('Cache-Control','private, no-store')
   const c=config(process.env)
   if(req.method==='GET')return shell(res)
+  const id=randomUUID(),event={}
+  res.setHeader('X-Request-ID',id)
+  res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+  const log=status=>audit('billing',id,req.body?.action,status,event.actor,event.target)
   try{
-    if(req.method!=='POST'||req.headers.origin!==c.origin||req.headers['content-type']?.split(';')[0]!=='application/json')fail(403,'Invalid origin or method.')
-    if(!req.body||typeof req.body!=='object'||Buffer.byteLength(JSON.stringify(req.body))>(req.body?.command?.action==='settings'?65000:32000))fail(400,'Invalid submission.')
+    if(req.method!=='POST'||req.headers.origin!==c.origin||(req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin')||req.headers['content-type']?.split(';')[0]!=='application/json')fail(403,'Invalid origin or method.')
+    throttle('billing:'+clientIP(req),900)
+    if(!req.body||Array.isArray(req.body)||typeof req.body.action!=='string'||typeof req.body!=='object'||Buffer.byteLength(JSON.stringify(req.body))>(req.body?.command?.action==='settings'?65000:32000))fail(400,'Invalid submission.')
     if(!c.matchesDb)fail(503,'Database integration does not match the configured workspace.')
     if(!c.ready||req.body.channel!=='email')fail(503,'Please reload the merchant sign-in page.')
     const csrf=protect(req,c.db)
-    const result=await managed(c,req,res,(method,data)=>rpc(c,method,data))
+    if(['providers','google','exchange','owner','factor','link','signup','login'].includes(req.body.action))
+      throttle('auth:'+clientIP(req),80)
+    const result=await managed(c,req,res,(method,data)=>rpc(c,method,data),authRequest,event)
     if(req.body.action==='session')result.csrf=csrf
+    if(!['providers','session','read','write','plan'].includes(req.body.action))log(200)
     return res.status(200).json(result)
   }catch(e){
     const known=e instanceof InputError||e.public===true
+    log(known?e.status||400:503)
     res.status(known?e.status||400:503).json({error:known?e.message:'Could not verify this action. Please retry.'})
   }
 }
 
-const hash=value=>createHash('sha256').update(value).digest('hex')
 const cookieName='__Host-bgmanaged'
-const authUrl=new URL('/auth/v1/',base)
+const authUrl=new URL('/auth/v1/',project)
 async function authRequest(c,path,body,token,admin=false){
  const key=admin?c.db:c.authKey
  const headers={'Content-Type':'application/json',apikey:key}
  if(token)headers.Authorization='Bearer '+token
  else if(admin&&!key.startsWith('sb_secret_'))headers.Authorization='Bearer '+key
- const response=await fetch(new URL(path,authUrl),{headers,method:body?'POST':'GET',
+ const response=await fetch(new URL(path,authUrl),{headers,redirect:'error',method:body?'POST':'GET',
    body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(10000)})
  if(response.status===429)fail(429,'Please wait before trying again.')
  if(!response.ok){
@@ -102,6 +93,7 @@ async function authRequest(c,path,body,token,admin=false){
      fail(503,'Could not send the verification email. Please contact support or try again later.')
    }
    if(path.startsWith('token?grant_type=pkce'))fail(400,'The sign-in link has expired. Try signing in again.')
+   if(path.startsWith('factors')&&response.status===400)fail(400,'Authenticator verification failed. Check your code or request a new link.')
    if(token)deny()
    if(path.startsWith('token?grant_type=password')){
      const {error_code}=await response.json().catch(()=>({}))
@@ -111,16 +103,19 @@ async function authRequest(c,path,body,token,admin=false){
  }
  return response.json()
 }
-export async function managed(c,req,res,call,auth=authRequest){
- const {action,email,password,accessToken}=req.body
+export async function managed(c,req,res,call,auth=authRequest,event={}){
+ const {action,email,password}=req.body
  const address=typeof email==='string'?email.trim().toLowerCase():''
+ const validPassword=typeof password==='string'&&password.length>=12&&Buffer.byteLength(password)<=72
  const validEmail=address.length<=254&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)
  const setCookie=(value,age)=>res.setHeader('Set-Cookie',cookieName+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age)
  const stored=(req.headers.cookie||'').split(/;\s*/).find(s=>s.startsWith(cookieName+'='))?.slice(cookieName.length+1)
  const lookup=(op,token,extra={})=>call('access',{op,key_hash:hash('access:'+token),...extra})
  const eligible=async (candidate=address)=> (await lookup('allowed','',{address:candidate}))?.allowed===true
  const callback=c.origin+'/billingsys/email'
- const verifierName='__Host-bgverify'
+ const verifierName=['owner','link'].includes(action)?'__Host-bgownerverify':'__Host-bgverify'
+ const clearVerifier=verifierName+'=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0'
+ const limit=(scope,account)=>limitLogin(call,c.db,scope,clientIP(req),account)
  function challenge(){
    const verifier=randomBytes(48).toString('base64url')
    res.setHeader('Set-Cookie',verifierName+'='+verifier+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=3600')
@@ -138,12 +133,10 @@ export async function managed(c,req,res,call,auth=authRequest){
  if(action==='login'||action==='link'||action==='signup'){
    if(action==='link'&&(!validEmail||!await eligible()))unauthorized()
    if(!validEmail)fail(400,'Enter a valid email address.')
-   const ip=req.headers['x-vercel-forwarded-for']||req.socket?.remoteAddress||'unknown'
-   const throttle=await call('check',{p_ip:digest(c.db,action+':'+ip),p_phone:'-'})
-   if(throttle.limited)fail(429,'Too many attempts. Please retry in 15 minutes.')
+   await limit('billing:'+action,address)
    if(action==='signup'){
-     if(typeof password!=='string'||password.length<12||password.length>128)
-       fail(400,'Choose a password with 12 to 128 characters.')
+     if(!validPassword)
+       fail(400,'Use at least 12 characters and at most 72 bytes.')
      if(await eligible())return {sent:true}
      const settings=await auth(c,'settings')
      if(settings.disable_signup||!settings.external?.email||settings.mailer_autoconfirm!==false)
@@ -152,32 +145,42 @@ export async function managed(c,req,res,call,auth=authRequest){
      return {sent:true}
    }
    if(action==='link'){
-     await auth(c,'otp?redirect_to='+encodeURIComponent(c.origin+'/billingsys/owner'),{email:address,create_user:true})
+     await auth(c,'otp?redirect_to='+encodeURIComponent(c.origin+'/billingsys/owner'),{email:address,create_user:false,...challenge()})
      return {sent:true}
    }
  }
- if(action==='login'||action==='owner'||action==='exchange'){
-   const owner=action==='owner'
+ if(['login','owner','exchange','factor'].includes(action)){
+   const owner=action==='owner'||action==='factor'
+   const step=action==='factor'?readStep(c,req):null
    let token
-   if(action==='exchange'){
+   if(step)token=step.token
+   else if(action==='exchange'||action==='owner'){
      const code=req.body.code
      const verifier=(req.headers.cookie||'').split(/;\s*/).find(s=>s.startsWith(verifierName+'='))?.slice(verifierName.length+1)
      if(typeof code!=='string'||!/^[a-zA-Z0-9_-]{10,256}$/.test(code)||!verifier||!/^[a-zA-Z0-9_-]{64}$/.test(verifier))
        fail(400,'Use the same browser where you started, or log in with your verified email and password.')
      token=(await auth(c,'token?grant_type=pkce',{auth_code:code,code_verifier:verifier})).access_token
-   }else if(owner)token=accessToken
-   else{
+   }else{
      if(typeof password!=='string'||!password||password.length>256)fail(400,'Enter your password.')
      token=(await auth(c,'token?grant_type=password',{email:address,password})).access_token
    }
    if(typeof token!=='string'||token.length>3800)deny()
    const user=await auth(c,'user',null,token)
    if(!user.email_confirmed_at||!user.email||!uuid.test(user.id))deny()
-   // Only inspect claims after Supabase authenticated this exact token.
-   const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString())
-   if(claims.sub!==user.id||!Number.isFinite(claims.exp)||claims.exp<=Date.now()/1000||!claims.session_id)deny()
-   if(owner&&!await eligible(user.email.toLowerCase()))unauthorized()
-   if(owner&&(!claims.amr?.some(m=>['otp','magiclink'].includes(m.method))||claims.email?.toLowerCase()!==user.email.toLowerCase()))deny()
+   event.actor=user.id
+   let claims=claimsFor(user,token)
+   if(owner){
+     if(!await eligible(user.email.toLowerCase()))unauthorized()
+     if(!step){
+       const pending=await beginStep(c,user,token,auth)
+       res.setHeader('Set-Cookie',[clearVerifier,pending.cookie])
+       return pending.data
+     }
+     await limit('billing:factor',user.id)
+     const verified=await finishStep(c,user,step,req.body.code,auth)
+     token=verified.token
+     claims=verified.claims
+   }
    const identity={account_id:user.id,address:user.email.toLowerCase()}
    let member=await lookup(owner?'owner':'login',token,identity)
    if(!owner&&!member)member=await call('enroll',{...identity,key_hash:hash('access:'+token)})
@@ -185,7 +188,7 @@ export async function managed(c,req,res,call,auth=authRequest){
    if(owner&&!member)unauthorized()
    if(!member)fail(403,'This account does not have access to this workspace.')
    setCookie(token,Math.min(3600,Math.max(0,claims.exp-Math.floor(Date.now()/1000))))
-   if(action==='exchange')res.setHeader('Set-Cookie',[res.getHeader('Set-Cookie'),verifierName+'=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0'])
+   if(action==='exchange'||owner)res.setHeader('Set-Cookie',[res.getHeader('Set-Cookie'),owner?clearStep:clearVerifier])
    return {kind:member.kind}
  }
  if(action==='logout'){
@@ -198,7 +201,12 @@ export async function managed(c,req,res,call,auth=authRequest){
  if(!member)deny()
  const user=await auth(c,'user',null,stored)
  if(user.id!==member.uid)deny()
+ if(member.kind!=='operator'&&(!user.email_confirmed_at||!user.email))deny()
+ event.actor=user.id
+ throttle('member:'+user.id,600)
+ if(['approve','reject'].includes(action))event.target=req.body.id
  if(member.kind==='operator'&&(!user.email_confirmed_at||!user.email||!await eligible(user.email.toLowerCase())))unauthorized()
+ if(member.kind==='operator')requireOperator(user,stored)
  const plans=(op)=>planRequest(call,hash('access:'+stored),op,req.body)
  if(action==='session')return {kind:member.kind,...(member.kind==='merchant'?{plan:await plans('plan')} : {}),...(member.kind==='operator'?{}:{email:user.email,name:typeof user.user_metadata?.full_name==='string'?user.user_metadata.full_name.slice(0,80):''})}
  if(member.kind==='operator'){
@@ -211,10 +219,11 @@ export async function managed(c,req,res,call,auth=authRequest){
      return combine(desk,queue)
    }
    if(action!=='register')fail(403,'Only account administration is available here.')
-   if(!validEmail||await eligible()||typeof password!=='string'||password.length<12||password.length>128)
-     fail(400,'Use a merchant email and a password with at least 12 characters.')
+   if(!validEmail||await eligible()||!validPassword)
+     fail(400,'Use a merchant email and a password of at least 12 characters and at most 72 bytes.')
    const created=await auth(c,'admin/users',{email:address,password,email_confirm:true},null,true)
    if(!uuid.test(created.id)||created.email?.toLowerCase()!==address)fail(503,'Check the account in Supabase before retrying.')
+   event.target=created.id
    const registered=await lookup('register',stored,{account_id:created.id,address})
    if(!registered)fail(503,'The account needs review before use.')
    return {created:true}

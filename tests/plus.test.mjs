@@ -45,7 +45,7 @@ test('Expired accounts can renew but cannot read or write stores, impersonate Pr
    if(m==='read')return {state:{},history:[],version:0}
    throw Error('Unexpected access')
  }
- const invoke=action=>managed({},{body:{action,kind:'test',active:true},headers:{cookie:'__Host-bgmanaged=test'}},{},db,async()=>({id:uid}))
+ const invoke=action=>managed({},{body:{action,kind:'test',active:true},headers:{cookie:'__Host-bgmanaged=test'}},{},db,async()=>({id:uid,email:'shop@example.invalid',email_confirmed_at:'now'}))
  for(const action of ['read','write'])await assert.rejects(invoke(action),{status:402})
  for(const action of ['approve','reject','overview'])await assert.rejects(invoke(action),{status:403})
  assert.equal((await invoke('plan')).active,false)

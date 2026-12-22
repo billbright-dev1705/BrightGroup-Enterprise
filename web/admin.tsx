@@ -4,10 +4,9 @@ import {Reports} from './reports'
 import {useEffect,useState,useRef, type ReactNode,type FormEvent} from 'react'
 import {Catalogue,OrderList,TransferList,TransferForm,WhatsAppOption} from './commerce'
 import type {Transfer} from '../lib/retail.mjs'
-import {Boxes,ArrowLeftRight,Home,ShoppingBag,Tag,Users,Gauge,BadgePercent,Files,Globe2,ChartColumn,Settings as Gear,Search,Store,Bot,LockKeyhole,PanelLeft,ChevronRight,LogOut,Plus,Minus,Printer,X,ArrowRight,CreditCard,ReceiptText,Package,WalletCards,ShoppingBasket,Download,Menu,ScanBarcode} from 'lucide-react'
-import {apply,initial,sampleStore,quote,validateCheckout,type Kind,type Custom,type Row,type Sale,type Receipt,type State,type Command,type Settings,type Summary} from '../lib/retail.mjs'
+import {Boxes,ArrowLeftRight,Home,ShoppingBag,Tag,Users,Gauge,BadgePercent,Files,Globe2,ChartColumn,Settings as Gear,Search,Store,Bot,PanelLeft,ChevronRight,Plus,Printer,X,ArrowRight,CreditCard,ReceiptText,Package,WalletCards,ShoppingBasket,Download,Menu,ScanBarcode} from 'lucide-react'
+import {apply,initial,sampleStore,type Kind,type Row,type Sale,type Receipt,type State,type Command,type Settings} from '../lib/retail.mjs'
 
-import {industries,profileFor} from '../lib/industries.mjs'
 const navigation=[
  ['Home',Home],['Orders',ShoppingBag],['Products',Tag],['Customers',Users],['Growth',Gauge],
  ['Discounts',BadgePercent],['Content',Files],['Markets',Globe2],['Analytics',ChartColumn],
@@ -94,14 +93,22 @@ function receiptPreview(v:Settings){
    return <Paper r={sample} preview/>
 }
 type Props={account?:Account,testing?:boolean,preview:boolean,api:(x:object)=>Promise<any>,logout:()=>void}
-type Popup={type:'transfer',selected?:Transfer}|{type:'edit',section:Kind,row?:Row}|{type:'receipt'|'refund',order:Receipt}|{type:'search'|'custom'|'store'}
+type Popup={type:'transfer',selected?:Transfer}|{type:'edit',section:Kind,row?:Row}|{type:'receipt'|'refund',order:Receipt}|{type:'search'|'store'}
 export function Admin({account,testing=false,preview,api,logout}:Props){
  const [page,setPage]=useState<Page>(current),[workspace,setState]=useState<State>(preview?seed:initial)
  const [version,setVersion]=useState(0),[allOrders,setOrders]=useState<Receipt[]>([])
  const [busy,wait]=useState(false),[ready,setReady]=useState(preview),[error,warn]=useState(''),[message,say]=useState('')
  const [popup,pop]=useState<Popup|null>(null),[collapsed,fold]=useState(false),[open,menu]=useState(false)
  const [q,query]=useState(''),[search,searchAll]=useState(''),[filter,choose]=useState('All')
- const [cart,update]=useState<Sale>({lines:[]}),[method,pay]=useState('Cash'),[paid,confirm]=useState(false)
+ const [cart,update]=useState<Sale>({lines:[]})
+ const [start,setStart]=useState(()=>{
+   if(location.pathname==='/pos')try{
+     const launch=sessionStorage.getItem('registerStart')
+     sessionStorage.removeItem('registerStart')
+     return launch||''
+   }catch{}
+   return ''
+ })
  const [pending,retry]=useState<{command:Command,request:string,version:number}|null>(null)
  const [storeId,chooseStore]=useState(''),[section,selectSection]=useState<Section>(currentSection)
  const standalone=location.pathname==='/pos'
@@ -125,7 +132,8 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
    }
    if(p!=='Settings'&&page==='Settings'&&!allowDeparture())return
    if(page!=='Settings'&&p==='Settings')previous.current=page
-   pageRef.current=p;confirm(false);menu(false);pop(null)
+   if(p!=='Point of sale')setStart('')
+   pageRef.current=p;menu(false);pop(null)
    selectSection(tab);location.hash=slug(p)+(p==='Settings'&&tab!=='General'?'/'+slug(tab):'')
    setPage(p);query('');choose('All');warn('');say('');window.scrollTo(0,0)
  }
@@ -133,19 +141,17 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
    if(lock.current||pending||cart.lines.length||dirtySettings.current)return
    chooseStore(id);update({lines:[]});go('Home')
  }
- useEffect(()=>{pay(store.methods[0]);confirm(false)},[storeId,store.methods[0]])
  const pageRef=useRef(page)
  pageRef.current=page
  function searchBox(){searchAll('');pop({type:'search'})}
  useEffect(()=>{
    const route=()=>{
      if(current()!=='Settings'&&pageRef.current==='Settings'&&!allowDeparture()){window.history.replaceState(null,'','#settings');selectSection('General');return}
-     selectSection(currentSection());if(current()===pageRef.current)return;confirm(false);setPage(current());query('');choose('All');pop(null);menu(false)}
+     selectSection(currentSection());if(current()===pageRef.current)return;setPage(current());query('');choose('All');pop(null);menu(false)}
    const key=(e:KeyboardEvent)=>{if(!standalone&&pageRef.current!=='Point of sale'&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!document.querySelector('dialog[open]'))searchBox()}}
    window.addEventListener('hashchange',route);document.addEventListener('keydown',key)
    return ()=>{window.removeEventListener('hashchange',route);document.removeEventListener('keydown',key)}
  },[])
- useEffect(()=>{confirm(false)},[cart,method])
  async function load(){
    const data=await api({action:'read'})
    let history=data.history
@@ -170,7 +176,7 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
      }catch{}
    }
    setState(data.state);setVersion(data.version);setOrders(history.map((r:{receipt:Receipt})=>r.receipt))
-   setReady(true);confirm(false)
+   setReady(true)
  }
  useEffect(()=>{if(!preview&&ready)try{sessionStorage.setItem('billingActiveStore',storeId)}catch{}},[ready,storeId])
  useEffect(()=>{if(!preview)load().catch(e=>warn(e.message))},[])
@@ -184,7 +190,7 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
        const result=apply(workspace,command,request,new Date().toISOString(),orders.find(r=>r.id===(command.data as Row).id))
        setState(result.state);setVersion(version+1);receipt=result.receipt
        if(receipt)setOrders([receipt,...allOrders])
-       confirm(false)
+
      }else{
        const result=await api({action:'write',command,version:rev,request})
        receipt=result.receipt
@@ -194,9 +200,9 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
        update(prev=>({...prev,customer:request}))
      if(command.action==='checkout')update(prev=>({...prev,draft:request}))
      if(command.action==='createStore'){chooseStore(request);update({lines:[]});go('Home')}
-     if(command.action==='settings'){window.scrollTo(0,0);pay((command.data as Settings).methods[0])}
+     if(command.action==='settings'){window.scrollTo(0,0)}
      retry(null);pop(receipt?{type:'receipt',order:receipt}:null)
-     if(['draft','sale'].includes(command.action)){update({lines:[]});confirm(false)}
+     if(['draft','sale'].includes(command.action)){update({lines:[]})}
      say(command.action==='draft'?'Draft saved in Orders.':preview?'Updated in this preview.':'Saved.')
      return request
    }catch(e){
@@ -290,69 +296,22 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
    return <OrderList orders={orders} s={s} cash={cash} date={date} download={download} drafts={drafts}
     create={()=>go('Point of sale')} open={order=>pop({type:'receipt',order})}/>
  }
- function counter(){
-   const [industry,defaultLabel,hint]=profileFor(store.industry)
-   const prefs=s.preferences||{},fieldName=prefs.referenceLabel||defaultLabel
-   let summary:Summary|undefined,issue=''
-   if(cart.lines.length)try{summary=quote(s,cart);validateCheckout(s,cart,summary)}catch(e){issue=(e as Error).message}
-   function adjust(item:Row|Custom,delta:number){
-     const qty=(cart.lines.find(l=>l.id===item.id)?.qty||0)+delta
-     if(delta>0&&qty>('stock' in item&&!item.unlimited?Math.min(9999,item.stock):9999)){warn('No more units available.');return}
-     const lines=cart.lines.map(l=>l.id===item.id?{...l,qty}:l).filter(l=>l.qty>0)
-     if(qty>0&&!lines.some(l=>l.id===item.id))lines.push('custom' in item?{...item,qty}:{id:item.id,qty})
-     update({...cart,lines});confirm(false);warn('')
+ function posOverview(){
+   function openRegister(start:string){
+     if(!preview){
+       try{sessionStorage.setItem('registerStart',start)}catch{}
+     }else setStart(start)
+     go('Point of sale')
    }
-   const items=products.filter(r=>matches(r.name,r.sku,r.category))
-   const link=(field:'customer'|'discount'|'market'|'campaign',k:Kind,label:string)=><label>{label}<select value={cart[field]||''} onChange={e=>update({...cart,[field]:e.target.value})}><option value="">{field==='customer'?'Walk-in':'None'}</option>{s[k].filter(active).map(r=><option key={r.id} value={r.id}>{r.name}{k==='discounts'?' · '+deal(r):''}</option>)}</select></label>
-   if(page==='POS overview')return <Reports orders={orders} cash={cash} download={download} pos={{
-     open:()=>go('Point of sale'),units:cart.lines.reduce((n,l)=>n+l.qty,0),store:store.name,
+   return <Reports orders={orders} cash={cash} download={download} pos={{
+     open:()=>openRegister(''),units:cart.lines.reduce((n,l)=>n+l.qty,0),store:store.name,
      inventory:()=>go('Inventory'),settings:()=>go('Settings'),analytics:()=>go('Analytics'),
      quick:<div className="quickSale"><form onSubmit={e=>{
        e.preventDefault()
-       const match=items.find(r=>r.sku.toLowerCase()===term)
-       if(match){go('Point of sale');adjust(match,1)}
-       else {go('Point of sale');query(q)}
+       openRegister('search:'+q.trim().slice(0,100))
      }}>{tableSearch('Scan SKU or search products')}</form>
-     <button disabled={prefs.disableCustom} onClick={()=>{go('Point of sale');pop({type:'custom'})}}><Plus/>Custom item</button></div>
+     <button disabled={s.preferences?.disableCustom} onClick={()=>openRegister('custom')}><Plus/>Custom item</button></div>
    }}/>
-   return <div className="orderEditor"><button className="link" onClick={()=>go('POS overview')}>← Point of sale</button>
-    {heading(cart.draft?'Edit draft':'Create order',<><button onClick={()=>go('Orders')}><ShoppingBag/>View orders</button><button onClick={()=>action('products')}><Plus/>Add product</button></>)}
-    <div className="billLayout"><div className="billMain"><section><h2>Products</h2><form onSubmit={e=>{e.preventDefault();const item=items.find(r=>r.sku.toLowerCase()===term)||items[0];if(term&&item){adjust(item,1);query('')}}}>{tableSearch('Scan SKU or search products')}</form>
-    <button className="customLine" disabled={prefs.disableCustom||busy||cart.lines.length>=100} onClick={()=>{warn('');pop({type:'custom'})}}><Plus/>Custom item</button> <button className="link" onClick={()=>go('Settings')}>{industry} · Change</button>
-    <div className="itemGrid picker">{items.map(r=><button key={r.id} disabled={!r.unlimited&&!r.stock} onClick={()=>adjust(r,1)}><div className={'thumb '+(r.id.startsWith('item')?'sample'+r.id.slice(-1):'')}>{!r.id.startsWith('item')&&<Package/>}</div><b>{r.name}</b><span>{cash(r.price)}</span><small>{r.unlimited?'No stock limit':r.stock+' available'}</small></button>)}</div>
-    {!items.length&&empty('No matching products. Add a product or a custom item.')}</section>
-    <section className="panel cartBox"><div className="spread"><h2>Current sale</h2><button onClick={()=>update({lines:[]})}>Clear</button></div>
-    {cart.lines.map(l=>{const item=l.custom?l:s.products.find(r=>r.id===l.id)!;return <div className="record" key={l.id}><div><b>{item.name}</b><small>{l.custom?'Custom · ':''}{cash(item.price*l.qty)}</small></div>
-      <button aria-label={'Remove one '+item.name} onClick={()=>adjust(item,-1)}><Minus/></button>{
-       <input className="bulkQty" type="number" aria-label={'Quantity of '+item.name} min={1} max={9999} value={l.qty} onFocus={e=>e.target.select()} onChange={e=>{
-         const n=e.target.valueAsNumber
-         if(Number.isInteger(n)&&n>=1&&n<=9999)adjust(item,n-l.qty)
-       }}/>}<button aria-label={'Add one '+item.name} onClick={()=>adjust(item,1)}><Plus/></button><button className="bare" aria-label={'Remove line '+item.name} onClick={()=>adjust(item,-l.qty)}><X/></button></div>})}
-    {!cart.lines.length&&empty('Select a product or add a custom item.')}
-    <hr/><h2>Payment</h2><div className="spread">Subtotal <b>{cash(summary?.subtotal||0)}</b></div>
-    <div className="two">{link('discount','discounts','Discount')}
-    <label>Payment method<select value={method} onChange={e=>pay(e.target.value)}>{store.methods.map(m=><option key={m}>{m}</option>)}</select></label></div>
-    {issue&&<div role="alert">{issue}</div>}
-    {!!summary?.reduction&&<div className="spread">Discount <b>−{cash(summary.reduction)}</b></div>}
-    <div className="spread grand">Total <strong>{cash(summary?.total||0)}</strong></div>
-    <label className="check"><input type="checkbox" checked={paid} onChange={e=>confirm(e.target.checked)}/>{preview||testing?'Simulate payment received':'I confirmed payment separately.'}</label>
-    <div className="tools"><button disabled={busy||!summary} onClick={()=>save({action:'draft',data:cart})}>Save draft</button>
-    <button className="primary" disabled={busy||!paid||!summary||!!issue} onClick={()=>save({action:'sale',data:{...cart,method,total:summary!.total,confirmed:paid}})}>Record sale <ArrowRight/></button></div>
-    <p>Non-GST receipts only. No funds are collected.</p><WhatsAppOption/></section></div>
-    <section className="customerRail">    <h2>Contact details</h2><div className="contactFields">{link('customer','customers','Customer')}<button className="link" onClick={()=>action('customers')}><Plus/>New customer</button><hr/><h2>Order details</h2>{link('market','markets','Market')}{link('campaign','campaigns','Campaign')}</div>
-    {prefs.contactRule&&prefs.contactRule!=='Optional'&&<small>Required at checkout · {prefs.contactRule}</small>}
-    {(prefs.pickup||prefs.delivery||cart.fulfillment)&&<label>Fulfillment<select value={cart.fulfillment||'In store'} onChange={e=>update({...cart,fulfillment:e.target.value})}>
-      <option>In store</option>{prefs.pickup&&<option>Pickup</option>}{prefs.delivery&&<option>Delivery</option>}</select>
-      <small>{cart.fulfillment==='Pickup'?prefs.pickupNote:cart.fulfillment==='Delivery'?prefs.deliveryNote:''}</small></label>}
-    <label>{fieldName}{prefs.requireReference?' *':''}<input maxLength={100} value={cart.reference||''} placeholder={hint} onChange={e=>update({...cart,reference:e.target.value})}/></label>
-    <div className="orderExtras">
-    <details><summary>Notes and tags{cart.note||cart.tags?' •':''}</summary>
-      <label>Private note<textarea maxLength={500} value={cart.note||''} placeholder="Only visible to your shop" onChange={e=>update({...cart,note:e.target.value})}/></label>
-      <label>Tags<input maxLength={200} placeholder="Pickup, wholesale" value={cart.tags||''} onChange={e=>update({...cart,tags:e.target.value})}/></label>
-    </details></div>
-
-     <hr/><small>Currency</small><b>Indian rupee (INR)</b>
-    </section></div></div>
  }
  function results(){
    const find=(t:string)=>t.toLowerCase().includes(search.toLowerCase().trim())
@@ -375,14 +334,14 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
       edit={row=>action('products',row)} save={save} busy={busy} inventory={page==='Inventory'} transfer={()=>pop({type:'transfer'})}/>
     case 'Transfers':return <TransferList s={s} date={date} create={()=>pop({type:'transfer'})} open={selected=>pop({type:'transfer',selected})}/>
     case 'Analytics':return <Reports orders={orders} cash={cash} download={download}/>
-    case 'POS overview':case 'Point of sale':return counter()
+    case 'POS overview':return posOverview()
     case 'Settings':return <SettingsDesk dirtyRef={dirtySettings} s={s} section={section} navigate={n=>go('Settings',n)} account={profile} go={go} save={save} busy={busy} preview={preview} testing={testing} receipt={receiptPreview} back={()=>go(previous.current)} logout={logout}/>
    }
  }
  const nav=(entry:typeof navigation[number])=>{const [p,I]=entry;return <button key={p} title={p} aria-label={p} aria-current={page===p||p==='Point of sale'&&page==='POS overview'?'page':undefined} onClick={()=>{if(p==='Orders')group('Orders');go(p)}}><I/><span>{p}</span>{p==='Orders'&&s.drafts.length>0&&<b className="orderCount">{s.drafts.length}</b>}</button>}
  const errorBox=error&&<div role="alert">{error} {!pending&&<button onClick={()=>location.reload()}>Reload</button>}</div>
  return <div className={'admin'+(collapsed?' folded':'')+(page==='Settings'?' configuring':'')+(open?' opened':'')}>
-  {register?<>{!ready?<div className="operator">{errorBox||'Opening POS…'}</div>:<Register s={s} cart={cart} update={update} orders={orders} save={save} busy={busy||!!pending} 
+  {register?<>{!ready?<div className="operator">{errorBox||'Opening POS…'}</div>:<Register start={start} s={s} cart={cart} update={update} orders={orders} save={save} busy={busy||!!pending} 
    alert={<>{!popup&&errorBox}{pending&&<button disabled={busy} onClick={()=>save(pending.command,pending.request,pending.version)}>Retry request</button>}</>}
    edit={action} receipt={order=>pop({type:'receipt',order})} preview={preview} testing={testing} logout={logout}
    admin={()=>preview?go('Home'):location.assign('/admin/managed')} refresh={()=>load().catch(e=>warn(e.message))} />}</>:<>
@@ -416,7 +375,7 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
     <fieldset className="work" disabled={busy||!!pending}>{body()}</fieldset>
     </div>
   </main></>}
-  {popup&&<Modal title={popup.type==='store'?'Create store':popup.type==='transfer'?(popup.selected?.number||'Create transfer'):popup.type==='custom'?'Add custom item':popup.type==='edit'?(popup.row?'Edit ':'Add ')+labels[popup.section]:popup.type==='search'?'Search':popup.type==='refund'?'Return entire order':'Order details'} close={close}>
+  {popup&&<Modal title={popup.type==='store'?'Create store':popup.type==='transfer'?(popup.selected?.number||'Create transfer'):popup.type==='edit'?(popup.row?'Edit ':'Add ')+labels[popup.section]:popup.type==='search'?'Search':popup.type==='refund'?'Return entire order':'Order details'} close={close}>
    {errorBox}
    {popup.type==='store'&&<form className="form" onSubmit={e=>{
      e.preventDefault();save({action:'createStore',data:{name:new FormData(e.currentTarget).get('storeName')}})
@@ -425,20 +384,6 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
      <div className="tools"><button type="button" onClick={close}>Cancel</button><button disabled={busy} className="primary">Create store</button></div></form>}
    {popup.type==='transfer'&&<TransferForm s={s} date={date} save={save} busy={busy} selected={popup.selected}/>}
    {popup.type==='search'&&results()}
-   {popup.type==='custom'&&<form className="form" onSubmit={e=>{
-     e.preventDefault()
-     const fields=new FormData(e.currentTarget)
-     const name=String(fields.get('customName')).trim()
-     if(!name){warn('Enter an item name.');return}
-     const item:Custom={custom:true,id:'custom-'+crypto.randomUUID(),name,price:Math.round(Number(fields.get('customPrice'))*100),qty:Number(fields.get('customQty'))}
-     update({...cart,lines:[...cart.lines,item]});close()
-   }}>
-    <label>Item name<input autoFocus name="customName" required maxLength={100}/></label>
-    <div className="two"><label>Price (₹)<input name="customPrice" type="number" min="0.01" step="0.01" max="1000000" placeholder="0.00" required/></label>
-    <label>Quantity<input name="customQty" type="number" min="1" max="9999" defaultValue="1" required/></label></div>
-    <p>For this order only. Custom items don’t change stock.</p>
-    <div className="tools"><button type="button" onClick={close}>Cancel</button><button className="primary">Add item</button></div>
-   </form>}
    {popup.type==='edit'&&<><form className="form" onSubmit={e=>submit(e,popup.section,popup.row)}>
     {editFields(popup.section,popup.row,store.industry)}
     <button className="primary" disabled={busy}>Save {labels[popup.section]}</button></form>

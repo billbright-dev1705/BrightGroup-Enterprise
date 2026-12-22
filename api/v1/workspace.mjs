@@ -1,8 +1,14 @@
-import { randomUUID, createHash } from "node:crypto";
-// The existing public project key grants no privileged role. All data calls use user JWTs and RLS.
-const root = "https://iauwbyvjbjgqeguglhkl.supabase.co";
-const key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlhdXdieXZqYmpncWVndWdsaGtsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczMTI4MDEsImV4cCI6MjExMjg4ODgwMX0.X8mq8gyw-JWiiZFyxJDjtMCEBgDBl-Gg7HhTh_LRjek";
-const windows = new Map();
+import {randomUUID} from 'node:crypto'
+import {clientIP,hash,limitLogin,requireProof,throttle,audit} from '../../lib/security.mjs'
+import {project as root,publicKey as key,config as database,rpc} from '../../lib/database.mjs'
+
+// User JWTs and RLS scope employee data. Privileged calls only update login counters.
+const proofFor=token=>hash("workspace-csrf:"+token)
+async function attempts(action,ip,identity){
+  const c=database(process.env)
+  if(c.matchesDb&&c.db)await limitLogin((method,data)=>rpc(c,method,data),c.db,"staff:"+action,ip,identity)
+  else if(process.env.VERCEL_ENV==="production")fail(503)
+}
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const strong = p => typeof p==="string" && p.length>=14 && Buffer.byteLength(p)<=72 &&
   /[a-z]/.test(p) && /[A-Z]/.test(p) && /[0-9]/.test(p) && /[^a-zA-Z0-9\s]/.test(p);
@@ -10,15 +16,6 @@ const fail = status => {throw Object.assign(Error("Request failed"),{status})};
 const check = ok => {if(!ok)fail(400)};
 const str = (s,n) => typeof s==="string" && s.trim().length>0 && s.length<=n && !/[\0\u000b]/.test(s);
 const shape = (b,fields) => check(b && typeof b==="object" && !Array.isArray(b) && Object.keys(b).sort().join("|")===fields.split(" ").sort().join("|") && !Object.keys(b).some(k=>k.includes("|")));
-function throttle(id,max){
-  const now=Date.now(), hash=createHash("sha256").update(id).digest("hex");
-  if(windows.size>4096)for(const [k,v] of windows)if(v.until<=now)windows.delete(k);
-  const w=windows.get(hash);
-  if(!w || now>=w.until){
-    if(windows.size>=10000)fail(429);
-    windows.set(hash,{n:1,until:now+300000});
-  }else if(++w.n>max)fail(429);
-}
 const statuses=['Ticket Created','Assigned','Diagnosis','Awaiting Approval','In Progress','Awaiting Spare Parts','Awaiting Customer Response','On Hold','Quality Check','Resolved','Closed','Reopened','Cancelled'];const cats=['HW – Hardware','SW – Software','NW – Networking','PR – Printer','DR – Data recovery','DM – Data migration','CL – Cloud','OS – OS installation','RM – Remote','PM – Preventive maintenance','IN – Installation','WA – Warranty'];const types=['IND','RET','SMB','STP','COR','MFG','AMC'];const priorities=['P1 – Critical','P2 – High','P3 – Medium','P4 – Low'];const modes=['On-site','Remote','Workshop','Pickup and delivery'];const bills=['Chargeable','AMC Covered','Warranty','Complimentary','Quotation Required'];
 const ticketFields="id,number,subject,customer,customer_type,phone,category,mode,priority,technician,billing,description,status,notes,invoice,cost,created_at";
 const receiptFields="number,created_at,lines,payment_method,total_paise";
@@ -49,13 +46,15 @@ export default async function handler(req,res){
   res.setHeader("Cache-Control","no-store");
   res.setHeader("X-Request-ID",id);
   res.setHeader("Content-Type","application/json; charset=utf-8");
-  let action="unknown",cookie=[];
+  let action="unknown",cookie=[],proof,actor,record;
   function reply(status,data){
     if(cookie.length)res.setHeader("Set-Cookie",cookie);
-    console.log(JSON.stringify({id,action,status}));
+    if(proof&&status===200)res.setHeader("X-Workspace-CSRF",proof);
+    audit("staff",id,action,status,actor,record);
     res.statusCode=status;res.end(JSON.stringify(data));
   }
   function issue(s){
+    proof=s?proofFor(s.refresh_token):undefined;
     cookie=["a","r"].map((k,i)=>{
       const v=s?(i?s.refresh_token:s.access_token):"";
       if(s&&!v)fail(502);
@@ -76,15 +75,19 @@ export default async function handler(req,res){
     shape(raw,"action data");
     check(/^[a-z-]{2,24}$/.test(raw.action)&&typeof raw.action==="string");
     const b=raw.data;check(b && typeof b==="object" && !Array.isArray(b));
-    const ip=(h["x-real-ip"]||req.socket?.remoteAddress||"unknown").split(",")[0];
+    const ip=clientIP(req);
     const allowed=["login","logout","session","verify","password","directory","create","desk","technician","ticket","update","counter","item","sale"];
     if(!allowed.includes(raw.action))fail(404);
     action=raw.action;
     throttle(ip+":"+action,({login:20,verify:12,password:5,create:15,sale:150})[action]||350);
     const cookies=Object.fromEntries((h.cookie||"").split(/; */).filter(x=>x.startsWith("__Host-bg")).map(x=>x.split("=")));
     let token=cookies["__Host-bga"], refresh=cookies["__Host-bgr"];
+    if(refresh||token){
+      proof=proofFor(refresh||token);
+      if(!["login","session","directory","desk","counter"].includes(action))requireProof(h["x-workspace-csrf"],proof);
+    }
     async function call(path,method="GET",body,bearer=token){
-      const r=await fetch(root+path,{method,headers:{apikey:key,Authorization:"Bearer "+(bearer||key),"Content-Type":"application/json",Prefer:"return=representation"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(9000),redirect:"error"});
+      const r=await fetch(root+path,{method,headers:{apikey:key,...(bearer&&bearer!==key?{Authorization:"Bearer "+bearer}:key.startsWith("eyJ")?{Authorization:"Bearer "+key}:{}),"Content-Type":"application/json",Prefer:"return=representation"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(9000),redirect:"error"});
       const result=await r.json().catch(()=>null);
       if(!r.ok)fail(r.status===429?429:r.status===401?401:r.status===403?403:r.status===409?409:r.status>=500?502:400);
       return result;
@@ -95,6 +98,7 @@ export default async function handler(req,res){
       const u=b.username.trim().toLowerCase();
       const email=u.includes("@")?u:u==="admin"?"contact.brightgroup@gmail.com":u+"@employees.brightgroup.invalid";
       throttle("user:"+email,8);
+      await attempts("login",ip,email);
       use(await call(auth+"token?grant_type=password","POST",{email,password:b.password},key));
     }else if(!token&&refresh){
       try{use(await call(auth+"token?grant_type=refresh_token","POST",{refresh_token:refresh},key))}
@@ -108,6 +112,7 @@ export default async function handler(req,res){
     if(!token)fail(401);
     const user=await call(auth+"user");
     if(!user?.id)fail(401);
+    actor=user.id;
     const claims=()=>JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString());
     const [p]=await call(rest+"employee_profiles?select=username,full_name,role,active&id=eq."+user.id);
     if(!p?.active){issue(null);fail(403)}
@@ -117,6 +122,7 @@ export default async function handler(req,res){
       if(action==="verify"){
         shape(b,"factor code");check(typeof b.factor==="string"&&uuid.test(b.factor)&&typeof b.code==="string"&&/^\d{6}$/.test(b.code));
         throttle("otp:"+user.id,6);
+        await attempts("verify",ip,user.id);
         if(verified && verified.id!==b.factor)fail(403);
         const path=auth+"factors/"+b.factor;
         const c=await call(path+"/challenge","POST",{});
@@ -130,7 +136,8 @@ export default async function handler(req,res){
       }else fail(403);
     }
     const [org]=await call(rest+"organizations?select=id,name,plan,lifetime,active");
-    if(!org?.active)fail(403);
+    if(!org?.active||!org.id)fail(403);
+    const scope="&organization_id=eq."+encodeURIComponent(org.id);
     const ok=data=>reply(200,data);
     if(["login","session","verify"].includes(action))return ok({...p,organization:org.name,email:user.email,expiry:claims().exp,desk:["admin","employee","technician"].includes(p.role)&&["plus","pro"].includes(org.plan),billing:["admin","employee","accounts"].includes(p.role)});
     if(action==="password"){
@@ -139,7 +146,7 @@ export default async function handler(req,res){
     }
     if(action==="directory"||action==="create"){
       if(!admin)fail(403);
-      if(action==="directory")return ok(await call(rest+"employee_profiles?select=username,full_name,role,active&order=created_at.desc"));
+      if(action==="directory")return ok(await call(rest+"employee_profiles?select=username,full_name,role,active"+scope+"&order=created_at.desc"));
       shape(b,"username full_name password role");check(strong(b.password)&&str(b.full_name,120)&&/^[a-z0-9][a-z0-9_.-]{2,39}$/.test(b.username)&&["employee","technician","accounts"].includes(b.role));
       await call("/functions/v1/create-employee","POST",b);return ok({ok:true});
     }
@@ -147,15 +154,16 @@ export default async function handler(req,res){
       if(!["admin","accounts","employee"].includes(p.role))fail(403);
       const config=messaging(org);
       if(action==="counter"){
-        const [items,receipts]=await Promise.all([call(rest+"retail_items?select="+itemFields+"&order=name"),call(rest+"sales_receipts?select="+receiptFields+"&order=created_at.desc&limit=30")]);
+        const [items,receipts]=await Promise.all([call(rest+"retail_items?select="+itemFields+scope+"&order=name"),call(rest+"sales_receipts?select="+receiptFields+scope+"&order=created_at.desc&limit=30")]);
         return ok({items,receipts,admin,name:org.name,automatic:!!config});
       }
       if(action==="item"){
         if(!admin)fail(403);
         shape(b,"id sku name price_paise stock");
         check((b.id===null||typeof b.id==="string"&&uuid.test(b.id))&&/^[A-Z0-9_-]{1,48}$/.test(b.sku)&&str(b.name,100)&&Number.isInteger(b.price_paise)&&b.price_paise>0&&b.price_paise<=100000000&&Number.isInteger(b.stock)&&b.stock>=0&&b.stock<=1000000);
+        record=b.id;
         const {id,...item}=b;if(id)delete item.sku;
-        const rows=await call(rest+"retail_items?select="+itemFields+(id?"&id=eq."+id:""),id?"PATCH":"POST",item);
+        const rows=await call(rest+"retail_items?select="+itemFields+(id?scope+"&id=eq."+id:""),id?"PATCH":"POST",item);
         if(!rows?.length)fail(403);return ok(rows[0]);
       }
       const wants=Object.hasOwn(b,"whatsapp");
@@ -168,7 +176,8 @@ export default async function handler(req,res){
       check(typeof b.request_id==="string"&&uuid.test(b.request_id)&&["Cash","UPI","Card"].includes(b.payment_method)&&Array.isArray(b.lines)&&b.lines.length>0&&b.lines.length<=100);
       for(const l of b.lines){shape(l,"id qty price_paise");check(typeof l.id==="string"&&uuid.test(l.id)&&Number.isInteger(l.qty)&&l.qty>0&&l.qty<=9999&&Number.isInteger(l.price_paise)&&l.price_paise>0)}
       if(new Set(b.lines.map(l=>l.id)).size!==b.lines.length)fail(400);
-      const lookup=async()=> (await call(rest+"sales_receipts?select="+receiptFields+"&cashier=eq."+user.id+"&request_id=eq."+b.request_id))[0];
+      record=b.request_id;
+      const lookup=async()=> (await call(rest+"sales_receipts?select="+receiptFields+scope+"&cashier=eq."+user.id+"&request_id=eq."+b.request_id))[0];
       const match=row=>{
         if(!row||row.payment_method!==b.payment_method||row.lines.length!==b.lines.length||!row.lines.every(x=>b.lines.some(l=>l.id===x.id&&l.qty===x.qty&&l.price_paise===x.price_paise)))fail(409);
         return ok({...row,notification:wants?"duplicate":undefined})
@@ -187,7 +196,7 @@ export default async function handler(req,res){
     }
     if(!["admin","employee","technician"].includes(p.role)||!["plus","pro"].includes(org.plan))fail(403);
     if(action==="desk"){
-      const [tickets,techs]=await Promise.all([call(rest+"tickets?select="+ticketFields+"&order=created_at.desc"),call(rest+"technicians?select=name&order=name")]);
+      const [tickets,techs]=await Promise.all([call(rest+"tickets?select="+ticketFields+scope+"&order=created_at.desc"),call(rest+"technicians?select=name"+scope+"&order=name")]);
       return ok({tickets,roster:techs.map(x=>x.name),admin});
     }
     if(action==="technician"){
@@ -200,7 +209,8 @@ export default async function handler(req,res){
     }
     shape(b,"id status priority technician billing invoice cost note");
     check(typeof b.id==="string"&&uuid.test(b.id)&&statuses.includes(b.status)&&priorities.includes(b.priority)&&bills.includes(b.billing)&&typeof b.technician==="string"&&b.technician.length<=120&&typeof b.invoice==="string"&&b.invoice.length<=80&&typeof b.cost==="number"&&b.cost>=0&&b.cost<=99999999&&typeof b.note==="string"&&b.note.length<=1000);
-    const path=rest+"tickets?id=eq."+b.id;
+    record=b.id;
+    const path=rest+"tickets?id=eq."+b.id+scope;
     const [t]=await call(path+"&select=notes,status");
     if(!t)fail(403);
     const {id:ticketId,note,...props}=b;

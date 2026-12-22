@@ -41,6 +41,7 @@ test('Registration respects disabled signup, required verification and reserved 
  const f=fixture()
  const body={action:'signup',email,password}
  await assert.rejects(f.run({...body,password:'short'}),{status:400})
+ await assert.rejects(f.run({...body,password:'வ'.repeat(25)}),{status:400})
  f.settings.disable_signup=true
  await assert.rejects(f.run(body),{status:503})
  f.settings.disable_signup=false;f.settings.mailer_autoconfirm=true

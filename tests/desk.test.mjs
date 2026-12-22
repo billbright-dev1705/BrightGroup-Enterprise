@@ -5,7 +5,17 @@ import {managed} from '../api/billingsys.mjs'
 const admin='owner@example.invalid',other='other@example.invalid'
 const reject={status:403,message:'You are not authorized.'}
 function setup(){
- const uid=randomUUID()
+ const uid=randomUUID(),factorId=randomUUID(),sid=randomUUID()
+ const cookies=new Map()
+ let proof
+ const headers={}
+ const res={setHeader(k,value){
+   headers[k]=value
+   for(const v of [value].flat()){
+     const [key,val]=v.split(';')[0].split('=')
+     cookies.set(key,val)
+   }
+ },getHeader(k){return headers[k]}}
  const f={address:admin,confirmed:true,role:'operator',calls:[],allowed:admin}
  const db=async(method,p)=>{
    f.calls.push([method,p])
@@ -15,13 +25,27 @@ function setup(){
    if(p.op==='session'||p.op==='owner')return {uid,kind:f.role}
    throw Error('Unexpected call')
  }
- const auth=async(c,path)=>{
-   if(path==='user')return {id:uid,email:f.address,email_confirmed_at:f.confirmed?'today':null}
+ const auth=async(c,path,payload)=>{
+   if(path.startsWith('token?'))return {access_token:f.token(f.method||'otp')}
+   if(path==='factors')return {id:factorId,totp:{secret:'example'}}
+   if(path==='factors/'+factorId+'/challenge')return {id:'challenge'}
+   if(path==='factors/'+factorId+'/verify'){
+     assert.equal(payload.challenge_id,'challenge')
+     f.verified=true
+     return {access_token:f.token('otp')}
+   }
+   if(path==='user')return {id:uid,email:f.address,factors:f.verified?[{id:factorId,factor_type:'totp',status:'verified'}]:[],email_confirmed_at:f.confirmed?'today':null}
    if(path.startsWith('otp?')){f.sent=true;return {}}
    throw Error('Unexpected auth request')
  }
- f.token=method=>'a.'+Buffer.from(JSON.stringify({sub:uid,session_id:randomUUID(),email:f.address,amr:[{method}],exp:Date.now()/1000+60})).toString('base64url')+'.x'
- f.run=body=>managed({db:'fixture',origin:'https://example.invalid'},{body,headers:{cookie:'__Host-bgmanaged=fixture'}},{setHeader(){f.cookie=true}},db,auth)
+ f.token=method=>'a.'+Buffer.from(JSON.stringify({sub:uid,session_id:sid,aal:f.verified&&!f.low?'aal2':'aal1',email:f.address,amr:[{method}],exp:Date.now()/1000+60})).toString('base64url')+'.x'
+ cookies.set('__Host-bgmanaged','fixture')
+ f.run=async body=>{
+   const cookie=[...cookies].map(([k,v])=>k+'='+v).join('; ')
+   const result=await managed({db:'fixture',origin:'https://example.invalid'},{body,headers:{cookie,'x-billing-csrf':proof}},res,db,auth)
+   if(result.proof)proof=result.proof
+   return result
+ }
  return f
 }
 test('Only the database-pinned owner gets a link, including after email normalization',async()=>{
@@ -31,16 +55,30 @@ test('Only the database-pinned owner gets a link, including after email normaliz
  await f.run({action:'link',email:'  '+admin.toUpperCase()+' '})
  assert.ok(f.sent)
 })
-test('Owner sign-in requires verified email, membership and a one-time link',async()=>{
+test('Owner session begins only after a browser-bound link and a verified authenticator',async()=>{
  const f=setup()
+ const link=()=>f.run({action:'link',email:admin})
+ const owner=()=>f.run({action:'owner',code:randomUUID()})
+ await assert.rejects(owner(),{status:400})
+ await link()
  f.address=other
- const owner=method=>f.run({action:'owner',accessToken:f.token(method),email:admin})
- await assert.rejects(owner('otp'),reject)
+ await assert.rejects(owner(),reject)
  f.address=admin
- await assert.rejects(owner('password'),{status:401})
- assert.ok(!f.cookie)
- await owner('otp')
- assert.ok(f.cookie)
+ f.method='password'
+ await assert.rejects(owner(),{status:401})
+ f.method='otp'
+ const start=await owner()
+ assert.equal(start.setup,'example')
+ assert.ok(start.mfa&&start.proof)
+ assert.ok(!f.calls.some(([,p])=>p.op==='owner'))
+ await assert.rejects(f.run({action:'factor',code:'xx'}),{status:400})
+ assert.deepEqual(await f.run({action:'factor',code:'123456'}),{kind:'operator'})
+ assert.equal((await f.run({action:'session'})).kind,'operator')
+ await assert.rejects(f.run({action:'factor',code:'123456'}),{status:401})
+ await link()
+ assert.equal((await owner()).setup,undefined)
+ f.low=true
+ await assert.rejects(f.run({action:'factor',code:'123456'}),{status:401})
 })
 test('Every operator request rechecks the current verified email before dashboard or account access',async()=>{
  const f=setup()
@@ -56,5 +94,9 @@ test('Every operator request rechecks the current verified email before dashboar
  assert.ok(!f.calls.some(([m])=>m==='desk'))
 })
 test('The old manual report action can no longer mark a merchant paid',async()=>{
- await assert.rejects(setup().run({action:'subscription',status:'Paid'}),{status:403})
+ const f=setup()
+ await f.run({action:'link',email:admin})
+ await f.run({action:'owner',code:randomUUID()})
+ await f.run({action:'factor',code:'123456'})
+ await assert.rejects(f.run({action:'subscription',status:'Paid'}),{status:403})
 })

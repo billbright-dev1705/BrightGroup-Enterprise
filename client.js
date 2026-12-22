@@ -1,12 +1,14 @@
 "use strict";
 try {sessionStorage.removeItem("bright.enterprise.session.v1")}catch{}
+let workspaceProof=""
 async function request(action,data={}){
  const response=await fetch("/api/v1/workspace",{method:"POST",cache:"no-store",credentials:"same-origin",
-   headers:{"Content-Type":"application/json","X-Workspace":"1"},body:JSON.stringify({action,data})});
+   headers:{"Content-Type":"application/json","X-Workspace":"1",...(workspaceProof?{"X-Workspace-CSRF":workspaceProof}:{})},body:JSON.stringify({action,data})});
  if(!response.ok){
    if(response.status===401 && !location.pathname.startsWith("/employees"))location.replace("/employees.html");
-   throw Object.assign(Error(response.status===429?"Too many requests. Wait five minutes.":response.status===403?"Access unavailable. Check your workspace permissions.":"Action failed. Check the details and try again."),{status:response.status});
+   throw Object.assign(Error(response.status===429?"Too many requests. Wait up to 15 minutes.":response.status===403?"Access unavailable. Check your workspace permissions.":"Action failed. Check the details and try again."),{status:response.status});
  }
+ workspaceProof=response.headers.get("X-Workspace-CSRF")||""
  return response.json()
 }
 function el(tag,value,cls){
