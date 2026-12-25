@@ -7,6 +7,8 @@ export const pages = {
   home:['index.html','Billing and service tickets','Run your shop counter and manage service tickets with Bright Billing and Bright Desk.'],
   billing:['brightbilling.html','Bright Billing POS','Try a point of sale for Indian shops. Look up products, adjust quantities and print non-GST receipts.'],
   desk:['brightdesk.html','Bright Desk','Log a repair, assign a technician and track each service ticket.'],
+  pricing:['pricing.html','Billing and Desk plans','Compare the 7-day free trial, ₹399 monthly plan and ₹1,794 six-month option for Billing, or ₹299 monthly for Desk.'],
+  faq:['faq.html','Bright Billing and Desk FAQ','Learn how to try the POS, verify an account, pay by UPI and access Bright Desk.'],
   demo:['apps/billing/index.html','Try Bright Billing','Test a sample checkout with fictional products.'],
   help:['help.html','Help and policies','Account access, privacy, cancellations and support for BGOC Workspace.']
 }
@@ -30,15 +32,15 @@ function Header({page}:{page:PageId}){
     <nav className={open?'open':''} id="links" aria-label="Main" onClick={()=>set(false)}>
       <a href="/brightbilling" aria-current={page==='billing'?'page':undefined}>Billing</a>
       <a href="/brightdesk" aria-current={page==='desk'?'page':undefined}>Desk</a>
-      <a href={page==='help'||page==='demo'?'/#pricing':'#pricing'}>Pricing</a>
+      <a href="/pricing" aria-current={page==='pricing'?'page':undefined}>Pricing</a>
       <a href="/help.html" aria-current={page==='help'?'page':undefined}>Help</a>
     </nav>
-    <div className="right"><a href={page==='desk'||page==='help'?login:'/billingsys/email'}>Log in</a><a className="btn white" href={page==='desk'?'/apps/amc/':page==='billing'?'/billingsys/create':'/admin/preview'}>{page==='desk'?'Open Desk':page==='billing'?'Sign up':'Explore admin'}</a></div>
+    <div className="right"><a href={page==='desk'?'/desk/login':page==='help'?login:'/billingsys/email'}>Log in</a><a className="btn white" href={page==='desk'?'/desk/create':page==='billing'?'/billingsys/create':'/admin/preview'}>{page==='desk'?'Start trial':page==='billing'?'Sign up':'Explore admin'}</a></div>
   </div></header>
 }
 function Footer(){
   return <footer><div className="wrap"><Brand/><div className="footLinks">
-    <a href="/brightbilling">Billing</a><a href="/brightdesk">Desk</a><a href="/help.html#privacy">Privacy</a>
+    <a href="/brightbilling">Billing</a><a href="/brightdesk">Desk</a><a href="/pricing">Pricing</a><a href="/faq">FAQ</a><a href="/help.html#privacy">Privacy</a>
     <a href="/help.html#terms">Terms &amp; refunds</a><a href={'mailto:'+email}>Contact us</a>
   </div></div><small>© 2026 BGOC Workspace · Bright Group</small></footer>
 }
@@ -110,9 +112,9 @@ function Product({billing}:{billing:boolean}){
       <div><div className="label">{billing?<ReceiptText/>:<Headset/>} {billing?'Bright Billing POS':'Bright Desk'}</div>
       <h1>{billing?<>Keep the line<br/>moving.</>:<>Stay on top<br/>of repairs.</>}</h1>
       <p>{billing?'From retail counters to wholesale orders, bill products and services, track stock and print receipts.':'Assign service tickets, follow each repair and give customers a clear answer when they call.'}</p>
-      <div className="actions"><a className="btn" href={billing?'/billingsys/email':'/apps/amc/'}>{billing?'Log in':'Open Desk'} <ArrowUpRight/></a>
+      <div className="actions"><a className="btn" href={billing?'/billingsys/email':'/desk/login'}>{billing?'Log in':'Open Desk'} <ArrowUpRight/></a>
       {billing&&<a className="textLink" href="/pos">Open POS <ArrowUpRight/></a>}
-      <a className="textLink" href={billing?'/admin/preview':'#features'}>{billing?'Try the demo':'How it works'} <ArrowRight/></a></div></div>
+      <a className="textLink" href={billing?'/admin/preview':'/desk/preview'}>{billing?'Try the demo':'Try Desk'} <ArrowRight/></a></div></div>
       <div className="showcase">{billing?<Register/>:<Queue/>}</div>
     </div></section>
     <section id="features" className="wrap block"><h2>{billing?'From scan to receipt.':'From first call to fix.'}</h2>
@@ -122,7 +124,7 @@ function Product({billing}:{billing:boolean}){
 }
 function Pricing({billing=false}:{billing?:boolean}){
   if(billing)return <section className="pricing" id="pricing"><div className="wrap">
-    <div><h2>Try Plus free for 7 days.</h2><p>Start with a verified email. No card required and no automatic renewal.</p><a href="/billingsys/create" className="btn lime">Start free trial <ArrowRight/></a></div>
+    <div><h2>Bright Billing Plus · 7 days free.</h2><p>Start with a verified email. No card required and no automatic renewal.</p><a href="/billingsys/create" className="btn lime">Start free trial <ArrowRight/></a></div>
     <div><h3>₹399 a month</h3><p>Pay ₹1,794 for six months and save ₹600. That’s ₹299 per month. Pay by UPI in Settings after signup.</p><a className="textLink" href="/billingsys/email">Log in <ArrowUpRight/></a></div>
   </div></section>
   return <section className="pricing" id="pricing"><div className="wrap">
@@ -130,17 +132,37 @@ function Pricing({billing=false}:{billing?:boolean}){
     <div><h3>Need staff access?</h3><p>Get a six-month quote for your shop. Tell us which products you need and how many people will use them. Pilot access is by invitation.</p><a className="textLink" href={quote}>Request pricing <ArrowUpRight/></a></div>
   </div></section>
 }
+export const questions=[
+  ['Can I try the register before signing up?','Yes. Use the sample counter with fictional products to try a sale without saving live orders.'],
+  ['How do I start a trial?','Create an account with email and password or Google. Verify your email to open your workspace. You get seven days of Plus access without a card.'],
+  ['What happens after seven days?','Unpaid trial access locks. Ten days after the lock, eligible never-paid trial accounts and their shop data are deleted. Payments under review pause deletion.'],
+  ['How do I pay for Plus?','Open Plan in Settings. Choose ₹399 for one month or ₹1,794 for six months. Pay by UPI and enter the reference. Payment stays pending until the credit is matched against the bank statement.'],
+  ['How do I access Bright Desk?','Sign up for Bright Desk separately. Desk Plus costs ₹299 per month and includes a branded support portal. Existing staff can still use their organization login.']
+]
+function FAQ(){
+  return <article className="wrap block policy"><h1>Frequently asked questions</h1>
+    {questions.map(([question,answer])=><section key={question}><h2>{question}</h2><p>{answer}</p></section>)}
+    <a className="textLink" href={demo}>Try the sample counter <ArrowRight/></a></article>
+}
+function DeskPrice(){
+ return <section className="pricing" id="desk-price"><div className="wrap">
+ <div><h2>Bright Desk Plus</h2><p>Track incidents, tasks and due dates. Add your logo and connect a support form to your website with Plus.</p><a className="btn lime" href="/desk/create">Start a 7-day trial <ArrowRight/></a></div>
+ <div><h3>₹299 a month</h3><p>Desk and Billing have separate subscriptions. Only pay for the product you choose.</p><a className="textLink" href="/desk/login">Desk login <ArrowRight/></a></div>
+ </div></section>
+}
 function Help(){
   return <article className="wrap block policy"><h1>Workspace help</h1><h2>Account access</h2>
-  <p>Create a Bright Billing account with a verified email or Google. Contact your organization administrator for Desk access. Administrators need an authenticator app to sign in. Never share your password, UPI PIN, card details or verification codes with support.</p>
+  <p>Create a Bright Billing account with a verified email or Google. Use the Desk login for support workspaces or contact your administrator for staff access. Administrators need an authenticator app to sign in. Never share your password, UPI PIN, card details or verification codes with support.</p>
   <a className="textLink" href={login}>Log in <ArrowRight/></a>
-  <h2 id="privacy">Privacy</h2><p>We use Vercel Web Analytics for page visits. Managed accounts use Supabase Auth. Bright Group records account creation and sign-in activity for administration. Public samples run in your browser. Use fictional information only. Merchant sign-in uses Supabase Auth with email verification or Google. Temporary address digests limit sign-in and signup attempts. Shop owners control their catalogue, customer records and receipts. The admin preview uses temporary sample data. Staff accounts, service tickets, sales records and security events are processed using Supabase and Vercel to operate the workspace. Authorized staff in your organization can access shared records. Keep medical details and payment credentials out of tickets and receipts.</p>
+  <h2 id="privacy">Privacy</h2><p>We use Vercel Web Analytics for page visits. Cloudflare Turnstile processes browser and network signals to protect logins, signups, recovery and ticket submission. We store workspace contact and business details for account setup. Published portals display the company name and optional logo. Requester email and ticket details are visible to the workspace owner. We use your email, verification status and time of consent to create your workspace. Unpaid trials lock after seven days. Eligible never-paid accounts and shop data are deleted ten days later unless a payment is under review. Bright Group records account creation and sign-in activity for administration. Public samples run in your browser. Use fictional information only. Merchant sign-in uses Supabase Auth with email verification or Google. Temporary address digests limit sign-in and signup attempts. Shop owners control their catalogue, customer records and receipts. The admin preview uses temporary sample data. Staff accounts, service tickets, sales records and security events are processed using Supabase and Vercel to operate the workspace. Authorized staff in your organization can access shared records. Keep medical details and payment credentials out of tickets and receipts.</p>
   <p>For access, correction, deletion, withdrawal of consent or a suspicious message, contact your administrator or <a href={'mailto:'+email}>{email}</a>. Include only your organization and reference number. Records needed for accounting or security may have to be retained.</p>
-  <h2 id="terms">Pilot terms, cancellations and refunds</h2><p>Staff access is invitation-only. Merchant accounts are separate from staff access. Use this pilot with test data while your organization verifies its workflow. A sample receipt is not proof of payment or a tax invoice. Online payments are disabled. Recording a payment or return does not move funds. For a retail refund or cancellation, contact the shop that issued your receipt. For workspace access or cancellation requests, contact Bright Group before transferring any funds.</p></article>
+  <h2 id="terms">Pilot terms, cancellations and refunds</h2><p>Staff access is invitation-only. Merchant accounts are separate from staff access. Use this pilot with test data while your organization verifies its workflow. A sample receipt is not proof of payment or a tax invoice. Plus subscriptions use UPI with manual bank verification. Recording a payment or return does not move funds. For a retail refund or cancellation, contact the shop that issued your receipt. For workspace access or cancellation requests, contact Bright Group before transferring any funds.</p></article>
 }
 export function Page({page}:{page:PageId}){
   if(page==='demo')return <div className="paper demo"><header><div className="wrap top"><a className="textLink" href="/brightbilling"><ArrowLeft/> Bright Billing</a><a href="/billingsys/email">Merchant login</a></div></header><main className="wrap"><Counter/></main></div>
   return <><a className="skip" href="#main">Skip to content</a><Header page={page}/><main id="main">
-    {page==='home'?<Home/>:page==='help'?<Help/>:<Product billing={page==='billing'}/>}
-    {(page==='home'||page==='billing')&&<Industries/>}{page!=='help'&&<Pricing billing={page==='billing'}/>}</main><Footer/></>
+    {page==='home'?<Home/>:page==='help'?<Help/>:page==='faq'?<FAQ/>:page==='pricing'?
+    <article className="wrap block policy"><h1>Choose your product</h1><p>Billing and Desk have independent trials and subscriptions. Try either product for seven days.</p>
+    <a className="textLink" href="/faq">How payment and trial access work <ArrowRight/></a></article>:<Product billing={page==='billing'}/>}
+    {(page==='home'||page==='billing')&&<Industries/>}{['home','billing','pricing'].includes(page)&&<Pricing billing/>}{['desk','home','pricing'].includes(page)&&<DeskPrice/>}</main><Footer/></>
 }

@@ -2,6 +2,8 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {hash} from "../lib/security.mjs";
 import api from "../api/v1/workspace.mjs";
+delete process.env.VERCEL_ENV
+Object.assign(process.env,{BILLINGSYS_ORIGIN:"https://local.test",BILLINGSYS_SUPABASE_SECRET:"sb_secret_fixture",BILLINGSYS_SUPABASE_PUBLISHABLE:"sb_publishable_fixture"})
 const headers={host:"local.test",origin:"https://local.test","x-workspace":"1","content-type":"application/json"};
 async function send(action,data={},overrides={}){
  const req={method:"POST",headers:{...headers,...overrides},body:{action,data}};
@@ -20,7 +22,7 @@ test("credentials remain server-side, roles and schemas gate writes",async t=>{
  let role="employee";
  t.mock.method(globalThis,"fetch",async url=>{
   const path=new URL(url).pathname;
-  const data={"/auth/v1/token":{access_token:stub,refresh_token:"fake",expires_in:3600},"/auth/v1/user":{id:"user1"},"/rest/v1/employee_profiles":[{role,active:true}],"/rest/v1/organizations":[{id:"org",name:"Mock",plan:"pro",active:true}],"/auth/v1/factors":{id:"example",totp:{secret:"mock"}}};
+  const data={"/rest/v1/rpc/billingsys_check":{limited:false},"/auth/v1/token":{access_token:stub,refresh_token:"fake",expires_in:3600},"/auth/v1/user":{id:"user1",email_confirmed_at:"now"},"/rest/v1/employee_profiles":[{role,active:true}],"/rest/v1/organizations":[{id:"org",name:"Mock",plan:"pro",active:true}],"/auth/v1/factors":{id:"example",totp:{secret:"mock"}}};
   assert.ok(Object.hasOwn(data,path));return Response.json(data[path])
  });
  const login=await send("login",{username:"staff",password:"fake"});
@@ -57,7 +59,7 @@ test("consent, one receipt, one WhatsApp call, no saved phone",async t=>{
    }
    return Response.json(saved)
   }
-  return Response.json(({"/auth/v1/user":{id:"test"},"/rest/v1/employee_profiles":[{role:"employee",active:true}],"/rest/v1/organizations":[{id:org,active:true}]})[u.pathname])
+  return Response.json(({"/auth/v1/user":{id:"test",email_confirmed_at:"now"},"/rest/v1/employee_profiles":[{role:"employee",active:true}],"/rest/v1/organizations":[{id:org,active:true}]})[u.pathname])
  });
  const data={request_id:org,lines:[{id:item,price_paise:6000,qty:1}],payment_method:"Cash",whatsapp:{mobile:"9000000000",consent:false}};
  assert.equal((await send("sale",data,headers)).statusCode,400);assert.equal(sent,0);

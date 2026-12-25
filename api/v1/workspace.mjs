@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {clientIP,hash,limitLogin,requireProof,throttle,audit} from '../../lib/security.mjs'
-import {project as root,publicKey as key,config as database,rpc} from '../../lib/database.mjs'
+import {staffRequest} from '../../lib/validation.mjs'
+import {config as database,rpc} from '../../lib/database.mjs'
 
 // User JWTs and RLS scope employee data. Privileged calls only update login counters.
 const proofFor=token=>hash("workspace-csrf:"+token)
@@ -72,9 +73,11 @@ export default async function handler(req,res){
     if(Buffer.isBuffer(raw))raw=raw.toString();
     if(typeof raw==="string"){try{raw=JSON.parse(raw)}catch{fail(400)}}
     if(Buffer.byteLength(JSON.stringify(raw||{}))>32768)fail(413);
-    shape(raw,"action data");
-    check(/^[a-z-]{2,24}$/.test(raw.action)&&typeof raw.action==="string");
-    const b=raw.data;check(b && typeof b==="object" && !Array.isArray(b));
+    check(staffRequest.safeParse(raw).success);
+    const b=raw.data;
+    const {matchesDb,project:root,authKey:key,origin,preview}=database(process.env);
+    if(!matchesDb)fail(503);
+    if(h.origin!==origin)fail(403);
     const ip=clientIP(req);
     const allowed=["login","logout","session","verify","password","directory","create","desk","technician","ticket","update","counter","item","sale"];
     if(!allowed.includes(raw.action))fail(404);
@@ -87,7 +90,7 @@ export default async function handler(req,res){
       if(!["login","session","directory","desk","counter"].includes(action))requireProof(h["x-workspace-csrf"],proof);
     }
     async function call(path,method="GET",body,bearer=token){
-      const r=await fetch(root+path,{method,headers:{apikey:key,...(bearer&&bearer!==key?{Authorization:"Bearer "+bearer}:key.startsWith("eyJ")?{Authorization:"Bearer "+key}:{}),"Content-Type":"application/json",Prefer:"return=representation"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(9000),redirect:"error"});
+      const r=await fetch(root+path,{method,headers:{apikey:key,...(bearer&&bearer!==key?{Authorization:"Bearer "+bearer}:{}),"Content-Type":"application/json",Prefer:"return=representation"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(9000),redirect:"error"});
       const result=await r.json().catch(()=>null);
       if(!r.ok)fail(r.status===429?429:r.status===401?401:r.status===403?403:r.status===409?409:r.status>=500?502:400);
       return result;
@@ -111,7 +114,7 @@ export default async function handler(req,res){
     }
     if(!token)fail(401);
     const user=await call(auth+"user");
-    if(!user?.id)fail(401);
+    if(!user?.id||!user.email_confirmed_at)fail(401);
     actor=user.id;
     const claims=()=>JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString());
     const [p]=await call(rest+"employee_profiles?select=username,full_name,role,active&id=eq."+user.id);
@@ -135,6 +138,11 @@ export default async function handler(req,res){
         return reply(200,{mfa:true,factor:f.id,secret:f.totp.secret});
       }else fail(403);
     }
+    if(admin){
+      const current=action==="verify"?await call(auth+"user"):user;
+      if(current.id!==user.id||!current.email_confirmed_at||claims().aal!=="aal2"||
+        !current.factors?.some(f=>f.factor_type==="totp"&&f.status==="verified"))fail(403);
+    }
     const [org]=await call(rest+"organizations?select=id,name,plan,lifetime,active");
     if(!org?.active||!org.id)fail(403);
     const scope="&organization_id=eq."+encodeURIComponent(org.id);
@@ -152,7 +160,7 @@ export default async function handler(req,res){
     }
     if(["counter","item","sale"].includes(action)){
       if(!["admin","accounts","employee"].includes(p.role))fail(403);
-      const config=messaging(org);
+      const config=preview?null:messaging(org);
       if(action==="counter"){
         const [items,receipts]=await Promise.all([call(rest+"retail_items?select="+itemFields+scope+"&order=name"),call(rest+"sales_receipts?select="+receiptFields+scope+"&order=created_at.desc&limit=30")]);
         return ok({items,receipts,admin,name:org.name,automatic:!!config});
