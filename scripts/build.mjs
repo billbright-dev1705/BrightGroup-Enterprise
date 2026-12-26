@@ -28,6 +28,12 @@ for (const [key, [path,title,description]] of Object.entries(pages)) {
   const html = renderToString(createElement(Page,{page:key}))
   // Verify the prerendered routes as users and crawlers receive them.
   const links = [...html.matchAll(/href="([^"]+)"/g)].map(match=>match[1])
+  if(key==='home'){
+    const loginMenu = html.match(/<details class="loginMenu">([\s\S]*?)<\/details>/)?.[1] || ''
+    for(const target of ['/billingsys/email','/employees.html']){
+      if(!loginMenu.includes('href="'+target+'"'))throw Error('Missing login option '+target)
+    }
+  }
   const required = {
     home:['/brightbilling','/brightdesk','#products','/billingsys/email','/employees.html'],
     desk:['/desk/preview','/employees.html','/apps/amc/'],

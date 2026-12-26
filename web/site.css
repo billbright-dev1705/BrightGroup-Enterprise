@@ -227,7 +227,16 @@ dialog input{margin-top:8px}
 .heroText .actions .btn{min-height:56px;gap:12px;min-width:186px}
 .btn.deskButton{background:#ebe6ff;color:#231f35}
 .btn.deskButton:hover{background:#d9cfff}
-.right>a:only-child{display:inline-flex;align-items:center;gap:5px}
+.loginMenu{position:relative}
+.loginMenu summary{display:flex;align-items:center;gap:5px;min-height:44px;list-style:none}
+.loginMenu summary::-webkit-details-marker{display:none}
+.loginMenu[open] summary{color:var(--lime)}
+.loginMenu[open] summary svg{transform:rotate(180deg)}
+.loginMenu div{position:absolute;right:0;top:100%;width:min(246px,78vw);background:white;color:var(--ink);border-radius:16px;padding:7px;box-shadow:0 8px 36px #0003;border:1px solid var(--line);z-index:2}
+.loginMenu a{display:flex;gap:12px;padding:14px 11px;border-radius:10px;align-items:center}
+.loginMenu a:hover,.loginMenu a:focus-visible{background:#f1f3f2}
+.loginMenu a svg{width:21px;color:var(--green)}
+.loginMenu a+a svg{color:#6451b0}
 .productLogin{display:inline-block;margin:14px 0 0 22px;text-decoration:underline;text-underline-offset:4px;font-weight:600}
 .choices h2{font-size:clamp(28px,3vw,44px)}
 .choices h3{margin-top:24px;font-size:23px;color:var(--lime)}
@@ -240,4 +249,4 @@ dialog input{margin-top:8px}
   .heroText .actions svg{width:17px}
   .productLogin{margin-left:15px;font-size:15px}
 }
-@media(max-width:355px){.heroText .actions{grid-template-columns:1fr}.right>a:only-child svg{display:none}}
+@media(max-width:355px){.heroText .actions{grid-template-columns:1fr}.loginMenu summary svg{display:none}}
