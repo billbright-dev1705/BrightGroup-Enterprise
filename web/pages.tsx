@@ -17,6 +17,33 @@ const demo='/apps/billing/', login='/employees.html', email='contact.brightgroup
 function Brand(){
   return <a className="brand" href="/"><img src="/assets/brand-icon.webp" width="38" height="38" alt=""/><b>BGOC</b> Workspace</a>
 }
+function LoginMenu(){
+  const menu=useRef<HTMLDetailsElement>(null)
+  useEffect(()=>{
+    function outside(e:Event){
+      if(menu.current?.open&&!menu.current.contains(e.target as Node))menu.current.open=false
+    }
+    function escape(e:KeyboardEvent){
+      if(menu.current?.open&&e.key==='Escape'){
+        menu.current.open=false
+        menu.current.querySelector('summary')?.focus()
+      }
+    }
+    document.addEventListener('pointerdown',outside)
+    document.addEventListener('focusin',outside)
+    document.addEventListener('keydown',escape)
+    return ()=>{
+      document.removeEventListener('pointerdown',outside)
+      document.removeEventListener('focusin',outside)
+      document.removeEventListener('keydown',escape)
+    }
+  },[])
+  return <details className="loginMenu" ref={menu}>
+    <summary>Log in <ChevronDown size={15}/></summary>
+    <div><a href="/billingsys/email"><ReceiptText/>Bright Billing</a>
+    <a href="/desk/login"><Headset/>Bright Desk</a></div>
+  </details>
+}
 function Header({page}:{page:PageId}){
   const [open,set]=useState(false)
   const toggle=useRef<HTMLButtonElement>(null)
@@ -36,7 +63,7 @@ function Header({page}:{page:PageId}){
     </nav>
     <div className="right">{page==='billing'?<><a href="/billingsys/email">Log in</a><a className="btn white" href="/billingsys/create">Sign up</a></>:
       page==='desk'?<><a href="/desk/login">Desk login</a><a className="btn white" href="/desk/create">Start trial</a></>:
-      <a href={page==='home'?'#products':'/#products'}>Log in <ChevronDown size={15}/></a>}</div>
+      <LoginMenu/>}</div>
   </div></header>
 }
 function Footer(){
