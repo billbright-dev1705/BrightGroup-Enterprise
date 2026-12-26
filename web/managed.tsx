@@ -134,7 +134,7 @@ function Email(){
        location.replace('/admin/platform')
        return
      }
-     const result=await request({...(guard&&{consent,captcha}),email:data.get('email'),...(!owner&&{password:data.get('password')}),action:owner?'link':signup?'signup':'login'})
+     const result=await request({...(guard&&{consent,captcha}),email:data.get('email'),...(signup&&{name:data.get('name')}),...(!owner&&{password:data.get('password')}),action:owner?'link':signup?'signup':'login'})
      if(result.needsConsent){ask(true);warn('Please review the privacy notice and complete the security check to finish signup.');return}
      if(owner||signup)done(true)
      else signedIn()
@@ -193,6 +193,7 @@ function Email(){
     </div>
     <div className="authDivider">or use email</div></div>}
   {!sent&&<form method="post" onSubmit={submit}>
+   {signup&&<label>Your name<input name="name" autoComplete="name" maxLength={80} required/></label>}
    <label>Email address<input autoComplete="username" name="email" type="email" maxLength={254} required/></label>
    {!owner&&<><div className="passwordField">
      <label>Password<input type={show?'text':'password'} name="password" autoComplete={signup?'new-password':'current-password'} minLength={signup?12:1} maxLength={signup?72:256} required/></label>

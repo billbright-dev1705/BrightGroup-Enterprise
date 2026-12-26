@@ -76,3 +76,53 @@ begin
  if (select active from public.employee_profiles where id=b) then raise exception 'Staff still active'; end if;
  if public.revoke_workspace_staff(b) then raise exception 'Unexpected second revocation'; end if;
 end $$;
+
+-- Delivery fixtures have no real addresses or credentials.
+alter table auth.users add column raw_user_meta_data jsonb;
+alter table public.employee_profiles add column full_name text;
+create table public.organizations(id uuid primary key,name text,active boolean);
+create table billingsys.events(owner_id text,request_id uuid,command text,receipt jsonb,created_at timestamptz);
+create table public.sales_receipts(cashier uuid,organization_id uuid,request_id uuid,number bigint,
+ created_at timestamptz,lines jsonb,total_paise bigint);
+\ir ../supabase/migrations/202612260002_elloling_delivery.sql
+do $$
+declare
+ a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); org uuid:=gen_random_uuid();
+ sid uuid:=gen_random_uuid(); s2 uuid:=gen_random_uuid(); bill jsonb; job jsonb;
+begin
+ if has_table_privilege('authenticated','billingsys.delivery','select') or
+   has_function_privilege('anon','public.billingsys_delivery(text,uuid,text,uuid,uuid,uuid,timestamptz)','execute') then
+   raise exception 'delivery privileges'; end if;
+ insert into auth.users values(a,'a@example.invalid',now(),null,'{"full_name":"Test"}'),(b,'b@example.invalid',null,null,null);
+ insert into billingsys.access_accounts select id,email,'merchant',true,now() from auth.users where id in (a,b);
+ perform public.billingsys_delivery('welcome',a,'desk');
+ perform public.billingsys_delivery('welcome',a,'desk');
+ perform public.billingsys_delivery('welcome',b,'desk');
+ perform public.billingsys_delivery('welcome',a,'billing');
+ if (select count(*) from billingsys.delivery)<>2 then raise exception 'Welcome deduplication or verification'; end if;
+ job:=public.billingsys_delivery('claim',a,'desk',since_at=>now()-interval '1 hour');
+ if job->>'name' is distinct from 'Test' or public.billingsys_delivery('claim',a,'desk',since_at=>now()-interval '1 hour') is not null
+ then raise exception 'Welcome claim'; end if;
+ perform public.billingsys_delivery('sent',job_id=>(job->>'id')::uuid);
+ insert into billingsys.events values('user_BGEMAIL'||replace(a::text,'-',''),sid,'sale',
+  '{"number":"B1","shop":{"name":"Shop"},"lines":[{"name":"Item","qty":1,"price":300,"profit":40}],"total":300,"subtotal":300,"issued":"secret","note":"private"}',now());
+ bill:=public.billingsys_delivery('download',a,'billing',sid);
+ if bill->>'number' is distinct from 'B1' or bill::text ~ 'profit|secret|private' or
+   public.billingsys_delivery('download',b,'billing',sid) is not null then raise exception 'Private invoice'; end if;
+ if (select expires-created from billingsys.delivery where sale=sid)<>interval '1080 hours' then raise exception 'Expiry'; end if;
+ if public.billingsys_delivery('claim',a,'billing',sid,since_at=>now()+interval '1 day') is not null then raise exception 'Backfill'; end if;
+ insert into public.organizations values(org,'Staff shop',true);
+ update auth.users set email_confirmed_at=now() where id=b;
+ if public.billingsys_delivery('download',b,'billing',sid) is not null then raise exception 'Other merchant'; end if;
+ insert into public.employee_profiles values(b,org,true,'accounts','Cashier');
+ insert into public.sales_receipts values(b,org,s2,7,now(),'[{"name":"Item","qty":2,"price_paise":50}]',100);
+ if public.billingsys_delivery('download',b,'billing',s2,org)#>>'{lines,0,price}' is distinct from '50'
+    or public.billingsys_delivery('download',b,'billing',s2) is not null then raise exception 'Staff invoice scope'; end if;
+ update public.employee_profiles set active=false where id=b;
+ if public.billingsys_delivery('download',b,'billing',s2,org) is not null then raise exception 'Revoked employee'; end if;
+ update billingsys.delivery set expires=now() where sale=sid;
+ if public.billingsys_delivery('download',a,'billing',sid) is not null then raise exception 'Expired copy'; end if;
+ perform public.billingsys_delivery('sweep');
+ if exists(select from billingsys.delivery where sale=sid) or not exists(select from billingsys.events where request_id=sid)
+ then raise exception 'Cleanup scope'; end if;
+end $$;

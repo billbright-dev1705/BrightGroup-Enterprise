@@ -64,7 +64,7 @@ export function Platform({api,logout}:Props){
    }catch(e){warn(message(e))}finally{wait(false)}
  }
  const rail=<aside className="deskRail">
-   <div className="deskBrand"><img src="/assets/brand-icon.webp" alt=""/>Bright Group</div>
+   <div className="deskBrand"><img src="/assets/brand-icon.webp" alt=""/>Elloling</div>
    <small>Platform admin</small>
    <nav aria-label="Platform">{tabs.map((t,i)=>{const Icon=icons[i];return <button key={t} aria-current={view===t?'page':undefined} onClick={()=>go(t)}><Icon/>{t}</button>})}</nav>
    <div className="deskIdentity"><ShieldCheck/>Administrator</div><button onClick={logout}><LogOut/>Log out</button>

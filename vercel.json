@@ -1,4 +1,5 @@
 {
+  "crons": [{"path":"/api/deliveries","schedule":"0 2 * * *"}],
   "headers": [
     {
       "source": "/(.*)",

@@ -3,7 +3,8 @@ import {clientIP,hash,limitLogin,requireProof,throttle,audit} from '../../lib/se
 import {staffRequest} from '../../lib/validation.mjs'
 import {config as database,rpc} from '../../lib/database.mjs'
 
-// User JWTs and RLS scope employee data. Privileged calls only update login counters.
+import {download,notify} from '../../lib/delivery.mjs'
+// Session identity and organization are verified before calling the private delivery RPC.
 const proofFor=token=>hash("workspace-csrf:"+token)
 async function attempts(action,ip,identity){
   const c=database(process.env)
@@ -19,7 +20,7 @@ const str = (s,n) => typeof s==="string" && s.trim().length>0 && s.length<=n && 
 const shape = (b,fields) => check(b && typeof b==="object" && !Array.isArray(b) && Object.keys(b).sort().join("|")===fields.split(" ").sort().join("|") && !Object.keys(b).some(k=>k.includes("|")));
 const statuses=['Ticket Created','Assigned','Diagnosis','Awaiting Approval','In Progress','Awaiting Spare Parts','Awaiting Customer Response','On Hold','Quality Check','Resolved','Closed','Reopened','Cancelled'];const cats=['HW – Hardware','SW – Software','NW – Networking','PR – Printer','DR – Data recovery','DM – Data migration','CL – Cloud','OS – OS installation','RM – Remote','PM – Preventive maintenance','IN – Installation','WA – Warranty'];const types=['IND','RET','SMB','STP','COR','MFG','AMC'];const priorities=['P1 – Critical','P2 – High','P3 – Medium','P4 – Low'];const modes=['On-site','Remote','Workshop','Pickup and delivery'];const bills=['Chargeable','AMC Covered','Warranty','Complimentary','Quotation Required'];
 const ticketFields="id,number,subject,customer,customer_type,phone,category,mode,priority,technician,billing,description,status,notes,invoice,cost,created_at";
-const receiptFields="number,created_at,lines,payment_method,total_paise";
+const receiptFields="request_id,number,created_at,lines,payment_method,total_paise";
 const itemFields="id,sku,name,price_paise,stock";
 function messaging(org){
  const e=process.env;
@@ -79,7 +80,7 @@ export default async function handler(req,res){
     if(!matchesDb)fail(503);
     if(h.origin!==origin)fail(403);
     const ip=clientIP(req);
-    const allowed=["login","logout","session","verify","password","directory","create","revoke","desk","technician","ticket","update","counter","item","sale"];
+    const allowed=["login","logout","session","verify","password","directory","create","revoke","desk","technician","ticket","update","counter","item","sale","invoice"];
     if(!allowed.includes(raw.action))fail(404);
     action=raw.action;
     throttle(ip+":"+action,({login:20,verify:12,password:5,create:15,revoke:15,sale:150})[action]||350);
@@ -134,7 +135,7 @@ export default async function handler(req,res){
       }else if(action==="login"||action==="session"){
         if(verified)return reply(200,{mfa:true,factor:verified.id});
         if(action!=="login")return reply(200,{restart:true});
-        const f=await call(auth+"factors","POST",{factor_type:"totp",issuer:"BGOC Workspace",friendly_name:"Workspace "+randomUUID().slice(0,8)});
+        const f=await call(auth+"factors","POST",{factor_type:"totp",issuer:"Elloling",friendly_name:"Workspace "+randomUUID().slice(0,8)});
         return reply(200,{mfa:true,factor:f.id,secret:f.totp.secret});
       }else fail(403);
     }
@@ -164,11 +165,16 @@ export default async function handler(req,res){
       shape(b,"username full_name password role");check(strong(b.password)&&str(b.full_name,120)&&/^[a-z0-9][a-z0-9_.-]{2,39}$/.test(b.username)&&["employee","technician","accounts"].includes(b.role));
       await call("/functions/v1/create-employee","POST",b);return ok({ok:true});
     }
-    if(["counter","item","sale"].includes(action)){
+    if(["counter","item","sale","invoice"].includes(action)){
       if(!["admin","accounts","employee"].includes(p.role))fail(403);
+      if(action==="invoice"){
+        shape(b,"request_id");check(typeof b.request_id==="string"&&uuid.test(b.request_id));
+        return ok(await download((method,data)=>rpc(database(process.env),method,data),user.id,b.request_id,org.id));
+      }
       const config=preview?null:messaging(org);
       if(action==="counter"){
         const [items,receipts]=await Promise.all([call(rest+"retail_items?select="+itemFields+scope+"&order=name"),call(rest+"sales_receipts?select="+receiptFields+scope+"&order=created_at.desc&limit=30")]);
+        await notify(database(process.env),user.id,"billing",null,org.id);
         return ok({items,receipts,admin,name:org.name,automatic:!!config});
       }
       if(action==="item"){
@@ -204,6 +210,7 @@ export default async function handler(req,res){
           saved.notification=await notifyCustomer(config,whatsapp.mobile,saved.number);
           console.log(JSON.stringify({id,notification:saved.notification}))
         }
+        await notify(database(process.env),user.id,"billing",b.request_id,org.id);
         return ok(saved)
       }
       catch(e){if(e.status===409||e.status===400){const prior=await lookup();if(prior)return match(prior)}throw e}
@@ -211,6 +218,7 @@ export default async function handler(req,res){
     if(!["admin","employee","technician"].includes(p.role)||!["plus","pro"].includes(org.plan))fail(403);
     if(action==="desk"){
       const [tickets,techs]=await Promise.all([call(rest+"tickets?select="+ticketFields+scope+"&order=created_at.desc"),call(rest+"technicians?select=name"+scope+"&order=name")]);
+      await notify(database(process.env),user.id,"desk",null,org.id);
       return ok({tickets,roster:techs.map(x=>x.name),admin});
     }
     if(action==="technician"){

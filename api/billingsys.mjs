@@ -2,6 +2,7 @@ import {randomUUID,createHash,randomBytes} from 'node:crypto'
 import {planRequest,protect,combine} from '../lib/plans.mjs'
 import {initial,sampleStore,apply,InputError} from '../lib/retail.mjs'
 
+import {download,notify} from '../lib/delivery.mjs'
 import {config,rpc} from '../lib/database.mjs'
 import {service,portal} from '../lib/support.mjs'
 import {validateBilling,verifySignup} from '../lib/validation.mjs'
@@ -20,7 +21,7 @@ function shell(res,login,desk){
   res.setHeader('X-Robots-Tag','noindex, nofollow')
   res.setHeader('Content-Security-Policy',`default-src 'self'; script-src 'self'${challenge}; connect-src 'self'${challenge}; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; worker-src 'none'; frame-src ${challenge||"'none'"}; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests`)
   res.setHeader('Content-Type','text/html; charset=utf-8')
-  res.end(`<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Bright Group</title><link rel="icon" href="/assets/brand-icon.webp"><link rel="stylesheet" href="/merchant.css"><link rel="stylesheet" href="/desk.css"></head>
+  res.end(`<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Elloling</title><link rel="icon" href="/assets/brand-icon.webp"><link rel="stylesheet" href="/merchant.css"><link rel="stylesheet" href="/desk.css"></head>
 <body><div id="merchant">Opening ${title}…</div><script src="/merchant.js" type="module"></script></body></html>`)
 }
 export async function run(body,owner,call,testing=false){
@@ -69,6 +70,13 @@ export default async function handler(req,res){
       throttle('auth:'+clientIP(req),80)
     const result=await managed(c,req,res,(method,data)=>rpc(c,method,data),authRequest,event)
     if(req.body.action==='session')result.csrf=csrf
+    if(event.merchant){
+      const {action,product,data,command,request}=req.body
+      if(['login','exchange','session'].includes(action)||(action==='desk'&&data?.op==='profile'))
+        await notify(c,event.actor,product||'billing')
+      if(action==='write'&&command.action==='sale'&&result.receipt&&!result.duplicate)
+        await notify(c,event.actor,'billing',request)
+    }
     if(!['providers','session','read','write','plan'].includes(req.body.action))log(200)
     return res.status(200).json(result)
   }catch(e){
@@ -183,7 +191,7 @@ export async function managed(c,req,res,call,auth=authRequest,event={},verify=ve
      const settings=await auth(c,'settings')
      if(settings.disable_signup||!settings.external?.email||settings.mailer_autoconfirm!==false)
        fail(503,'Verified email signup is unavailable. Please contact support.')
-     await auth(c,'signup?redirect_to='+encodeURIComponent(callback),{email:address,password,...challenge()})
+     await auth(c,'signup?redirect_to='+encodeURIComponent(callback),{email:address,password,...(req.body.name&&{data:{full_name:req.body.name.trim()}}),...challenge()})
      return {sent:true}
    }
    if(action==='link'){
@@ -243,6 +251,7 @@ export async function managed(c,req,res,call,auth=authRequest,event={},verify=ve
    if(!member)fail(403,'This account does not have access to this workspace.')
    setCookie(token,Math.min(3600,Math.max(0,claims.exp-Math.floor(Date.now()/1000))))
    if(action==='exchange'||owner)res.setHeader('Set-Cookie',[res.getHeader('Set-Cookie'),owner?clearStep:clearVerifier])
+   event.merchant=member.kind==='merchant'
    return {kind:member.kind}
  }
  if(action==='logout'){
@@ -257,6 +266,7 @@ export async function managed(c,req,res,call,auth=authRequest,event={},verify=ve
  if(user.id!==member.uid)deny()
  if(member.kind!=='operator'&&(!user.email_confirmed_at||!user.email))deny()
  event.actor=user.id
+ event.merchant=member.kind==='merchant'
  throttle('member:'+user.id,600)
  if(['approve','reject'].includes(action))event.target=req.body.id
  if(member.kind==='operator'&&(!user.email_confirmed_at||!user.email||!await eligible(user.email.toLowerCase())))unauthorized()
@@ -286,6 +296,10 @@ export async function managed(c,req,res,call,auth=authRequest,event={},verify=ve
    return result
  }
  if(member.kind==='merchant'&&['start','open','submit','cancel','plan'].includes(action))return plans(action)
+ if(action==='invoice'&&!desk&&member.kind==='merchant'){
+   if((await plans('access')).active!==true)fail(402,'Choose Plus to continue.')
+   return download(call,user.id,req.body.id)
+ }
  if(desk||!['merchant','test'].includes(member.kind)||!['read','write'].includes(action))fail(403,'Permission denied.')
  if(member.kind==='merchant'&&(await plans('access')).active!==true)fail(402,'Choose Plus to continue.')
  const owner={p_owner:'user_BGEMAIL'+member.uid.replaceAll('-',''),p_phone:hash('managed:'+member.uid)}

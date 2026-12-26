@@ -10,12 +10,12 @@ export const pages = {
   pricing:['pricing.html','Billing and Desk plans','Compare the 7-day free trial, ₹399 monthly plan and ₹1,794 six-month option for Billing, or ₹299 monthly for Desk.'],
   faq:['faq.html','Bright Billing and Desk FAQ','Learn how to try the POS, verify an account, pay by UPI and access Bright Desk.'],
   demo:['apps/billing/index.html','Try Bright Billing','Test a sample checkout with fictional products.'],
-  help:['help.html','Help and policies','Account access, privacy, cancellations and support for BGOC Workspace.']
+  help:['help.html','Help and policies','Account access, privacy, cancellations and support for Elloling.']
 }
 export type PageId = keyof typeof pages
 const demo='/apps/billing/', login='/employees.html', email='contact.brightgroup@gmail.com'
 function Brand(){
-  return <a className="brand" href="/"><img src="/assets/brand-icon.webp" width="38" height="38" alt=""/><b>BGOC</b> Workspace</a>
+  return <a className="brand" href="/"><img src="/assets/brand-icon.webp" width="38" height="38" alt=""/><b>Elloling</b></a>
 }
 function LoginMenu(){
   const menu=useRef<HTMLDetailsElement>(null)
@@ -70,7 +70,7 @@ function Footer(){
   return <footer><div className="wrap"><Brand/><div className="footLinks">
     <a href="/brightbilling">Billing</a><a href="/brightdesk">Desk</a><a href="/pricing">Pricing</a><a href="/faq">FAQ</a><a href="/help.html#privacy">Privacy</a>
     <a href="/help.html#terms">Terms &amp; refunds</a><a href={'mailto:'+email}>Contact us</a>
-  </div></div><small>© 2026 BGOC Workspace · Bright Group</small></footer>
+  </div></div><small>© 2026 Elloling</small></footer>
 }
 function Home(){
   return <>
@@ -185,9 +185,9 @@ function Help(){
   return <article className="wrap block policy"><h1>Workspace help</h1><h2>Account access</h2>
   <p>Create a Bright Billing account with a verified email or Google. Use the Desk login for support workspaces or contact your administrator for staff access. Administrators need an authenticator app to sign in. Never share your password, UPI PIN, card details or verification codes with support.</p>
   <a className="textLink" href={login}>Log in <ArrowRight/></a>
-  <h2 id="privacy">Privacy</h2><p>We use Vercel Web Analytics for page visits. Cloudflare Turnstile processes browser and network signals to protect logins, signups, recovery and ticket submission. We store workspace contact and business details for account setup. Published portals display the company name and optional logo. Requester email and ticket details are visible to the workspace owner. We use your email, verification status and time of consent to create your workspace. Unpaid trials lock after seven days. Eligible never-paid accounts and shop data are deleted ten days later unless a payment is under review. Bright Group records account creation and sign-in activity for administration. Public samples run in your browser. Use fictional information only. Merchant sign-in uses Supabase Auth with email verification or Google. Temporary address digests limit sign-in and signup attempts. Shop owners control their catalogue, customer records and receipts. The admin preview uses temporary sample data. Staff accounts, service tickets, sales records and security events are processed using Supabase and Vercel to operate the workspace. Authorized staff in your organization can access shared records. Keep medical details and payment credentials out of tickets and receipts.</p>
+  <h2 id="privacy">Privacy</h2><p>We use Vercel Web Analytics for page visits. Cloudflare Turnstile processes browser and network signals to protect logins, signups, recovery and ticket submission. We store workspace contact and business details for account setup. When messaging is enabled, Elloling sends one welcome email per product. Completed sales can be emailed to the signed-in user’s verified address. Private invoice downloads expire after 45 days. Sales records remain available for reporting. Published portals display the company name and optional logo. Requester email and ticket details are visible to the workspace owner. We use your email, verification status and time of consent to create your workspace. Unpaid trials lock after seven days. Eligible never-paid accounts and shop data are deleted ten days later unless a payment is under review. Elloling records account creation and sign-in activity for administration. Public samples run in your browser. Use fictional information only. Merchant sign-in uses Supabase Auth with email verification or Google. Temporary address digests limit sign-in and signup attempts. Shop owners control their catalogue, customer records and receipts. The admin preview uses temporary sample data. Staff accounts, service tickets, sales records and security events are processed using Supabase and Vercel to operate the workspace. Authorized staff in your organization can access shared records. Keep medical details and payment credentials out of tickets and receipts.</p>
   <p>For access, correction, deletion, withdrawal of consent or a suspicious message, contact your administrator or <a href={'mailto:'+email}>{email}</a>. Include only your organization and reference number. Records needed for accounting or security may have to be retained.</p>
-  <h2 id="terms">Pilot terms, cancellations and refunds</h2><p>Staff access is invitation-only. Merchant accounts are separate from staff access. Use this pilot with test data while your organization verifies its workflow. A sample receipt is not proof of payment or a tax invoice. Plus subscriptions use UPI with manual bank verification. Recording a payment or return does not move funds. For a retail refund or cancellation, contact the shop that issued your receipt. For workspace access or cancellation requests, contact Bright Group before transferring any funds.</p></article>
+  <h2 id="terms">Pilot terms, cancellations and refunds</h2><p>Staff access is invitation-only. Merchant accounts are separate from staff access. Use this pilot with test data while your organization verifies its workflow. A sample receipt is not proof of payment or a tax invoice. Plus subscriptions use UPI with manual bank verification. Recording a payment or return does not move funds. For a retail refund or cancellation, contact the shop that issued your receipt. For workspace access or cancellation requests, contact Elloling before transferring any funds.</p></article>
 }
 export function Page({page}:{page:PageId}){
   if(page==='demo')return <div className="paper demo"><header><div className="wrap top"><a className="textLink" href="/brightbilling"><ArrowLeft/> Bright Billing</a><a href="/billingsys/email">Merchant login</a></div></header><main className="wrap"><Counter/></main></div>
