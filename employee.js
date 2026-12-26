@@ -17,7 +17,26 @@ async function display(p){
  $("admin-panel").hidden=p.role!=="admin";
  if(p.role==="admin"){
    const rows=await request("directory");
-   $("employees").replaceChildren(...rows.map(row=>{const tr=el("tr");for(const v of [row.username,row.full_name,row.role,row.active?"Active":"Disabled"])tr.append(el("td",v));return tr}))
+   if(location.hash==="#staff")document.querySelector('[data-section="groups"]').click();
+   $("employees").replaceChildren(...rows.map(row=>{
+     const tr=el("tr"),cell=el("td")
+     for(const v of [row.username,row.full_name,row.role])tr.append(el("td",v))
+     if(row.role==="admin")cell.textContent="Administrator"
+     else{
+       const remove=el("button","Remove","text-button")
+       remove.type="button";remove.setAttribute("aria-label","Remove "+row.username)
+       remove.onclick=async()=>{
+         if(!confirm("Remove "+row.username+" from "+p.organization+"? This ends their staff access to this organization, including Desk and Billing. Existing records will remain."))return
+         remove.disabled=true
+         try{
+           await request("revoke",{id:row.id})
+           tr.remove();message("Staff access removed.")
+         }catch{remove.disabled=false;message("Unable to remove staff access. Refresh and check your administrator permissions.")}
+       }
+       cell.append(remove)
+     }
+     tr.append(cell);return tr
+   }))
  }
 }
 function next(){if(!$("username").reportValidity())return;$("password-row").hidden=false;$("password").disabled=false;$("next").hidden=true;$("signin").hidden=false;$("back").hidden=false;$("username").readOnly=true;$("password").focus()}$("next").addEventListener("click",next);$("back").addEventListener("click",()=>{$("password-row").hidden=true;$("password").disabled=true;$("password").value="";$("next").hidden=false;$("signin").hidden=true;$("back").hidden=true;$("username").readOnly=false;$("username").focus()});
@@ -35,7 +54,7 @@ function listen(id,fn){
 listen("login",async d=>display(await request("login",d)));
 listen("verify",async d=>display(await request("verify",{factor,...d})));
 listen("change",async d=>{await request("password",d);location.replace("/employees.html")});
-listen("create",async d=>{await request("create",d);$("create").reset();await display(await request("session"));message("Employee created.")});
+listen("create",async d=>{await request("create",d);$("create").reset();await display(await request("session"));message("Staff account created.")});
 $("logout").onclick=$("cancel").onclick=async()=>{try{await request("logout")}finally{location.replace("/employees.html")}};
 for(const b of document.querySelectorAll("[data-section]"))b.addEventListener("click",()=>{for(const x of document.querySelectorAll("[data-section]"))x.removeAttribute("aria-current");b.setAttribute("aria-current","page");for(const p of document.querySelectorAll("[data-panel]"))p.hidden=p.dataset.panel!==b.dataset.section;$("section-title").textContent=b.textContent.trim().slice(1).trim();$("account-message").textContent=""});const toggle=$("launcher-toggle"),launcher=$("launcher");toggle.addEventListener("click",()=>{launcher.hidden=!launcher.hidden;toggle.setAttribute("aria-expanded",String(!launcher.hidden));if(!launcher.hidden)$("app-search").focus()});document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!launcher.hidden){launcher.hidden=true;toggle.setAttribute("aria-expanded","false");toggle.focus()}});$("app-search").addEventListener("input",()=>{const q=$("app-search").value.trim().toLowerCase();for(const a of launcher.querySelectorAll("[data-app]"))a.hidden=!a.dataset.app.toLowerCase().includes(q)});
 request("session").then(display).catch(e=>{if(e.status!==401)message("Workspace unavailable. Try signing in again.")});

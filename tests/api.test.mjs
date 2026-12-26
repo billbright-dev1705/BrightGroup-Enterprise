@@ -68,3 +68,36 @@ test("consent, one receipt, one WhatsApp call, no saved phone",async t=>{
  assert.equal((await send("sale",data,headers)).body.notification,"duplicate");
  assert.equal(sent,1)
 });
+test('Organization staff removal requires administrator MFA, session proof and a scoped database decision',async t=>{
+ const caller='00000000-0000-4000-8000-000000000001',id='00000000-0000-4000-8000-000000000002'
+ let role='employee',calls=0,allowed=false
+ const headers=(aal)=>{
+   const token='test.'+Buffer.from(JSON.stringify({aal,exp:1})).toString('base64url')+'.example'
+   return {cookie:'__Host-bga='+token,'x-workspace-csrf':hash('workspace-csrf:'+token)}
+ }
+ t.mock.method(globalThis,'fetch',async (url,options)=>{
+   const path=new URL(url).pathname
+   if(path.endsWith('/rpc/revoke_workspace_staff')){
+     calls++
+     assert.deepEqual(JSON.parse(options.body),{target:id})
+     return Response.json(allowed)
+   }
+   return Response.json({
+     '/auth/v1/user':{id:caller,email_confirmed_at:'now',factors:[{factor_type:'totp',status:'verified'}]},
+     '/rest/v1/employee_profiles':[{role,active:true}],
+     '/rest/v1/organizations':[{id:'org',active:true,plan:'pro'}]
+   }[path])
+ })
+ const proof=headers('aal2')
+ assert.equal((await send('revoke',{id},proof)).statusCode,403)
+ role='admin'
+ assert.equal((await send('revoke',{id},headers('aal1'))).statusCode,403)
+ assert.equal((await send('revoke',{id},{cookie:proof.cookie})).statusCode,403)
+ assert.equal((await send('revoke',{id:caller},proof)).statusCode,403)
+ assert.equal((await send('revoke',{id,organization:'other'},proof)).statusCode,400)
+ assert.equal(calls,0)
+ assert.equal((await send('revoke',{id},proof)).statusCode,403)
+ allowed=true
+ assert.equal((await send('revoke',{id},proof)).statusCode,200)
+ assert.equal(calls,2)
+})

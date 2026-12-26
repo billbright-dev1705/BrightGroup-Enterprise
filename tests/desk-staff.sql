@@ -51,3 +51,28 @@ begin
  if public.billingsys_support(agent_id::text,'desk',jsonb_build_object('op','edit','workspace',key_a,'id',ticket_id,'revision',1,'details','{}'::jsonb)) is not null then raise exception 'Revoked session edited ticket'; end if;
  if jsonb_array_length(public.billingsys_support(admin_id::text,'desk','{"op":"load"}')->'tickets') is distinct from 1 or not exists(select from auth.users where id=agent_id) then raise exception 'History or account lost'; end if;
 end $$;
+
+-- Simulate the existing staff directory and signed-in claims with isolated fixtures.
+create schema bgoc_private;
+create table public.employee_profiles(id uuid primary key,organization_id uuid,active boolean,role text);
+create function auth.uid() returns uuid language sql as $$select current_setting('test.caller')::uuid$$;
+create function auth.jwt() returns jsonb language sql as $$select jsonb_build_object('aal',current_setting('test.assurance'))$$;
+create function bgoc_private.org() returns uuid language sql as $$select organization_id from public.employee_profiles where id=auth.uid() and active$$;
+create function bgoc_private.admin() returns boolean language sql as $$select role='admin' from public.employee_profiles where id=auth.uid() and active$$;
+\ir ../supabase/migrations/202612260001_staff_access.sql
+do $$
+declare
+ a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid();
+ d uuid:=gen_random_uuid(); org uuid:=gen_random_uuid();
+begin
+ insert into public.employee_profiles values(a,org,true,'admin'),(b,org,true,'technician'),
+   (c,org,true,'admin'),(d,gen_random_uuid(),true,'employee');
+ perform set_config('test.caller',a::text,true);
+ perform set_config('test.assurance','aal1',true);
+ if public.revoke_workspace_staff(b) then raise exception 'Missing MFA'; end if;
+ perform set_config('test.assurance','aal2',true);
+ if public.revoke_workspace_staff(a) or public.revoke_workspace_staff(c) or public.revoke_workspace_staff(d) then raise exception 'Protected staff changed'; end if;
+ if not public.revoke_workspace_staff(b) then raise exception 'Staff removal failed'; end if;
+ if (select active from public.employee_profiles where id=b) then raise exception 'Staff still active'; end if;
+ if public.revoke_workspace_staff(b) then raise exception 'Unexpected second revocation'; end if;
+end $$;

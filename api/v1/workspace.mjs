@@ -79,10 +79,10 @@ export default async function handler(req,res){
     if(!matchesDb)fail(503);
     if(h.origin!==origin)fail(403);
     const ip=clientIP(req);
-    const allowed=["login","logout","session","verify","password","directory","create","desk","technician","ticket","update","counter","item","sale"];
+    const allowed=["login","logout","session","verify","password","directory","create","revoke","desk","technician","ticket","update","counter","item","sale"];
     if(!allowed.includes(raw.action))fail(404);
     action=raw.action;
-    throttle(ip+":"+action,({login:20,verify:12,password:5,create:15,sale:150})[action]||350);
+    throttle(ip+":"+action,({login:20,verify:12,password:5,create:15,revoke:15,sale:150})[action]||350);
     const cookies=Object.fromEntries((h.cookie||"").split(/; */).filter(x=>x.startsWith("__Host-bg")).map(x=>x.split("=")));
     let token=cookies["__Host-bga"], refresh=cookies["__Host-bgr"];
     if(refresh||token){
@@ -152,9 +152,15 @@ export default async function handler(req,res){
       shape(b,"password");check(strong(b.password));
       await call(auth+"user","PUT",{password:b.password});issue(null);await call(auth+"logout?scope=global","POST",{});return ok({ok:true});
     }
-    if(action==="directory"||action==="create"){
+    if(["directory","create","revoke"].includes(action)){
       if(!admin)fail(403);
-      if(action==="directory")return ok(await call(rest+"employee_profiles?select=username,full_name,role,active"+scope+"&order=created_at.desc"));
+      if(action==="directory")return ok(await call(rest+"employee_profiles?select=id,username,full_name,role,active"+scope+"&active=eq.true&order=created_at.desc"));
+      if(action==="revoke"){
+        shape(b,"id");check(typeof b.id==="string"&&uuid.test(b.id));
+        record=b.id;
+        if(b.id===actor||await call(rest+"rpc/revoke_workspace_staff","POST",{target:b.id})!==true)fail(403);
+        return ok({ok:true});
+      }
       shape(b,"username full_name password role");check(strong(b.password)&&str(b.full_name,120)&&/^[a-z0-9][a-z0-9_.-]{2,39}$/.test(b.username)&&["employee","technician","accounts"].includes(b.role));
       await call("/functions/v1/create-employee","POST",b);return ok({ok:true});
     }
