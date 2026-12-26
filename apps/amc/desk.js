@@ -34,7 +34,13 @@ function render(){
   v.append(cards)
  }
  if(page==="Reports"){for(const s of statuses)v.append(el("p",s+" · "+tickets.filter(t=>t.status===s).length));return}
- if(page==="Settings"){const a=el("a","Account settings");a.href="/employees.html";v.append(a);return}
+ if(page==="Settings"){const a=el("a","Account settings");a.href="/employees.html";v.append(a);
+   if(admin){
+     const staff=el("a","Manage staff")
+     staff.href="/employees.html#staff"
+     v.append(document.createTextNode(" · "),staff)
+   }
+   return}
  if(page==="Customers"){for(const name of new Set(tickets.map(t=>t.customer)))v.append(el("p",name+" · "+tickets.filter(t=>t.customer===name).length+" tickets"));return}
  if(page==="Technicians"){
   if(admin){const f=el("form",undefined,"panel");f.append(field("Technician name","name",null,"",true));save(f,"Add technician","technician",b=>b);v.append(f)}

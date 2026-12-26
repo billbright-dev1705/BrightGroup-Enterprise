@@ -1,4 +1,5 @@
 {
+  "crons": [{"path":"/api/deliveries","schedule":"0 2 * * *"}],
   "headers": [
     {
       "source": "/(.*)",
@@ -34,7 +35,21 @@
         {
           "key": "X-XSS-Protection",
           "value": "0"
-        },
+        }
+      ]
+    },
+    {
+      "source": "/((?!desk(?:/|$)|support(?:/|$)|pos(?:/|$)|billingsys(?:/|$)|admin(?:/|$)|api/billingsys(?:/|$)).*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; frame-ancestors 'none'; worker-src 'none'; upgrade-insecure-requests"
+        }
+      ]
+    },
+    {
+      "source": "/((?:desk|support|admin|api|pos|billingsys|apps|employees\\.html|counter\\.html|error\\.html)(?:/.*)?$)",
+      "headers": [
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
@@ -44,19 +59,13 @@
           "value": "private, no-store"
         }
       ]
-    },
-    {
-      "source": "/((?!pos(?:/|$)|billingsys(?:/|$)|admin(?:/|$)|api/billingsys(?:/|$)).*)",
-      "headers": [
-        {
-          "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; frame-ancestors 'none'; worker-src 'none'; upgrade-insecure-requests"
-        }
-      ]
     }
   ],
   "rewrites": [
-    {"source":"/pos","destination":"/api/billingsys"},
+    {
+      "source": "/pos",
+      "destination": "/api/billingsys"
+    },
     {
       "source": "/brightbilling",
       "destination": "/brightbilling.html"
@@ -75,11 +84,11 @@
     },
     {
       "source": "/billingsys",
-      "destination": "/api/billingsys"
+      "destination": "/api/billingsys?screen=auth"
     },
     {
       "source": "/billingsys/create",
-      "destination": "/api/billingsys"
+      "destination": "/api/billingsys?screen=auth"
     },
     {
       "source": "/admin/managed",
@@ -91,11 +100,47 @@
     },
     {
       "source": "/billingsys/email",
-      "destination": "/api/billingsys"
+      "destination": "/api/billingsys?screen=auth"
     },
     {
       "source": "/billingsys/owner",
       "destination": "/api/billingsys"
+    },
+    {
+      "source": "/pricing",
+      "destination": "/pricing.html"
+    },
+    {
+      "source": "/faq",
+      "destination": "/faq.html"
+    },
+    {
+      "source": "/desk",
+      "destination": "/api/billingsys?app=desk"
+    },
+    {
+      "source": "/desk/login",
+      "destination": "/api/billingsys?screen=auth&app=desk"
+    },
+    {
+      "source": "/desk/create",
+      "destination": "/api/billingsys?screen=auth&app=desk"
+    },
+    {
+      "source": "/desk/reset",
+      "destination": "/api/billingsys?screen=auth&app=desk"
+    },
+    {
+      "source": "/billingsys/reset",
+      "destination": "/api/billingsys?screen=auth"
+    },
+    {
+      "source": "/support",
+      "destination": "/api/billingsys?screen=auth&app=desk"
+    },
+    {
+      "source": "/desk/preview",
+      "destination": "/api/billingsys?app=desk"
     }
   ],
   "redirects": [
@@ -138,6 +183,16 @@
       "source": "/billing-setup.html",
       "destination": "/apps/billing/",
       "permanent": false
+    },
+    {
+      "source": "/pricing.html",
+      "destination": "/pricing",
+      "permanent": true
+    },
+    {
+      "source": "/faq.html",
+      "destination": "/faq",
+      "permanent": true
     }
   ],
   "buildCommand": "npm run check && node scripts/build.mjs",

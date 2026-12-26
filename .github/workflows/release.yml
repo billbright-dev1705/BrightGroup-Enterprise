@@ -1,0 +1,35 @@
+name: Release
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the exact public merge or push commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ${#GITHUB_SHA} == 64 ]]; then
+            git init --object-format=sha256
+          else
+            git init --object-format=sha1
+          fi
+          git fetch --no-tags --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_REF"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --ignore-scripts --no-fund --no-audit
+      - run: npm run check
+      - run: npm test
+      - name: Check Desk membership in a disposable PostgreSQL cluster
+        run: pg_virtualenv psql -X -v ON_ERROR_STOP=1 -f tests/desk-staff.sql
+      - run: npm run build
+      - run: npm audit --audit-level=high
