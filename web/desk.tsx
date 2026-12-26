@@ -21,7 +21,7 @@ export function Intro({desk,signup}:{desk:boolean,signup:boolean}){
 }
 export function Recovery({api,Check,link,code,reset}:CheckProps&{link:string,code:string|null,reset:boolean}){
  const [key,set]=useState(''),[token,complete]=useState(''),[busy,wait]=useState(false),[error,warn]=useState(''),[done,finish]=useState(false),[attempt,retry]=useState(0)
- useEffect(()=>{if(!reset)api({action:'providers'}).then(r=>set(r.siteKey)).catch(e=>warn(message(e)))},[])
+ useEffect(()=>{if(!reset)api({action:'providers'}).then(r=>set(r.siteKey)).catch(()=>set(''))},[])
  async function submit(e:Event){
    const f=values(e)
    if(reset&&f.get('password')!==f.get('confirm'))return warn('Passwords must match.')
@@ -245,7 +245,7 @@ export function Desk({api,email,logout,demo,plan,workspace}:Props){
  <div className="inside">{demo&&<p className="noticeDesk">Use fictional data only. Refresh to clear changes. <a href="/brightdesk">Back to Desk</a></p>}
  {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
  {editor!==undefined?<Editor agents={Array.from(new Set(data.staff.filter(m=>m.state==='Active').map(m=>m.name)))} key={editor?.id||'new'} item={editor||undefined} busy={busy} cancel={()=>go('Tickets')} save={(details,note)=>save(editor?{op:'edit',id:editor.id,revision:editor.revision,details,note}:{op:'create',details})}/>:<>
- <div className="line"><h1>{view}</h1>{['Board','Tickets'].includes(view)?<select aria-label="Filter" value={filter} onChange={e=>choose(e.target.value)}>{Array.from(new Set(['All',...Object.keys(tests),...states,...levels,...categories])).map(x=><option key={x}>{x}</option>)}</select>:<span>{data.plus?'Desk Plus':'Desk trial'}</span>}</div>
+ <div className="line"><h1>{view}</h1>{['Board','Tickets'].includes(view)?<select aria-label="Filter" value={filter} onChange={e=>choose(e.target.value)}>{Array.from(new Set(['All',...Object.keys(tests),...states,...levels,...categories])).map(x=><option key={x}>{x}</option>)}</select>:<span>{demo?'Demo':manager?data.plus?'Desk Plus':'Desk trial':'Staff'}</span>}</div>
  {['Dashboard','Reports'].includes(view)&&<>
  <div className="metrics">{Object.entries(tests).map(([label,pred])=><button key={label} onClick={()=>filterBy(label)}>{label}<strong>{tickets.filter(pred).length}</strong></button>)}</div>
  <div className="charts"><Chart title="Tickets by status" field="status" items={tickets} options={states} filter={filterBy}/><Chart title="Tickets by category" field="category" items={tickets} options={categories} filter={filterBy}/><Chart title="Unresolved by priority" field="priority" items={tickets.filter(t=>!finished(t.details))} options={levels} filter={filterBy}/></div>

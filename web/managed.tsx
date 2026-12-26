@@ -10,6 +10,7 @@ const desk=location.pathname.startsWith('/desk')
 const sample=location.pathname==='/desk/preview'
 const recovery=location.pathname.endsWith('/reset')
 const forgot=location.search.includes('forgot=1')
+const previewHost=location.hostname.endsWith('.vercel.app')&&location.hostname!=='brightgroup-tau.vercel.app'
 const product=desk?'Bright Desk':'Bright Billing'
 const createUrl=desk?'/desk/create':'/billingsys/create'
 const pos=location.pathname==='/pos'
@@ -75,6 +76,7 @@ export function SecurityCheck({siteKey,complete}:{siteKey:string,complete:(token
    }
    return ()=>{script.onload=script.onerror=null;script.remove();if(widget)window.turnstile?.remove(widget)}
  },[siteKey,complete])
+ if(!siteKey&&previewHost)return <small role="status">Preview sign-in is paused until the test database and verification service are connected. <a href={desk?'/desk/preview':'/admin/preview'}>Explore the demo</a></small>
  return <><div ref={element}/>{(failed||!siteKey)&&<small role="alert">Security check unavailable. Refresh or try again later.</small>}</>
 }
 function Email(){
@@ -157,7 +159,7 @@ function Email(){
   {guard&&!sent&&<div className="registrationCheck">
     <label><input type="checkbox" checked={consent} onChange={e=>agree(e.target.checked)}/>
       <span>I agree to the use of my email and account details to verify my identity and run my workspace as described in the <a href="/help.html#privacy" target="_blank" rel="noopener">privacy notice</a>.</span></label>
-    {siteKey===undefined?<small>Loading security check…</small>:!siteKey&&location.hostname.endsWith('.vercel.app')&&location.hostname!=='brightgroup-tau.vercel.app'?<small role="status">Preview sign-in is paused until the test database and verification service are connected. <a href={desk?'/desk/preview':'/admin/preview'}>Explore the demo</a></small>:<SecurityCheck key={attempt} siteKey={siteKey} complete={setToken}/>}
+    {siteKey===undefined?<small>Loading security check…</small>:<SecurityCheck key={attempt} siteKey={siteKey} complete={setToken}/>}
   </div>}
   {google&&!sent&&<><button className="googleAuth" disabled={busy||(guard&&(!consent||!captcha))} onClick={openGoogle}>
     <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.09Z"/><path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.16v2.84A11 11 0 0 0 12 23Z"/><path fill="#fbbc05" d="M5.84 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.16a11 11 0 0 0 0 9.9Z"/><path fill="#ea4335" d="M12 5.36c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.54 10.54 0 0 0 12 1a11 11 0 0 0-9.84 6.05l3.68 2.84C6.71 7.29 9.14 5.36 12 5.36Z"/></svg>

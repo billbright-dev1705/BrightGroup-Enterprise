@@ -23,6 +23,8 @@ function fixture(){
    if(method==='access'&&data.op==='allowed')return {allowed:!!f.reserved}
    if(method==='access'&&data.op==='login')return null
    if(method==='join')return f.kind?{kind:f.kind,uid}:null
+   if(method==='access'&&data.op==='session'&&f.signed)return {kind:'merchant',uid}
+   if(method==='support'&&data.payload.op==='teams')return {teams:[{company:'Demo',pending:true}]}
    throw Error('Unexpected database request')
  }
  f.run=body=>managed({db:'fixture',project:origin,origin},{body:{consent:true,...body},headers:{cookie:f.cookie}},res,call,auth,{},async()=>{})
@@ -92,4 +94,26 @@ test('Tampered verification cookies cannot complete enrollment',async()=>{
  f.cookie=f.cookie.replace(/\.[a-f0-9]{64};/,'.invalid;')
  await assert.rejects(f.run({action:'exchange',code:randomUUID()}),{status:403})
  assert.equal(f.events.some(e=>e.method==='join'),false)
+})
+
+test('Desk verification and Google return to Desk and cannot finish a Billing exchange',async()=>{
+ for(const action of ['signup','google']){
+   const f=fixture()
+   const result=await f.run({action,email,password,product:'desk'})
+   const redirect=action==='signup'?new URL(f.events.find(e=>e.path?.startsWith('signup?')).path,origin):new URL(result.url)
+   assert.equal(redirect.searchParams.get('redirect_to'),origin+'/desk/login')
+   await assert.rejects(f.run({action:'exchange',code:randomUUID(),product:'billing'}),{status:403})
+   assert.equal((await f.run({action:'exchange',code:randomUUID(),product:'desk'})).kind,'merchant')
+   assert.equal(f.events.some(e=>e.method==='plan'),false)
+ }
+})
+test('Desk password login discovers invitations without starting a personal trial',async()=>{
+ const f=fixture()
+ await f.run({action:'login',product:'desk',email,password})
+ assert.match(f.cookie,/__Host-bgmanaged=.*Secure; HttpOnly; SameSite=Strict/)
+ f.signed=true
+ const result=await f.run({action:'desk',product:'desk',data:{op:'teams'}})
+ assert.equal(result.teams[0].pending,true)
+ assert.equal(f.events.some(e=>e.method==='plan'),false)
+ assert.equal(f.events.find(e=>e.method==='support').data.sku,'desk')
 })

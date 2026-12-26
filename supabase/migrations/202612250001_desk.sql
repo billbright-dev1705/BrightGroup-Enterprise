@@ -105,6 +105,8 @@ begin
    select a.uid,a.email from billingsys.access_accounts a
     join auth.users u on u.id=a.uid and lower(u.email)=a.email
     where a.kind='merchant' and a.created_at <= now()-interval '408 hours'
+      -- A verified staff login can exist without ever opening a personal trial.
+      and exists(select from billingsys.product_trials t where t.uid=a.uid)
       and not exists(select from billingsys.product_trials t where t.uid=a.uid and t.started>now()-interval '408 hours')
       and not exists(select from billingsys.plus_orders po where po.merchant=a.uid and po.status in ('Approved','Pending'))
       and not exists(select from billingsys.subscription_months m where m.actor=a.uid::text and m.status='Paid')

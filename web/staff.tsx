@@ -20,7 +20,7 @@ export function Staff({members,owner,demo,change}:{members:Member[],owner:string
      }
      await change(c)
      form?.reset();ask('')
-     say(c.op==='add-staff'?'Staff entry created. Share the Desk login link with your teammate.':'Workspace access removed. Ticket history is unchanged.')
+     say(c.op==='add-staff'?(demo?'Sample staff added. No invitation was sent.':'Staff entry created. Share the Desk login link with your teammate.'):'Workspace access removed. Ticket history is unchanged.')
    }catch(e){warn(message(e))}finally{wait(false)}
  }
  function add(e:FormEvent<HTMLFormElement>){
