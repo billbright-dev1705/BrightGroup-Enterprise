@@ -48,6 +48,8 @@ function metadata(key,title,description){
 }
 for (const [key, [path,title,description]] of Object.entries(pages)) {
   const html = renderToString(createElement(Page,{page:key}))
+  if(['home','billing','desk'].includes(key)&&(!html.includes('Elloling')||/BGOC Workspace|Bright Group/.test(html)))
+    throw Error('Unexpected workspace name on '+key)
   // Verify the prerendered routes as users and crawlers receive them.
   const links = [...html.matchAll(/href="([^"]+)"/g)].map(match=>match[1])
   if(key==='home'){

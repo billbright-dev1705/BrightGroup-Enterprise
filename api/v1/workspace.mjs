@@ -174,7 +174,7 @@ export default async function handler(req,res){
       const config=preview?null:messaging(org);
       if(action==="counter"){
         const [items,receipts]=await Promise.all([call(rest+"retail_items?select="+itemFields+scope+"&order=name"),call(rest+"sales_receipts?select="+receiptFields+scope+"&order=created_at.desc&limit=30")]);
-        await notify(database(process.env),user.id,"billing",null,org.id);
+        notify(database(process.env),user.id,"billing",null,org.id);
         return ok({items,receipts,admin,name:org.name,automatic:!!config});
       }
       if(action==="item"){
@@ -210,7 +210,7 @@ export default async function handler(req,res){
           saved.notification=await notifyCustomer(config,whatsapp.mobile,saved.number);
           console.log(JSON.stringify({id,notification:saved.notification}))
         }
-        await notify(database(process.env),user.id,"billing",b.request_id,org.id);
+        notify(database(process.env),user.id,"billing",b.request_id,org.id);
         return ok(saved)
       }
       catch(e){if(e.status===409||e.status===400){const prior=await lookup();if(prior)return match(prior)}throw e}
@@ -218,7 +218,7 @@ export default async function handler(req,res){
     if(!["admin","employee","technician"].includes(p.role)||!["plus","pro"].includes(org.plan))fail(403);
     if(action==="desk"){
       const [tickets,techs]=await Promise.all([call(rest+"tickets?select="+ticketFields+scope+"&order=created_at.desc"),call(rest+"technicians?select=name"+scope+"&order=name")]);
-      await notify(database(process.env),user.id,"desk",null,org.id);
+      notify(database(process.env),user.id,"desk",null,org.id);
       return ok({tickets,roster:techs.map(x=>x.name),admin});
     }
     if(action==="technician"){

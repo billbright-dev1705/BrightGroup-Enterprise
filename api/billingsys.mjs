@@ -73,9 +73,9 @@ export default async function handler(req,res){
     if(event.merchant){
       const {action,product,data,command,request}=req.body
       if(['login','exchange','session'].includes(action)||(action==='desk'&&data?.op==='profile'))
-        await notify(c,event.actor,product||'billing')
+        notify(c,event.actor,product||'billing')
       if(action==='write'&&command.action==='sale'&&result.receipt&&!result.duplicate)
-        await notify(c,event.actor,'billing',request)
+        notify(c,event.actor,'billing',request)
     }
     if(!['providers','session','read','write','plan'].includes(req.body.action))log(200)
     return res.status(200).json(result)
