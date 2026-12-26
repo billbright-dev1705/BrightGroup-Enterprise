@@ -6,13 +6,12 @@ import {Counter, money, Photo, products} from './pos'
 export const pages = {
   home:['index.html','Billing and service tickets','Run your shop counter and manage service tickets with Bright Billing and Bright Desk.'],
   billing:['brightbilling.html','Bright Billing POS','Try a point of sale for Indian shops. Look up products, adjust quantities and print non-GST receipts.'],
-  desk:['brightdesk.html','Bright Desk','Log a repair, assign a technician and track each service ticket.'],
+  desk:['brightdesk.html','Bright Desk','Create a support ticket, assign an agent, track deadlines and record the fix. Explore Bright Desk with sample tickets.'],
   demo:['apps/billing/index.html','Try Bright Billing','Test a sample checkout with fictional products.'],
   help:['help.html','Help and policies','Account access, privacy, cancellations and support for BGOC Workspace.']
 }
 export type PageId = keyof typeof pages
 const demo='/apps/billing/', login='/employees.html', email='contact.brightgroup@gmail.com'
-const quote='mailto:'+email+'?subject=BGOC%20Workspace%20pricing%20and%20access'
 function Brand(){
   return <a className="brand" href="/"><img src="/assets/brand-icon.webp" width="38" height="38" alt=""/><b>BGOC</b> Workspace</a>
 }
@@ -33,7 +32,9 @@ function Header({page}:{page:PageId}){
       <a href={page==='help'||page==='demo'?'/#pricing':'#pricing'}>Pricing</a>
       <a href="/help.html" aria-current={page==='help'?'page':undefined}>Help</a>
     </nav>
-    <div className="right"><a href={page==='desk'||page==='help'?login:'/billingsys/email'}>Log in</a><a className="btn white" href={page==='desk'?'/apps/amc/':page==='billing'?'/billingsys/create':'/admin/preview'}>{page==='desk'?'Open Desk':page==='billing'?'Sign up':'Explore admin'}</a></div>
+    <div className="right">{page==='billing'?<><a href="/billingsys/email">Log in</a><a className="btn white" href="/billingsys/create">Sign up</a></>:
+      page==='desk'?<><a href={login}>Staff login</a><a className="btn white" href="/apps/amc/">Open Desk</a></>:
+      <a href={page==='home'?'#products':'/#products'}>Log in <ChevronDown size={15}/></a>}</div>
   </div></header>
 }
 function Footer(){
@@ -48,14 +49,14 @@ function Home(){
       <img className="backdrop" src="/assets/merchant-shop.webp" alt="A business owner checking an order beside packed merchandise" fetchPriority="high"/>
       <div className="wrap heroText"><h1>Every sale.<br/>Every service call<span>.</span></h1>
       <p>Bill products and services, manage orders and track support tickets. Built for small businesses across India.</p>
-      <div className="actions"><a className="btn lime" href={demo}>Try Billing free <ArrowUpRight/></a><a className="textLink" href="/brightdesk">Explore Desk <ArrowRight/></a></div></div>
+      <div className="actions"><a className="btn lime" href="/brightbilling"><ReceiptText/> Bright Billing</a><a className="btn deskButton" href="/brightdesk"><Headset/> Bright Desk</a></div></div>
       <a className="scroll" href="#products" aria-label="Explore products"><ChevronDown/></a>
     </section>
     <section className="wrap block" id="products">
-      <h2>One workspace for your business.</h2>
+      <h2>Choose your workspace.</h2>
       <div className="pair">
-        <article><div className="stage mint"><Register/></div><h3>Bright Billing</h3><p>Scan a product, check the total and print a receipt while the customer is still at the counter.</p><a className="textLink" href="/brightbilling">Explore Billing <ArrowRight/></a></article>
-        <article><div className="stage lavender"><Queue/></div><h3>Bright Desk</h3><p>Give every repair a ticket number, a technician and a clear status for the next customer call.</p><a className="textLink" href="/brightdesk">Explore Desk <ArrowRight/></a></article>
+        <article><div className="stage mint"><Register/></div><h3>Bright Billing</h3><p>Scan a product, check the total and print a receipt while the customer is still at the counter.</p><a className="textLink" href="/brightbilling">Explore Billing <ArrowRight/></a><a className="productLogin" href="/billingsys/email">Billing login</a></article>
+        <article><div className="stage lavender"><Queue/></div><h3>Bright Desk</h3><p>Turn support requests into tickets. See who’s handling each issue and when a reply is due.</p><a className="textLink" href="/brightdesk">Explore Desk <ArrowRight/></a><a className="productLogin" href="/employees.html">Desk staff login</a></article>
       </div>
     </section>
   </>
@@ -85,12 +86,12 @@ function Register(){
   </div></div>
 }
 const tickets=['Printer repair','Laptop screen replacement','Network setup']
-const stages=['Assigned','In Progress','Resolved']
+const stages=['Open','Pending','Resolved']
 function Queue(){
   const [states,set]=useState([0,1,2])
-  return <div className="queue"><div className="screenTop"><Headset size={20}/>Service queue<span>Sample tickets</span></div>
+  return <div className="queue"><div className="screenTop"><Headset size={20}/>Support queue<span>Sample tickets</span></div>
   {tickets.map((label,i)=><div className="ticket" key={label}>
-    <div><small>BG-AMC-000{i+1} · {['Nila','Dev','Alex'][i]}</small><strong>{label}</strong></div>
+    <div><small>INC-100{i+1} · {['Nila','Dev','Alex'][i]}</small><strong>{label}</strong></div>
     <select className={'status s'+states[i]} aria-label={label+' status'} value={states[i]} onChange={e=>set(states.map((v,k)=>i===k?Number(e.target.value):v))}>
       {stages.map((s,j)=><option key={s} value={j}>{s}</option>)}</select>
   </div>)}<div className="queueEnd" aria-live="polite"><CircleCheck size={17}/>{states.filter(x=>x===2).length} of 3 resolved</div></div>
@@ -102,32 +103,41 @@ function Product({billing}:{billing:boolean}){
     [Printer,'Hand over a receipt','Confirm cash, UPI or card payment separately, then print a non-GST receipt or save a PDF.']
   ] as const:[
     [TicketCheck,'Capture the issue','Record the problem and its priority. Give the customer one ticket number to follow up on.'],
-    [Users,'Assign the work','Choose a technician and keep repair notes with the ticket for the next shift.'],
-    [ListChecks,'Track the repair','Filter by status to find jobs waiting on parts, customer approval or a final quality check.']
+    [Users,'Assign the work','Choose an agent, set a due date and keep notes with the ticket for the next shift.'],
+    [ListChecks,'Record the fix','Find overdue tickets, add a resolution note and close the issue. The ticket history keeps the details together.']
   ] as const
   return <>
     <section className={'productHero '+(billing?'mint':'lavender')}><div className="wrap split">
       <div><div className="label">{billing?<ReceiptText/>:<Headset/>} {billing?'Bright Billing POS':'Bright Desk'}</div>
-      <h1>{billing?<>Keep the line<br/>moving.</>:<>Stay on top<br/>of repairs.</>}</h1>
-      <p>{billing?'From retail counters to wholesale orders, bill products and services, track stock and print receipts.':'Assign service tickets, follow each repair and give customers a clear answer when they call.'}</p>
-      <div className="actions"><a className="btn" href={billing?'/billingsys/email':'/apps/amc/'}>{billing?'Log in':'Open Desk'} <ArrowUpRight/></a>
+      <h1>{billing?<>Keep the line<br/>moving.</>:<>Every ticket.<br/>One inbox.</>}</h1>
+      <p>{billing?'From retail counters to wholesale orders, bill products and services, track stock and print receipts.':'See urgent requests first, assign each issue to a teammate and follow it through to a fix.'}</p>
+      <div className="actions"><a className="btn" href={billing?'/billingsys/email':'/desk/preview'}>{billing?'Log in':'Try the ticket demo'} <ArrowUpRight/></a>
       {billing&&<a className="textLink" href="/pos">Open POS <ArrowUpRight/></a>}
-      <a className="textLink" href={billing?'/admin/preview':'#features'}>{billing?'Try the demo':'How it works'} <ArrowRight/></a></div></div>
+      <a className="textLink" href={billing?'/admin/preview':'/employees.html'}>{billing?'Try the demo':'Staff login'} <ArrowRight/></a></div></div>
       <div className="showcase">{billing?<Register/>:<Queue/>}</div>
     </div></section>
-    <section id="features" className="wrap block"><h2>{billing?'From scan to receipt.':'From first call to fix.'}</h2>
+    <section id="features" className="wrap block"><h2>{billing?'From scan to receipt.':'From first report to resolution.'}</h2>
     <div className="features">{features.map(([Icon,title,detail])=><article key={title}><Icon size={32}/><h3>{title}</h3><p>{detail}</p></article>)}</div></section>
     {billing&&<section className="paper block" id="interactive-counter"><div className="wrap"><h2>Try a sale.</h2><p>Pick a few items and preview the receipt. No account or payment needed.</p><Counter compact/></div></section>}
   </>
 }
-function Pricing({billing=false}:{billing?:boolean}){
-  if(billing)return <section className="pricing" id="pricing"><div className="wrap">
+function BillingPrice(){
+  return <section className="pricing" id="pricing"><div className="wrap">
     <div><h2>Try Plus free for 7 days.</h2><p>Start with a verified email. No card required and no automatic renewal.</p><a href="/billingsys/create" className="btn lime">Start free trial <ArrowRight/></a></div>
     <div><h3>₹399 a month</h3><p>Pay ₹1,794 for six months and save ₹600. That’s ₹299 per month. Pay by UPI in Settings after signup.</p><a className="textLink" href="/billingsys/email">Log in <ArrowUpRight/></a></div>
   </div></section>
-  return <section className="pricing" id="pricing"><div className="wrap">
-    <div><h2>Start for ₹0.</h2><p>Explore the sample counter for free. No card or sign-up required.</p><a href={demo} className="btn lime">Try a sample sale <ArrowRight/></a></div>
-    <div><h3>Need staff access?</h3><p>Get a six-month quote for your shop. Tell us which products you need and how many people will use them. Pilot access is by invitation.</p><a className="textLink" href={quote}>Request pricing <ArrowUpRight/></a></div>
+
+}
+function PlanChoice(){
+  return <section className="pricing choices" id="pricing"><div className="wrap">
+    <div><h2>Bright Billing Plus</h2><h3>₹399 a month</h3><p>Start with a 7-day trial. Pay ₹1,794 for six months and save ₹600.</p><a className="textLink" href="/brightbilling#pricing">Billing plans <ArrowRight/></a></div>
+    <div><h2>Bright Desk Plus</h2><h3>₹299 a month</h3><p>Desk has its own subscription. You can use it independently of Billing.</p><a className="textLink" href="/brightdesk#pricing">Desk plan <ArrowRight/></a></div>
+  </div></section>
+}
+function DeskPrice(){
+  return <section className="pricing deskPrice" id="pricing"><div className="wrap">
+    <div><h2>Bright Desk Plus</h2><p>₹299 a month, billed separately from Bright Billing. Website support forms and custom logos are planned for Plus.</p><a className="btn lime" href="/desk/preview">Try the ticket demo <ArrowRight/></a></div>
+    <div><h3>Already on the team?</h3><p>Sign in with your staff account to work on real tickets. Ask your administrator for an invitation if you need access.</p><a className="textLink" href="/apps/amc/">Open staff workspace <ArrowUpRight/></a></div>
   </div></section>
 }
 function Help(){
@@ -142,5 +152,5 @@ export function Page({page}:{page:PageId}){
   if(page==='demo')return <div className="paper demo"><header><div className="wrap top"><a className="textLink" href="/brightbilling"><ArrowLeft/> Bright Billing</a><a href="/billingsys/email">Merchant login</a></div></header><main className="wrap"><Counter/></main></div>
   return <><a className="skip" href="#main">Skip to content</a><Header page={page}/><main id="main">
     {page==='home'?<Home/>:page==='help'?<Help/>:<Product billing={page==='billing'}/>}
-    {(page==='home'||page==='billing')&&<Industries/>}{page!=='help'&&<Pricing billing={page==='billing'}/>}</main><Footer/></>
+    {page==='home'&&<PlanChoice/>}{page==='billing'&&<Industries/>}{page==='billing'&&<BillingPrice/>}{page==='desk'&&<DeskPrice/>}</main><Footer/></>
 }

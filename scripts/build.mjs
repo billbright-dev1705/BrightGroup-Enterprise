@@ -26,6 +26,16 @@ await build({...bundle, entryPoints:['web/start.tsx'], minify:true, outfile:'pub
 await cp('web/site.css','public/site.css')
 for (const [key, [path,title,description]] of Object.entries(pages)) {
   const html = renderToString(createElement(Page,{page:key}))
+  // Verify the prerendered routes as users and crawlers receive them.
+  const links = [...html.matchAll(/href="([^"]+)"/g)].map(match=>match[1])
+  const required = {
+    home:['/brightbilling','/brightdesk','#products','/billingsys/email','/employees.html'],
+    desk:['/desk/preview','/employees.html','/apps/amc/'],
+    billing:['/billingsys/email','/billingsys/create','/admin/preview','/pos']
+  }
+  for(const link of required[key]||[])if(!links.includes(link))throw Error(key+' missing '+link)
+  if(key==='desk'&&(links.some(path=>/^\/(apps\/billing|billingsys|admin|pos)(\/|$)/.test(path))||!html.includes('₹299 a month')))throw Error('Check Desk plan and destinations')
+  if(key==='home'&&(!html.includes('₹399 a month')||!html.includes('₹299 a month')||html.includes('Try a sample sale')))throw Error('Check separate plans')
   await writeFile('public/'+path, `<!doctype html>
 <html lang="en-IN"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -36,3 +46,15 @@ for (const [key, [path,title,description]] of Object.entries(pages)) {
 }
 await build({...bundle, entryPoints:['web/merchant.tsx'], minify:true, outfile:'public/merchant.js', target:'es2020'})
 await cp('web/merchant.css','public/merchant.css')
+
+await build({...bundle, entryPoints:['web/desk-preview.tsx'], minify:true, outfile:'public/desk-preview.js', target:'es2020'})
+await cp('web/desk.css','public/desk.css')
+await writeFile('public/desk-preview.html', `<!doctype html>
+<html lang="en-IN"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<title>Ticket demo | Bright Desk</title><link rel="icon" href="/assets/brand-icon.webp">
+<link rel="stylesheet" href="/merchant.css"><link rel="stylesheet" href="/desk.css">
+<script src="/desk-preview.js" defer></script></head>
+<body><div id="desk"><noscript>Enable JavaScript to try the ticket demo.</noscript></div></body></html>`)

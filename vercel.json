@@ -56,6 +56,7 @@
     }
   ],
   "rewrites": [
+    {"source":"/desk/preview","destination":"/desk-preview.html"},
     {"source":"/pos","destination":"/api/billingsys"},
     {
       "source": "/brightbilling",
