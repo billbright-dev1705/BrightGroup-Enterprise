@@ -29,7 +29,7 @@ test('Turnstile enforces consent, hostname, action and successful server verific
  const verify=override=>verifySignup(c,body,async(url,options)=>{
    assert.equal(url,'https://challenges.cloudflare.com/turnstile/v0/siteverify')
    assert.equal(options.body.get('response'),'response')
-   return Response.json({hostname:'example.org',action:'enrollment',success:true,...override})
+   return Response.json({hostname:'example.org',action:'billing_auth',success:true,...override})
  })
  for(const bad of [{hostname:'other.org'},{action:'other'},{success:false}])
    await assert.rejects(verify(bad),{status:400})
@@ -47,4 +47,20 @@ test('Workspace commands accept the register and store-specific product editor',
  const write={channel:'email',action:'write',request,version:0}
  validateBilling({...write,command:{storeId:'',action:'sale',data:{lines:[]}}})
  validateBilling({...write,command:{storeId:request,section:'products',action:'save',data:{}}})
+})
+
+test('Verification is scoped to Desk authentication, recovery and the public support form separately',async()=>{
+ const c={origin:'https://desk.example.org',siteKey:'test',captchaSecret:'private'}
+ const check=(action,verifiedAction)=>verifySignup(c,{product:'desk',action,consent:true,captcha:'fixture'},
+   async()=>Response.json({hostname:'desk.example.org',action:verifiedAction,success:true}))
+ for(const op of ['google','signup','login']){
+   await check(op,'desk_auth')
+   for(const mismatch of ['desk_portal','desk_recovery','billing_auth'])await assert.rejects(check(op,mismatch),{status:400})
+ }
+ await check('portal','desk_portal')
+ await check('recover','desk_recovery')
+ await assert.rejects(check('recover','desk_auth'),{status:400})
+ for(const extra of [{redirect_to:'https://unknown.invalid'},{role:'admin'},{provider:'other'}]){
+   assert.throws(()=>validateBilling({action:'google',channel:'email',product:'desk',...extra}))
+ }
 })

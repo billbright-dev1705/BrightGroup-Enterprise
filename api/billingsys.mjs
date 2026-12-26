@@ -116,15 +116,17 @@ export async function managed(c,req,res,call,auth=authRequest,event={},verify=ve
  const eligible=async (candidate=address)=> (await lookup('allowed','',{address:candidate}))?.allowed===true
  const desk=req.body.product==='desk'
  const callback=c.origin+(desk?'/desk/login':'/billingsys/email')
- const verifierName=['recover','reset'].includes(action)?'__Host-bgreset':['owner','link'].includes(action)?'__Host-bgownerverify':'__Host-bgverify'
+ const verifierName=['owner','link'].includes(action)?'__Host-bgownerverify':
+   (['recover','reset'].includes(action)?'__Host-bgreset':'__Host-bgverify')+(desk?'-desk':'')
  const clearVerifier=verifierName+'=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0'
  const limit=(scope,account)=>limitLogin(call,c.db,scope,clientIP(req),account)
- const proof=(verifier,until)=>digest(c.db,'privacy-v1:'+verifierName+':'+(desk?'desk':'billing')+':'+verifier+':'+until)
+ const proof=(verifier,until)=>digest(c.db,'privacy-v1:'+c.origin+':'+verifierName+':'+(desk?'desk':'billing')+':'+verifier+':'+until)
  function challenge(){
    const verifier=randomBytes(48).toString('base64url')
-   const until=Date.now()+3600000
+   const ttl=action==='google'?600:3600
+   const until=Date.now()+ttl*1000
    const stamp=action==='link'?'':'.'+until+'.'+proof(verifier,until)
-   res.setHeader('Set-Cookie',verifierName+'='+verifier+stamp+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=3600')
+   res.setHeader('Set-Cookie',verifierName+'='+verifier+stamp+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+ttl)
    return {code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'s256'}
  }
  if(action==='portal')return portal(c,req.body,call,limit)
@@ -156,11 +158,13 @@ export async function managed(c,req,res,call,auth=authRequest,event={},verify=ve
    return {ok:true}
  }
  if(action==='providers'||action==='google'){
+   if(action==='google'){
+     await limit('billing:google')
+     await verify(c,req.body)
+   }
    const settings=await auth(c,'settings')
    const google=settings.external?.google===true
-   if(action==='providers')return {google,siteKey:c.captchaSecret?c.siteKey:''}
-   await limit('billing:google')
-   await verify(c,req.body)
+   if(action==='providers')return {google,googleOrigin:google?authUrl(c).origin:null,siteKey:c.captchaSecret?c.siteKey:''}
    if(!google)fail(503,'Google sign-in is unavailable. Please use email.')
    const url=new URL('authorize',authUrl(c))
    url.search=new URLSearchParams({provider:'google',redirect_to:callback,...challenge()}).toString()
@@ -188,6 +192,7 @@ export async function managed(c,req,res,call,auth=authRequest,event={},verify=ve
    }
  }
  if(['login','owner','exchange','factor'].includes(action)){
+   if(action==='exchange')await limit('billing:callback')
    const owner=action==='owner'||action==='factor'
    const step=action==='factor'?readStep(c,req):null
    let token

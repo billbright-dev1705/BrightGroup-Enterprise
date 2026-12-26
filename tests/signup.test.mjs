@@ -102,7 +102,7 @@ test('Desk verification and Google return to Desk and cannot finish a Billing ex
    const result=await f.run({action,email,password,product:'desk'})
    const redirect=action==='signup'?new URL(f.events.find(e=>e.path?.startsWith('signup?')).path,origin):new URL(result.url)
    assert.equal(redirect.searchParams.get('redirect_to'),origin+'/desk/login')
-   await assert.rejects(f.run({action:'exchange',code:randomUUID(),product:'billing'}),{status:403})
+   await assert.rejects(f.run({action:'exchange',code:randomUUID(),product:'billing'}),{status:400})
    assert.equal((await f.run({action:'exchange',code:randomUUID(),product:'desk'})).kind,'merchant')
    assert.equal(f.events.some(e=>e.method==='plan'),false)
  }
@@ -116,4 +116,37 @@ test('Desk password login discovers invitations without starting a personal tria
  assert.equal(result.teams[0].pending,true)
  assert.equal(f.events.some(e=>e.method==='plan'),false)
  assert.equal(f.events.find(e=>e.method==='support').data.sku,'desk')
+})
+
+test('Desk provider discovery and Google authorization fail closed independently of the login page',async()=>{
+ const f=fixture()
+ f.settings.external.google=false
+ const settings=await f.run({action:'providers',product:'desk'})
+ assert.equal(settings.google,false)
+ assert.equal(settings.googleOrigin,null)
+ await assert.rejects(f.run({action:'google',product:'desk'}),{status:503})
+ assert.equal(f.cookie,'')
+ f.settings.external.google=true
+ assert.equal((await f.run({action:'providers',product:'desk'})).googleOrigin,origin)
+ const url=new URL((await f.run({action:'google',product:'desk'})).url)
+ assert.equal(url.origin,origin)
+ assert.equal(url.pathname,'/auth/v1/authorize')
+ assert.equal(url.searchParams.get('code_challenge_method'),'s256')
+ assert.equal(url.searchParams.get('redirect_to'),origin+'/desk/login')
+ assert.match(f.cookie,/^__Host-bgverify-desk=.*Secure; HttpOnly; SameSite=Lax; Max-Age=600$/)
+ f.user.email_confirmed_at=null
+ await assert.rejects(f.run({action:'exchange',code:randomUUID(),product:'desk'}),{status:401})
+ assert.equal(f.events.some(e=>e.method==='join'),false)
+})
+test('Concurrent Billing and Desk attempts keep distinct browser verifiers',async()=>{
+ const f=fixture()
+ await f.run({action:'google',product:'billing'})
+ const billing=f.cookie.split(';')[0]
+ const desk=new URL((await f.run({action:'google',product:'desk'})).url)
+ const signed=f.cookie.split(';')[0]
+ assert.notEqual(billing.split('=')[0],signed.split('=')[0])
+ f.cookie=billing+'; '+signed
+ await f.run({action:'exchange',product:'desk',code:randomUUID()})
+ const payload=f.events.find(e=>e.path==='token?grant_type=pkce').payload
+ assert.equal(createHash('sha256').update(payload.code_verifier).digest('base64url'),desk.searchParams.get('code_challenge'))
 })

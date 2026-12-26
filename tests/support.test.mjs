@@ -52,7 +52,7 @@ test('Password resets are bound to the original browser and registered identity'
  await assert.rejects(invoke(reset),{status:400})
  await invoke({action:'recover',email:'test@example.org',product:'desk'})
  assert.equal(new URLSearchParams(calls[0].path.split('?')[1]).get('redirect_to'),c.origin+'/desk/reset')
- await assert.rejects(invoke({...reset,product:'billing'}),{status:403})
+ await assert.rejects(invoke({...reset,product:'billing'}),{status:400})
  assert.equal((await invoke(reset)).ok,true)
  assert.equal(calls.some(v=>v.method==='PUT'),true)
  assert.equal(calls.at(-1).path,'logout?scope=global')
