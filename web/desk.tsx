@@ -1,3 +1,4 @@
+import {Staff,type Member} from './staff'
 import {useEffect,useState,type ComponentType,type FormEvent} from 'react'
 import {LayoutDashboard,Ticket,Columns3,Settings,Plus,LogOut,Search,ArrowRight,CheckCircle2,Clock,Star,Users,ChartNoAxesCombined,Menu} from 'lucide-react'
 import {industries} from '../lib/industries.mjs'
@@ -90,17 +91,17 @@ const categories=['Hardware','Software','Network','Consumables','Accounts','Serv
 const colors:Record<string,string>={Open:'#2363da',Pending:'#9958c5',Resolved:'#07826a',Closed:'#637387',Low:'#15867f',Medium:'#3675ce',High:'#c86b13',Urgent:'#cf354f'}
 const initial=()=>({subject:'',requester:'',description:'',status:'Open',priority:'Low',category:'General',type:'Incident',agent:'',group:'',department:'',source:'Phone',urgency:'Low',impact:'Low',tags:'',resolution:'',watch:false,due:new Date(Date.now()+86400000).toISOString(),tasks:[] as {name:string,done:boolean}[]})
 type Details=ReturnType<typeof initial>
-type History={at:string,note?:string,status:string,agent:string,priority:string,resolution?:string}
+type History={by?:string,at:string,note?:string,status:string,agent:string,priority:string,resolution?:string}
 type Item={id:number,revision:number,created:string,modified:string,details:Details,history:History[]}
 type Workspace={details:Profile,logo:string|null,key:string,published:boolean}
-type Model={workspace:Workspace|null,tickets:Item[],plus:boolean}
+type Model={staff:Member[],manager:boolean,staffName?:string,workspace:Workspace|null,tickets:Item[],plus:boolean}
 const stamp=(value:string)=>new Date(value).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})
 const finished=(d:Details)=>states.slice(2).includes(d.status)
 const late=(d:Details)=>!finished(d)&&Date.parse(d.due)<Date.now()
 function Badge({value}:{value:string}){return <span className="pill" style={{color:colors[value]||'#ce3044'}}><i/>{value}</span>}
 function sample():Model{
  const now=Date.now()
- return {plus:false,workspace:{details:{first:'Demo',last:'Agent',company:'Sample workspace',industry:'IT services & AMC',phone:'',size:'1–50',focus:['IT operations']},logo:null,key:'',published:false},
+ return {plus:false,manager:true,staff:[{id:'demo',name:'Priya',email:'priya@example.invalid',state:'Active'}],workspace:{details:{first:'Demo',last:'Agent',company:'Sample workspace',industry:'IT services & AMC',phone:'',size:'1–50',focus:['IT operations']},logo:null,key:'',published:false},
  tickets:['Network unavailable at reception','Set up a new workstation','Replace printer cartridge','Invoice export fails','Repair scanner cable','Install security update','Reset access to the portal','Display flickers after startup'].map((subject,i)=>{
  const created=new Date(now-36e5*(40+i)).toISOString(),modified=new Date(now-36e5*i).toISOString()
  return {id:108-i,revision:1,created,modified,history:[],details:{...initial(),subject,description:'Sample issue for the Desk walkthrough.',requester:'team'+i+'@example.invalid',agent:i%3?'Priya':'',priority:levels[[3,1,0,2,2,0,1,0][i]],category:categories[(i+2)%6],status:states[[0,0,1,0,2,3,1,0][i]],watch:i===1,due:new Date(now+(i*5-3)*36e5).toISOString()}}
@@ -115,13 +116,13 @@ function Chart({title,options,items,field,filter}:{title:string,options:string[]
  <div>{options.map((x,i)=><button className="legend" key={x} onClick={()=>filter(x)}>
  {field==='category'?<><span>{x}</span><progress value={counts[i]} max={Math.max(...counts,1)}/></>:<Badge value={x}/>}<b>{counts[i]}</b></button>)}</div></div></section>
 }
-function Editor({item,save,cancel,busy}:{item?:Item,save:(details:Details,note:string)=>void,cancel:()=>void,busy:boolean}){
+function Editor({agents,item,save,cancel,busy}:{agents:string[],item?:Item,save:(details:Details,note:string)=>void,cancel:()=>void,busy:boolean}){
  const [d,set]=useState(item?.details||initial()),[task,write]=useState(''),[note,comment]=useState('')
  const patch=(p:Partial<Details>)=>set({...d,...p})
  const local=new Date(Date.parse(d.due)-new Date(d.due).getTimezoneOffset()*60000).toISOString().slice(0,16)
  const field=(k:Exclude<keyof Details,'tasks'|'watch'>,label:string,options?:string[])=><label>{label}{options?
  <select value={d[k]} onChange={e=>patch({[k]:e.target.value})}>{options.map(x=><option key={x}>{x}</option>)}</select>:
- <input type={k==='requester'?'email':'text'} maxLength={k==='subject'?160:120} required={k==='subject'||k==='requester'} value={d[k]} onChange={e=>patch({[k]:e.target.value})}/>}</label>
+ <input list={k==='agent'?'desk-agents':undefined} type={k==='requester'?'email':'text'} maxLength={k==='subject'?160:120} required={k==='subject'||k==='requester'} value={d[k]} onChange={e=>patch({[k]:e.target.value})}/>}</label>
  return <form className="caseGrid" onSubmit={e=>{e.preventDefault();save(d,note)}}>
  <div className="panel"><div className="line"><h2>{item?'#INC-'+item.id:'New ticket'}</h2><button type="button" onClick={()=>patch({watch:!d.watch})}><Star size={16} fill={d.watch?'#eeb42a':'none'}/>{d.watch?'Watching':'Watch'}</button></div>
  {field('requester','Requester email')}{field('subject','Subject')}
@@ -130,10 +131,10 @@ function Editor({item,save,cancel,busy}:{item?:Item,save:(details:Details,note:s
  <div className="line"><input aria-label="New task" placeholder="Add a task" value={task} maxLength={200} onChange={e=>write(e.target.value)}/><button type="button" disabled={!task.trim()||d.tasks.length>=60} onClick={()=>{patch({tasks:[...d.tasks,{name:task.trim(),done:false}]});write('')}}>Add</button></div>
  {item&&<label>Private note<textarea value={note} onChange={e=>comment(e.target.value)} maxLength={2000}/></label>}
  <label>Resolution note {finished(d)&&'· Required'}<textarea placeholder="What fixed the issue?" maxLength={3000} required={finished(d)} value={d.resolution} onChange={e=>patch({resolution:e.target.value})}/></label>
- {item&&<><h3>Activity</h3>{item.history.slice().reverse().map((h,i)=><div className="log" key={i}><small>{stamp(h.at)}</small> · {h.status} · {h.priority} · {h.agent||'Unassigned'}<p>{h.note||h.resolution}</p></div>)}<small>Created {stamp(item.created)}</small></>}</div>
+ {item&&<><h3>Activity</h3>{item.history.slice().reverse().map((h,i)=><div className="log" key={i}><small>{stamp(h.at)}{h.by&&" · "+h.by}</small> · {h.status} · {h.priority} · {h.agent||'Unassigned'}<p>{h.note||h.resolution}</p></div>)}<small>Created {stamp(item.created)}</small></>}</div>
  <aside className="panel"><h3>Properties</h3><div className="pair">{field('status','Status',states)}{field('priority','Priority',levels)}{field('impact','Impact',levels)}{field('urgency','Urgency',levels)}</div>
  {field('type','Type',['Incident','Service request','Problem','Change','Major incident','Release'])}{field('source','Source',['Phone','Email','Portal','Walk-in','Chat'])}{field('category','Category',categories)}
- {field('agent','Assigned agent')}{field('group','Group')}{field('department','Department')}{field('tags','Tags')}
+ <datalist id="desk-agents">{agents.map(a=><option value={a} key={a}/>)}</datalist>{field('agent','Assigned agent')}{field('group','Group')}{field('department','Department')}{field('tags','Tags')}
  <label>Resolution due<input required type="datetime-local" value={local} onChange={e=>{if(e.target.value)patch({due:new Date(e.target.value).toISOString()})}}/></label>
  {finished(d)&&d.tasks.some(t=>!t.done)&&<p role="alert">Finish all tasks before closing.</p>}
  <div className="line"><button type="button" onClick={cancel}>Cancel</button><button disabled={busy||finished(d)&&d.tasks.some(t=>!t.done)} className="solid">{item?'Update':'Create ticket'}</button></div></aside></form>
@@ -180,21 +181,34 @@ function Branding({ws,save,busy}:{ws:Workspace,save:(data:object)=>void,busy:boo
  <label>Paste this link in your website navigation<input readOnly value={url} onFocus={e=>e.target.select()}/></label>
  <label>HTML for your website<textarea readOnly onFocus={e=>e.target.select()} value={'<a href="'+url+'">Contact support</a>'}/></label></>}</section>
 }
-type Props={api:API,email:string,logout:()=>void,demo?:boolean,plan?:any,staffPreview?:boolean}
-export function Desk({api,email,logout,demo,plan,staffPreview}:Props){
+type Props={api:API,email:string,logout:()=>void,demo?:boolean,plan?:any,workspace?:string}
+export function Desk({api,email,logout,demo,plan,workspace}:Props){
  const [data,set]=useState<Model|undefined>(demo?sample():undefined),[view,select]=useState('Dashboard'),[search,find]=useState(''),[filter,choose]=useState('All'),[editor,edit]=useState<Item|null>(),[error,warn]=useState(''),[notice,say]=useState(''),[busy,wait]=useState(false),[menu,toggle]=useState(false),[settings,change]=useState(false)
  function go(v:string,f='All'){select(v);choose(f);find('');edit(undefined);toggle(false);warn('');say('');change(false)}
+ const send=(payload:object)=>api({action:'desk',data:{...payload,...(workspace?{workspace}:{})}})
  async function load(){
-   let result=await api({action:'desk',data:{op:'load'}}),page=result.tickets
-   while(page.length===500){page=(await api({action:'desk',data:{op:'load',before:page.at(-1).id}})).tickets;result.tickets=result.tickets.concat(page)}
+   let result=await send({op:'load'}),page=result.tickets
+   while(page.length===500){page=(await send({op:'load',before:page.at(-1).id})).tickets;result.tickets=result.tickets.concat(page)}
    set(result)
  }
  useEffect(()=>{if(!demo&&(!plan||plan.active))load().catch(e=>warn(message(e)))},[])
+ useEffect(()=>{
+   if(!workspace)return
+   let mounted=true
+   const check=()=>{if(!document.hidden)api({action:'desk',data:{op:'teams'}}).then(result=>{
+     if(mounted&&!result.teams.some((t:{key:string,pending:boolean})=>t.key===workspace&&!t.pending))location.replace('/desk')
+   }).catch(()=>{if(mounted)location.replace('/desk')})}
+   const timer=window.setInterval(check,60000)
+   document.addEventListener('visibilitychange',check)
+   return ()=>{mounted=false;window.clearInterval(timer);document.removeEventListener('visibilitychange',check)}
+ },[workspace])
  if(plan?.unstarted)return <Setup api={api} email={email} desk start done={()=>location.reload()}/>
  if(plan&&!plan.active)return <main className="helpDesk setup"><div className="sheet"><Subscribe api={api} current={plan}/><button onClick={logout}>Log out</button></div></main>
  if(!data)return <main className="helpDesk setup">{error||'Loading Desk…'}{error&&<button onClick={()=>location.reload()}>Retry</button>}</main>
+ if(workspace&&!data.workspace)return <a href="/desk">Return to workspaces</a>
  if(!data.workspace||settings)return <Setup api={api} email={email} desk profile={data.workspace?.details} done={()=>location.reload()}/>
  const ws=data.workspace,tickets=data.tickets
+ const manager=data.manager===true&&!workspace
  const tests:Record<string,(t:Item)=>boolean>={
  'Overdue':t=>late(t.details),'Due today':t=>!finished(t.details)&&new Date(t.details.due).toDateString()===new Date().toDateString(),
  Open:t=>t.details.status==='Open',Pending:t=>t.details.status==='Pending',Unassigned:t=>!t.details.agent&&!finished(t.details),Watching:t=>t.details.watch}
@@ -209,7 +223,7 @@ export function Desk({api,email,logout,demo,plan,staffPreview}:Props){
      const row:Item={id:editor?.id??Math.max(...tickets.map(t=>t.id),0)+1,created:editor?.created||now,modified:now,revision:(editor?.revision||0)+1,details:payload.details,history:[...(editor?.history||[]),{...payload.details,at:now,note:payload.note}]}
      set({...data!,tickets:[row,...tickets.filter(t=>t.id!==row.id)]})
    }else{
-     await api({action:'desk',data:payload});await load()
+     await send(payload);await load()
    }
    if(payload.op!=='branding')go('Tickets')
    say(payload.op==='branding'?'Portal settings saved.':'Ticket saved · '+payload.details.status)
@@ -228,9 +242,9 @@ export function Desk({api,email,logout,demo,plan,staffPreview}:Props){
  <main><header><button aria-label="Menu" className="menuDesk" onClick={()=>toggle(!menu)}><Menu/></button><b>{ws.details.company}</b>
  <label><Search size={16}/><input aria-label="Search tickets" placeholder="Search tickets, people or keywords" value={search} onChange={e=>{select('Tickets');edit(undefined);find(e.target.value)}}/></label>
  <button className="solid" onClick={()=>{go('Tickets');edit(null)}}><Plus size={16}/>New ticket</button></header>
- <div className="inside">{demo&&<p className="noticeDesk">Use fictional data only. Refresh to clear changes. {staffPreview?<a href="/brightdesk">Back to Desk</a>:<a href="/desk/create">Create your Desk</a>}</p>}
+ <div className="inside">{demo&&<p className="noticeDesk">Use fictional data only. Refresh to clear changes. <a href="/brightdesk">Back to Desk</a></p>}
  {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
- {editor!==undefined?<Editor key={editor?.id||'new'} item={editor||undefined} busy={busy} cancel={()=>go('Tickets')} save={(details,note)=>save(editor?{op:'edit',id:editor.id,revision:editor.revision,details,note}:{op:'create',details})}/>:<>
+ {editor!==undefined?<Editor agents={Array.from(new Set(data.staff.filter(m=>m.state==='Active').map(m=>m.name)))} key={editor?.id||'new'} item={editor||undefined} busy={busy} cancel={()=>go('Tickets')} save={(details,note)=>save(editor?{op:'edit',id:editor.id,revision:editor.revision,details,note}:{op:'create',details})}/>:<>
  <div className="line"><h1>{view}</h1>{['Board','Tickets'].includes(view)?<select aria-label="Filter" value={filter} onChange={e=>choose(e.target.value)}>{Array.from(new Set(['All',...Object.keys(tests),...states,...levels,...categories])).map(x=><option key={x}>{x}</option>)}</select>:<span>{data.plus?'Desk Plus':'Desk trial'}</span>}</div>
  {['Dashboard','Reports'].includes(view)&&<>
  <div className="metrics">{Object.entries(tests).map(([label,pred])=><button key={label} onClick={()=>filterBy(label)}>{label}<strong>{tickets.filter(pred).length}</strong></button>)}</div>
@@ -240,9 +254,19 @@ export function Desk({api,email,logout,demo,plan,staffPreview}:Props){
  {view==='Tickets'&&<div className="panel"><h3>{items.length} tickets</h3>{items.map(row)}{!items.length&&<p>No tickets match this view.</p>}</div>}
  {view==='Board'&&<div className="board">{states.map(x=><div key={x}><h3><Badge value={x}/> {items.filter(t=>t.details.status===x).length}</h3>{items.filter(t=>t.details.status===x).map(row)}</div>)}</div>}
  {view==='People'&&<div className="panel"><h3>Requesters</h3>{Array.from(new Set(tickets.map(t=>t.details.requester))).map(x=><button className="legend" key={x} onClick={()=>{go('Tickets');find(x)}}>{x}<b>{tickets.filter(t=>t.details.requester===x).length}</b></button>)}<h3>Agents</h3>{Array.from(new Set(tickets.map(t=>t.details.agent).filter(Boolean))).map(x=><button className="legend" key={x} onClick={()=>{go('Tickets');find(x)}}>{x}<b>{tickets.filter(t=>t.details.agent===x).length}</b></button>)}</div>}
- {view==='Settings'&&<div className="caseGrid"><section className="panel"><h2>Account information</h2><p>{email}</p><p>{ws.details.first} {ws.details.last} · {ws.details.company}</p><p>{ws.details.industry} · {ws.details.size} employees</p>
- {!demo&&<><button onClick={()=>change(true)}>Edit profile</button> <a href="/desk/login?forgot=1">Reset password</a></>}<p>Agent names organize assignments. They do not grant account access.</p></section>
- {!demo&&data.plus?<Branding ws={ws} save={save} busy={busy}/>:<div className="panel"><h3>Business logo & website</h3><p>Available with Desk Plus for ₹299 per month.</p></div>}
- {!demo&&plan&&<Subscribe current={plan} api={api}/>}</div>}</>}
+ {view==='Settings'&&<div className="caseGrid">
+ {manager&&<Staff members={data.staff} owner={email} demo={!!demo} change={async change=>{
+   if(!demo){await send(change);await load();return}
+   const staff=change.op==='add-staff'
+    ?[...data.staff,{id:crypto.randomUUID(),name:change.name,email:change.email,state:'Pending' as const}]
+    :data.staff.filter(m=>m.id!==change.id)
+   set({...data,staff})
+ }}/>}
+ <section className="panel"><h2>Account information</h2><p>{email}</p><p>{manager?ws.details.first+' '+ws.details.last:data.staffName} · {ws.details.company}</p>
+ <p>{manager?'Workspace administrator':'Staff'}</p>
+ {manager&&<p>{ws.details.industry} · {ws.details.size} employees</p>}
+ {!demo&&<>{manager&&<button onClick={()=>change(true)}>Edit profile</button>} <a href="/desk/login?forgot=1">Reset password</a> · <a href="/desk">Switch workspace</a></>}<p>Assigning a name on a ticket does not grant access.</p></section>
+ {manager&&(!demo&&data.plus?<Branding ws={ws} save={save} busy={busy}/>:<div className="panel"><h3>Business logo & website</h3><p>Available with Desk Plus for ₹299 per month.</p></div>)}
+ {manager&&!demo&&plan&&<Subscribe current={plan} api={api}/>}</div>}</>}
  </div></main></div>
 }

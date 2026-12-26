@@ -1,4 +1,4 @@
-import {useState,useEffect,useRef,type FormEvent} from 'react'
+import {useState,useEffect,useRef} from 'react'
 import {LayoutDashboard,Building2,Wallet,ReceiptText,LogOut,ShieldCheck,RefreshCw,Plus,Search,X,ArrowUpRight,ChevronRight,ChevronLeft,CalendarDays,CheckCircle2,Clock3} from 'lucide-react'
 
 const tabs=['Overview','Companies','Subscriptions','Revenue'] as const
@@ -8,7 +8,7 @@ const states=['Paid','Unpaid','Unrecorded'] as const
 type Status=typeof states[number]
 type Company={access?:string,until?:string,actor:string,label:string,company:string|null,enabled:boolean,joined:string,logins:number,last_login:string|null}
 type Entry={actor:string,month:string,status:Status,amount:number,revision:number}
-type Payment={id:string,actor:string,amount:number,months:number,submitted:string,utr:string,status:string,until?:string}
+type Payment={product?:string,id:string,actor:string,amount:number,months:number,submitted:string,utr:string,status:string,until?:string}
 type Desk={payments?:Payment[],month:string,companies:Company[],records:Entry[]}
 type Row=Company&{entry:Entry}
 type Props={api:(body:object)=>Promise<any>,logout:()=>void}
@@ -53,19 +53,6 @@ export function Platform({api,logout}:Props){
  function modal(row:Row|'new'|null){
    warn('');say('');open(row)
 
- }
- async function save(e:FormEvent<HTMLFormElement>){
-   e.preventDefault()
-   if(!edit||busy)return
-   const fields=new FormData(e.currentTarget)
-   wait(true);warn('')
-   try{
-     if(edit==='new'){
-       await api({action:'register',email:fields.get('email'),password:fields.get('password')})
-       open(null);go('Companies');select(data!.month);say('Merchant created. Share access privately. No email was sent.')
-       await load()
-     }
-   }catch(e){warn(message(e))}finally{wait(false)}
  }
  async function decide(action:'approve'|'reject',fields?:FormData){
    if(!review||busy)return
@@ -112,7 +99,7 @@ export function Platform({api,logout}:Props){
      <div className="deskPeriod"><button className="bare" disabled={month<=start} aria-label="Previous month" onClick={()=>{select(offset(month,-1));turn(0);say('')}}><ChevronLeft/></button>
       <CalendarDays/>{monthName(month)}<button className="bare" disabled={month>=data.month} aria-label="Next month" onClick={()=>{select(offset(month,1));turn(0);say('')}}><ChevronRight/></button></div>
      <button disabled={busy} aria-label="Refresh" title="Refresh" onClick={()=>{say('');void load()}}><RefreshCw/></button>
-     <button className="primary" disabled={busy} onClick={()=>modal('new')}><Plus/>Create user</button>
+     <button className="primary" disabled={busy} onClick={()=>modal('new')}><Plus/>Invite merchant</button>
     </div>
   </div>
   {error&&!edit&&!review&&<div role="alert">{error}</div>}{notice&&<div className="success" role="status">{notice}</div>}
@@ -122,12 +109,12 @@ export function Platform({api,logout}:Props){
     <h2>UPI verification <small>{queue.length} pending</small></h2>
     {!queue.length&&<p>No payments waiting for review.</p>}
     {queue.map(p=><div className="plusRecord" key={p.id}><span><b>{data.companies.find(c=>c.actor===p.actor)?.label}</b><small>#{p.id.slice(0,8)} · {stamp(p.submitted,true)}</small></span>
-      <span>{money(p.amount)} · {p.months} mo</span><button onClick={()=>{warn('');say('');inspect(p)}}>Review</button></div>)}
+      <span>{p.product==='desk'?'Desk':'Billing'} · {money(p.amount)} · {p.months} mo</span><button onClick={()=>{warn('');say('');inspect(p)}}>Review</button></div>)}
   </section>}
   {review&&<Modal label="Verify bank credit" busy={busy} close={()=>{inspect(null);warn('')}}>
    <form className="form" onSubmit={e=>{e.preventDefault();void decide('approve',new FormData(e.currentTarget))}}>
      <p>{data.companies.find(c=>c.actor===review.actor)?.label}</p>
-     <div className="deskFacts"><small>Order</small>#{review.id.slice(0,8).toUpperCase()}<small>Plus</small>{review.months} mo · {money(review.amount)}<small>Claimed UTR</small>{review.utr}<small>Submitted</small>{stamp(review.submitted,true)}</div>
+     <div className="deskFacts"><small>Order</small>#{review.id.slice(0,8).toUpperCase()}<small>{review.product==='desk'?'Desk':'Billing'} Plus</small>{review.months} mo · {money(review.amount)}<small>Claimed UTR</small>{review.utr}<small>Submitted</small>{stamp(review.submitted,true)}</div>
      <p>Check the ICICI statement for this order, payer, reference and amount. An email or screenshot alone is insufficient.</p>
      <label>Bank reference<input name="utr" inputMode="numeric" pattern="[0-9]{12}" required maxLength={12} autoComplete="off"/></label>
      <label>Amount credited (₹)<input name="amount" type="number" min="0.01" step="0.01" required/></label>
@@ -164,12 +151,11 @@ export function Platform({api,logout}:Props){
     {!overview&&list.length>size&&<div className="spread deskPages"><button disabled={!page} onClick={()=>turn(page-1)}>Previous</button>Page {page+1} of {Math.ceil(list.length/size)}<button disabled={(page+1)*size>=list.length} onClick={()=>turn(page+1)}>Next</button></div>}
   </section>
   <p className="deskNote">Revenue counts approved bank credits in the month verified. The current month includes active prepaid subscriptions. Dates use India time.</p>
-  {edit&&<Modal label={edit==='new'?'New merchant':'Company details'} close={()=>modal(null)} busy={busy}>
-    <form className="form" method="post" onSubmit={save}>
+  {edit&&<Modal label={edit==='new'?'Invite merchant':'Company details'} close={()=>modal(null)} busy={busy}>
+    <div className="form">
     {edit==='new'?<>
-      <label>Merchant email<input type="email" maxLength={254} name="email" autoComplete="off" required/></label>
-      <label>Password<input type="password" minLength={12} maxLength={128} name="password" autoComplete="new-password" required/></label>
-      <small>Verify the merchant’s identity first. Use at least 12 characters. This creates an empty shop with merchant access only.</small>
+      <p>Share this link with the merchant. They’ll verify their email and set up their own workspace.</p>
+      {['/billingsys/create','/desk/create'].map(path=><label key={path}>{path.startsWith('/desk')?'Desk':'Billing'} signup link<input readOnly onFocus={e=>e.target.select()} value={location.origin+path}/></label>)}
     </>:<>
       <div><h2>{title(edit)}</h2><p>{edit.label}</p></div>
       <div className="deskFacts"><small>Joined</small>{stamp(edit.joined,true)}<small>Last login</small>{edit.last_login?stamp(edit.last_login,true):'Never'}<small>Sign-ins</small>{edit.logins}<small>Account</small>{edit.enabled?'Enabled':'Disabled'}</div>
@@ -177,8 +163,8 @@ export function Platform({api,logout}:Props){
       {(data.payments||[]).filter(p=>p.actor===edit.actor).map(p=><div className="plusRecord" key={p.id}><span>{money(p.amount)} · {p.status}<small>UTR {p.utr}</small></span><small>{stamp(p.submitted)}</small></div>)}
     </>}
     {error&&<div role="alert">{error}</div>}
-    <div className="deskActions"><button type="button" disabled={busy} onClick={()=>modal(null)}>{edit==='new'?'Cancel':'Close details'}</button>{edit==='new'&&<button className="primary" disabled={busy}>Create merchant</button>}</div>
-    </form>
+    <div className="deskActions"><button type="button" disabled={busy} onClick={()=>modal(null)}>Close</button></div>
+    </div>
   </Modal>}
  </main></div>
 }

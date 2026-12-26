@@ -29,5 +29,7 @@ jobs:
       - run: npm install --ignore-scripts --no-fund --no-audit
       - run: npm run check
       - run: npm test
+      - name: Check Desk membership in a disposable PostgreSQL cluster
+        run: pg_virtualenv psql -X -v ON_ERROR_STOP=1 -f tests/desk-staff.sql
       - run: npm run build
       - run: npm audit --audit-level=high

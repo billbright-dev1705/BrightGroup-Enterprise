@@ -97,3 +97,26 @@
 .metrics{grid-template-columns:1fr 1fr;gap:9px}.inside{padding:8px 12px}.helpDesk .issue{grid-template-columns:1fr 1fr;gap:6px}.issue>div,.issue>small{grid-column:1/-1}
 .graph{min-height:130px}.helpDesk :is(input,textarea,select){font-size:16px}.entry .authPanel{padding:23px 17px}.entry .authPanel h1{font-size:27px}
 }
+
+.deskTeam{grid-column:1/-1}
+.deskTeam h2,.teamOwner,.staffRow,.staffFields,.deskChooser .teamChoice{display:flex;align-items:center;gap:12px}
+.deskTeam .line span,.deskTeam p{color:#52617a}
+.deskTeam p{margin:8px 0 14px}
+.deskTeam a,.deskChooser a{color:#174ea5;text-decoration:underline}
+.teamOwner{padding:12px 14px;background:#f3f7ff;border-radius:10px;color:#174ea5;flex-wrap:wrap}
+.teamOwner b,.deskTeam a,.staffRow b,.teamChoice b{overflow-wrap:anywhere}
+.teamOwner span{margin-left:auto;font-weight:600}
+.staffFields{align-items:end;flex-wrap:wrap;margin:20px 0 12px}
+.staffFields label{flex:1 1 210px;margin:0}
+.staffFields button{min-height:42px}
+.staffRow{border-top:1px solid #e2e8f0;padding:15px 0;flex-wrap:wrap}
+.staffRow>div:first-child{flex:1 1 150px}
+.staffState{padding:5px 10px;font-size:12px;border-radius:15px;background:#f2f3f6}
+.staffState.Active{color:#00684f;background:#d9f6ed}
+.staffState.Pending{color:#885000;background:#fff2d1}
+.removeStaff{width:100%;padding:16px;background:#fff6f5;border-radius:10px;overflow-wrap:anywhere}
+.helpDesk .removeStaff .danger{background:#b12430;color:white;margin-left:8px}
+.deskChooser h2{margin:24px 0 12px}
+.helpDesk .teamChoice{width:100%;justify-content:space-between;text-align:left;padding:16px;margin-bottom:12px}
+.deskChooser .teamChoice span:last-child{flex:none;color:#174ea5}
+@media(max-width:520px){.staffFields button,.staffRow>button{width:100%;justify-content:center}.teamOwner span{margin-left:0}.deskTeam .line{flex-wrap:wrap}.staffRow>div:first-child{flex-basis:60%}.deskTeam{padding:15px}}

@@ -22,10 +22,10 @@ function fixture(){
    if(method==='check')return {limited:false}
    if(method==='access'&&data.op==='allowed')return {allowed:!!f.reserved}
    if(method==='access'&&data.op==='login')return null
-   if(method==='enroll')return f.kind?{kind:f.kind,uid}:null
+   if(method==='join')return f.kind?{kind:f.kind,uid}:null
    throw Error('Unexpected database request')
  }
- f.run=body=>managed({db:'fixture',origin},{body,headers:{cookie:f.cookie}},res,call,auth)
+ f.run=body=>managed({db:'fixture',project:origin,origin},{body:{consent:true,...body},headers:{cookie:f.cookie}},res,call,auth,{},async()=>{})
  return f
 }
 test('Public signup requests confirmation and never issues a shop session or accepts a role',async()=>{
@@ -35,7 +35,7 @@ test('Public signup requests confirmation and never issues a shop session or acc
  const req=f.events.find(e=>e.path?.startsWith('signup?'))
  assert.equal(new URLSearchParams(req.path.split('?')[1]).get('redirect_to'),origin+'/billingsys/email')
  assert.deepEqual(Object.keys(req.payload).sort(),['code_challenge','code_challenge_method','email','password'])
- assert.equal(f.events.some(e=>e.method==='enroll'),false)
+ assert.equal(f.events.some(e=>e.method==='join'),false)
 })
 test('Registration respects disabled signup, required verification and reserved operator addresses',async()=>{
  const f=fixture()
@@ -60,7 +60,7 @@ test('Google authorization uses the production callback and browser-bound PKCE b
  assert.equal(result.kind,'merchant')
  const exchange=f.events.find(e=>e.path==='token?grant_type=pkce')
  assert.equal(createHash('sha256').update(exchange.payload.code_verifier).digest('base64url'),url.searchParams.get('code_challenge'))
- const record=f.events.find(e=>e.method==='enroll').data
+ const record=f.events.find(e=>e.method==='join').data
  assert.equal(record.account_id,f.uid)
  assert.equal(record.address,email)
  assert.match(f.cookie[0],/__Host-bgmanaged=.*Secure; HttpOnly; SameSite=Strict/)
@@ -71,10 +71,25 @@ test('Unverified identities and inactive or operator-only accounts cannot obtain
  const login={action:'login',email,password}
  f.user.email_confirmed_at=null
  await assert.rejects(f.run(login),{status:401})
- assert.equal(f.events.some(e=>e.method==='enroll'),false)
+ assert.equal(f.events.some(e=>e.method==='join'),false)
  f.user.email_confirmed_at='now';f.kind=null
  await assert.rejects(f.run(login),{status:403})
  f.kind='operator'
  await assert.rejects(f.run(login),{status:401})
  assert.equal(f.cookie,'')
+})
+
+test('Verified identities without membership require consent before enrollment',async()=>{
+ const f=fixture()
+ const result=await f.run({action:'login',email,password,consent:false})
+ assert.deepEqual(result,{needsConsent:true})
+ assert.equal(f.events.some(e=>e.method==='join'),false)
+ assert.equal(f.cookie,'')
+})
+test('Tampered verification cookies cannot complete enrollment',async()=>{
+ const f=fixture()
+ await f.run({action:'google'})
+ f.cookie=f.cookie.replace(/\.[a-f0-9]{64};/,'.invalid;')
+ await assert.rejects(f.run({action:'exchange',code:randomUUID()}),{status:403})
+ assert.equal(f.events.some(e=>e.method==='join'),false)
 })

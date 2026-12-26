@@ -21,22 +21,44 @@ for (const file of ['employees.html','accounts.css','client.js','employee.js','c
 const bundle = {bundle:true, jsx:'automatic', define:{'process.env.NODE_ENV':'"production"'}}
 await build({...bundle, entryPoints:['web/pages.tsx'], platform:'node', packages:'external',
   format:'esm', outfile:'node_modules/.bgoc-render.mjs'})
-const {Page, pages} = await import('../node_modules/.bgoc-render.mjs')
-await build({...bundle, entryPoints:['web/start.tsx'], minify:true, outfile:'public/site.js', target:'es2020'})
+const {Page, pages, questions} = await import('../node_modules/.bgoc-render.mjs')
+await build({...bundle, entryPoints:{site:'web/start.tsx',merchant:'web/merchant.tsx'}, minify:true,
+  outdir:'public',format:'esm',splitting:true,chunkNames:'chunks/[name]-[hash]',target:'es2020'})
 await cp('web/site.css','public/site.css')
+const origin='https://brightgroup-tau.vercel.app'
+const routes={home:'/',billing:'/brightbilling',desk:'/brightdesk',pricing:'/pricing',faq:'/faq',help:'/help.html'}
+const urls=Object.values(routes).map(path=>'<url><loc>'+origin+path+'</loc></url>')
+await writeFile('public/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+urls.join('')+'</urlset>')
+function metadata(key,title,description){
+  if(!routes[key])return '<meta name="robots" content="noindex,nofollow">'
+  const url=origin+routes[key]
+  const node={'@context':'https://schema.org',url,name:title,description,'@type':'WebPage'}
+  if(key==='home')Object.assign(node,{'@type':'Organization',name:'Bright Group',logo:origin+'/assets/brand-icon.webp'})
+  if(key==='billing'||key==='desk'||key==='pricing'){
+    Object.assign(node,{'@type':'SoftwareApplication',applicationCategory:'BusinessApplication',operatingSystem:'Web',
+      name:key==='desk'?'Bright Desk':'Bright Billing'})
+    if(key==='desk')node.offers={'@type':'Offer',name:'Desk Plus monthly',price:299,priceCurrency:'INR',url:origin+'/pricing'}
+    else node.offers=[['One month',399],['Six months',1794]].map(([name,price])=>({
+      '@type':'Offer',name,price,priceCurrency:'INR',url:origin+'/pricing'}))
+  }
+  if(key==='faq')Object.assign(node,{'@type':'FAQPage',mainEntity:questions.map(([name,text])=>({
+    '@type':'Question',name,acceptedAnswer:{'@type':'Answer',text}}))})
+  const json=JSON.stringify(node).replaceAll('<','\\u003c')
+  return `<link rel="canonical" href="${url}"><script type="application/ld+json">${json}</script>`
+}
 for (const [key, [path,title,description]] of Object.entries(pages)) {
   const html = renderToString(createElement(Page,{page:key}))
   // Verify the prerendered routes as users and crawlers receive them.
   const links = [...html.matchAll(/href="([^"]+)"/g)].map(match=>match[1])
   if(key==='home'){
     const loginMenu = html.match(/<details class="loginMenu">([\s\S]*?)<\/details>/)?.[1] || ''
-    for(const target of ['/billingsys/email','/employees.html']){
+    for(const target of ['/billingsys/email','/desk/login']){
       if(!loginMenu.includes('href="'+target+'"'))throw Error('Missing login option '+target)
     }
   }
   const required = {
-    home:['/brightbilling','/brightdesk','#products','/billingsys/email','/employees.html'],
-    desk:['/desk/preview','/employees.html','/apps/amc/'],
+    home:['/brightbilling','/brightdesk','#products','/billingsys/email','/desk/login'],
+    desk:['/desk/preview','/desk/login','/desk/create'],
     billing:['/billingsys/email','/billingsys/create','/admin/preview','/pos']
   }
   for(const link of required[key]||[])if(!links.includes(link))throw Error(key+' missing '+link)
@@ -47,20 +69,9 @@ for (const [key, [path,title,description]] of Object.entries(pages)) {
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} | BGOC Workspace</title><meta name="description" content="${description}">
 <link rel="icon" href="/assets/brand-icon.webp"><link rel="stylesheet" href="/site.css">
-<script src="/site.js" defer></script></head>
+${metadata(key,title,description)}
+<script type="module" src="/site.js"></script></head>
 <body><div id="root" data-page="${key}">${html}</div></body></html>`)
 }
-await build({...bundle, entryPoints:['web/merchant.tsx'], minify:true, outfile:'public/merchant.js', target:'es2020'})
-await cp('web/merchant.css','public/merchant.css')
-
-await build({...bundle, entryPoints:['web/desk-preview.tsx'], minify:true, outfile:'public/desk-preview.js', target:'es2020'})
 await cp('web/desk.css','public/desk.css')
-await writeFile('public/desk-preview.html', `<!doctype html>
-<html lang="en-IN"><head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
-<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
-<title>Ticket demo | Bright Desk</title><link rel="icon" href="/assets/brand-icon.webp">
-<link rel="stylesheet" href="/merchant.css"><link rel="stylesheet" href="/desk.css">
-<script src="/desk-preview.js" defer></script></head>
-<body><div id="desk"><noscript>Enable JavaScript to try the ticket demo.</noscript></div></body></html>`)
+await cp('web/merchant.css','public/merchant.css')
