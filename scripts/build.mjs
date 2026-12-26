@@ -48,6 +48,16 @@ function metadata(key,title,description){
 }
 for (const [key, [path,title,description]] of Object.entries(pages)) {
   const html = renderToString(createElement(Page,{page:key}))
+  // Verify the prerendered routes as users and crawlers receive them.
+  const links = [...html.matchAll(/href="([^"]+)"/g)].map(match=>match[1])
+  const required = {
+    home:['/brightbilling','/brightdesk','#products','/billingsys/email','/desk/login'],
+    desk:['/desk/preview','/desk/login','/desk/create'],
+    billing:['/billingsys/email','/billingsys/create','/admin/preview','/pos']
+  }
+  for(const link of required[key]||[])if(!links.includes(link))throw Error(key+' missing '+link)
+  if(key==='desk'&&(links.some(path=>/^\/(apps\/billing|billingsys|admin|pos)(\/|$)/.test(path))||!html.includes('₹299 a month')))throw Error('Check Desk plan and destinations')
+  if(key==='home'&&(!html.includes('₹399 a month')||!html.includes('₹299 a month')||html.includes('Try a sample sale')))throw Error('Check separate plans')
   await writeFile('public/'+path, `<!doctype html>
 <html lang="en-IN"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">

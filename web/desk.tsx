@@ -180,8 +180,8 @@ function Branding({ws,save,busy}:{ws:Workspace,save:(data:object)=>void,busy:boo
  <label>Paste this link in your website navigation<input readOnly value={url} onFocus={e=>e.target.select()}/></label>
  <label>HTML for your website<textarea readOnly onFocus={e=>e.target.select()} value={'<a href="'+url+'">Contact support</a>'}/></label></>}</section>
 }
-type Props={api:API,email:string,logout:()=>void,demo?:boolean,plan?:any}
-export function Desk({api,email,logout,demo,plan}:Props){
+type Props={api:API,email:string,logout:()=>void,demo?:boolean,plan?:any,staffPreview?:boolean}
+export function Desk({api,email,logout,demo,plan,staffPreview}:Props){
  const [data,set]=useState<Model|undefined>(demo?sample():undefined),[view,select]=useState('Dashboard'),[search,find]=useState(''),[filter,choose]=useState('All'),[editor,edit]=useState<Item|null>(),[error,warn]=useState(''),[notice,say]=useState(''),[busy,wait]=useState(false),[menu,toggle]=useState(false),[settings,change]=useState(false)
  function go(v:string,f='All'){select(v);choose(f);find('');edit(undefined);toggle(false);warn('');say('');change(false)}
  async function load(){
@@ -228,7 +228,7 @@ export function Desk({api,email,logout,demo,plan}:Props){
  <main><header><button aria-label="Menu" className="menuDesk" onClick={()=>toggle(!menu)}><Menu/></button><b>{ws.details.company}</b>
  <label><Search size={16}/><input aria-label="Search tickets" placeholder="Search tickets, people or keywords" value={search} onChange={e=>{select('Tickets');edit(undefined);find(e.target.value)}}/></label>
  <button className="solid" onClick={()=>{go('Tickets');edit(null)}}><Plus size={16}/>New ticket</button></header>
- <div className="inside">{demo&&<p className="noticeDesk">Sample data · Changes last until refresh. <a href="/desk/create">Create your Desk</a></p>}
+ <div className="inside">{demo&&<p className="noticeDesk">Use fictional data only. Refresh to clear changes. {staffPreview?<a href="/brightdesk">Back to Desk</a>:<a href="/desk/create">Create your Desk</a>}</p>}
  {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
  {editor!==undefined?<Editor key={editor?.id||'new'} item={editor||undefined} busy={busy} cancel={()=>go('Tickets')} save={(details,note)=>save(editor?{op:'edit',id:editor.id,revision:editor.revision,details,note}:{op:'create',details})}/>:<>
  <div className="line"><h1>{view}</h1>{['Board','Tickets'].includes(view)?<select aria-label="Filter" value={filter} onChange={e=>choose(e.target.value)}>{Array.from(new Set(['All',...Object.keys(tests),...states,...levels,...categories])).map(x=><option key={x}>{x}</option>)}</select>:<span>{data.plus?'Desk Plus':'Desk trial'}</span>}</div>

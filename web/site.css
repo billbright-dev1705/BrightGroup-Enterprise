@@ -221,3 +221,23 @@ dialog input{margin-top:8px}
 .industry .filters button[aria-pressed=true]{background:#093e30;color:white}
 .industry .filters button{cursor:pointer}
 @media(max-width:800px){.industry{grid-template-columns:1fr;gap:12px;padding-block:34px}}
+
+/* Product selection and the independent support plan */
+.heroText .actions{gap:14px}
+.heroText .actions .btn{min-height:56px;gap:12px;min-width:186px}
+.btn.deskButton{background:#ebe6ff;color:#231f35}
+.btn.deskButton:hover{background:#d9cfff}
+.right>a:only-child{display:inline-flex;align-items:center;gap:5px}
+.productLogin{display:inline-block;margin:14px 0 0 22px;text-decoration:underline;text-underline-offset:4px;font-weight:600}
+.choices h2{font-size:clamp(28px,3vw,44px)}
+.choices h3{margin-top:24px;font-size:23px;color:var(--lime)}
+.choices .wrap{align-items:start}
+.deskPrice{background:#211d37}
+.deskPrice p{color:#e9e4fc}
+@media(max-width:520px){
+  .heroText .actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .heroText .actions .btn{font-size:14px;min-width:0;padding:0 6px;gap:6px}
+  .heroText .actions svg{width:17px}
+  .productLogin{margin-left:15px;font-size:15px}
+}
+@media(max-width:355px){.heroText .actions{grid-template-columns:1fr}.right>a:only-child svg{display:none}}
