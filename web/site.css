@@ -16,8 +16,8 @@ header{position:sticky;top:0;z-index:5}
 .top,.brand,nav,.right,.btn,.actions,.textLink,.label,.footLinks,footer .wrap,.screenTop,.ticket,.queueEnd,.step,.between,.find,.filters,.pay{display:flex;align-items:center}
 .top{height:78px;gap:clamp(28px,5vw,88px);font-weight:600}
 .brand{font-size:21px;letter-spacing:-1px;font-weight:400;white-space:nowrap}
-.brand img{margin-right:10px;border-radius:9px}
-.brand b{margin-right:5px;letter-spacing:-.9px}
+.brand img{margin-right:10px}
+.brand .brandName{width:119px;height:auto;margin:0;border-radius:0}
 nav,.right,.footLinks{gap:clamp(22px,2.5vw,44px)}
 .right{margin-left:auto}
 nav a,.right>a:first-child,footer a{transition:color .2s}
@@ -178,7 +178,7 @@ dialog input{margin-top:8px}
 }
 @media(max-width:690px){
   .wrap{width:90%}.top{gap:9px;height:66px}.brand{font-size:17px;letter-spacing:-.8px}
-  .brand img{width:31px;height:31px;margin-right:7px}.right{gap:14px;font-size:14px}.right .btn{display:none}
+  .brand img{width:31px;height:31px;margin-right:7px}.brand .brandName{width:clamp(78px,24vw,105px)}.right{gap:14px;font-size:14px}.right .btn{display:none}
   .photoHero{align-items:end;min-height:clamp(630px,86svh,780px)}
   .photoHero:after{background:linear-gradient(0deg,#030b07 0%,#051009db 30%,#0311074a 61%,transparent 82%)}
   .backdrop{height:76%;object-position:79% 25%;mask-image:linear-gradient(black 76%,transparent)}

@@ -33,7 +33,7 @@ function metadata(key,title,description){
   if(!routes[key])return '<meta name="robots" content="noindex,nofollow">'
   const url=origin+routes[key]
   const node={'@context':'https://schema.org',url,name:title,description,'@type':'WebPage'}
-  if(key==='home')Object.assign(node,{'@type':'Organization',name:'Elloling',logo:origin+'/assets/brand-icon.webp'})
+  if(key==='home')Object.assign(node,{'@type':'Organization',name:'Elloling',logo:origin+'/assets/elloling-el.svg'})
   if(key==='billing'||key==='desk'||key==='pricing'){
     Object.assign(node,{'@type':'SoftwareApplication',applicationCategory:'BusinessApplication',operatingSystem:'Web',
       name:key==='desk'?'Bright Desk':'Bright Billing'})
@@ -70,7 +70,7 @@ for (const [key, [path,title,description]] of Object.entries(pages)) {
 <html lang="en-IN"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} | Elloling</title><meta name="description" content="${description}">
-<link rel="icon" href="/assets/brand-icon.webp"><link rel="stylesheet" href="/site.css">
+<link rel="icon" type="image/svg+xml" sizes="any" href="/assets/elloling-el.svg"><link rel="stylesheet" href="/site.css">
 ${metadata(key,title,description)}
 <script type="module" src="/site.js"></script></head>
 <body><div id="root" data-page="${key}">${html}</div></body></html>`)

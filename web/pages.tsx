@@ -15,7 +15,7 @@ export const pages = {
 export type PageId = keyof typeof pages
 const demo='/apps/billing/', login='/employees.html', email='contact.brightgroup@gmail.com'
 function Brand(){
-  return <a className="brand" href="/"><img src="/assets/brand-icon.webp" width="38" height="38" alt=""/><b>Elloling</b></a>
+  return <a className="brand" href="/"><img src="/assets/elloling-el.svg" width="38" height="38" alt=""/><img className="brandName" width="119" height="18" src="/assets/elloling-wordmark.svg" alt="Elloling"/></a>
 }
 function LoginMenu(){
   const menu=useRef<HTMLDetailsElement>(null)

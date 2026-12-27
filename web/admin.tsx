@@ -356,7 +356,7 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
    admin={()=>preview?go('Home'):location.assign('/admin/managed')} refresh={()=>load().catch(e=>warn(e.message))} />}</>:<>
   {open&&<button className="shade" aria-label="Close navigation" onClick={()=>menu(false)}/>}
   <aside>
-    <div className="spread logo"><a href="/brightbilling"><img src="/assets/brand-icon.webp" alt="Elloling"/><b>Bright Billing</b></a>
+    <div className="spread logo"><a href="/brightbilling"><img src="/assets/elloling-el.svg" alt="Elloling"/><b>Bright Billing</b></a>
     <button className="bare fold" aria-label="Toggle sidebar" onClick={()=>fold(!collapsed)}><PanelLeft/></button></div>
     <button className="navSearch" onClick={searchBox} aria-label="Search"><Search/><span>Search</span><kbd>Ctrl K</kbd></button>
     <nav aria-label="Store">{navigation.slice(0,2).map(nav)}{page==='Orders'&&<div className="subnav">{['Drafts','Abandoned checkouts'].map(n=><button key={n} onClick={()=>{query('');group(n);menu(false)}}>{n}</button>)}</div>}{nav(navigation[2])}

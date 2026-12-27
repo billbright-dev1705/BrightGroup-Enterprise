@@ -12,7 +12,7 @@ const values=(e:Event)=>{e.preventDefault();return new FormData(e.currentTarget)
 const sectors=[...new Set([...industries.map(([n])=>n),'Software & Internet','IT services & AMC','Education','Healthcare','Financial services','Retail','Real estate & construction','Transportation & logistics','Telecommunications','Government','Energy & utilities','Agriculture','Food & hospitality','E-commerce','Automotive','Fashion & footwear','Media & entertainment','Professional services','Travel','Nonprofit','Other'])]
 export function Intro({desk,signup}:{desk:boolean,signup:boolean}){
  const points=desk?['See overdue and urgent issues first','Assign work and track every resolution','Connect your website with Desk Plus']:['Look up products and check stock','Take payments and issue receipts','Track daily sales across your stores']
- return <div className="entryIntro"><a href={desk?'/brightdesk':'/brightbilling'}><img width="34" height="34" alt="" src="/assets/brand-icon.webp"/>{productName(desk)}</a>
+ return <div className="entryIntro"><a href={desk?'/brightdesk':'/brightbilling'}><img width="34" height="34" alt="Elloling" src="/assets/elloling-el.svg"/>{productName(desk)}</a>
  <h2>{signup?'Start your seven-day trial':desk?'Every issue in one place.':'Your shop at a glance.'}</h2>
  {points.map(x=><p key={x}><CheckCircle2 size={17}/>{x}</p>)}
  <div className="miniDesk"><b>{desk?'Service overview':'Sales overview'}</b><small>Sample workspace</small>
@@ -236,7 +236,7 @@ export function Desk({api,email,logout,demo,plan,workspace}:Props){
  <small className={late(t.details)?'past':''}>{late(t.details)?'Overdue · ':finished(t.details)?'Updated · ':'Due · '}{stamp(finished(t.details)?t.modified:t.details.due)}</small></button>
  const closed=tickets.filter(t=>finished(t.details))
  return <div className="helpDesk deskApp"><nav className={menu?'expanded':''}>
- <strong>{ws.logo?<img width="34" src={ws.logo} alt=""/>:<Ticket/>} Bright Desk</strong>
+ <strong>{ws.logo?<img width="34" src={ws.logo} alt=""/>:<img width="34" height="34" src="/assets/elloling-el.svg" alt="Elloling"/>} Bright Desk</strong>
  {nav.map(([n,Icon])=><button key={n} className={view===n?'selected':''} onClick={()=>go(n)}><Icon size={17}/>{n}</button>)}
  <button onClick={logout}><LogOut size={17}/>{demo?'Exit demo':'Log out'}</button></nav>
  <main><header><button aria-label="Menu" className="menuDesk" onClick={()=>toggle(!menu)}><Menu/></button><b>{ws.details.company}</b>
