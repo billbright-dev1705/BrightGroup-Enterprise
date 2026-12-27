@@ -38,6 +38,7 @@ function list(){
  }
 }
 function receipt(r){
+ $("invoice").hidden=!r.request_id||Date.parse(r.created_at)+45*86400000<=Date.now();
  active=r;$("send").reset();
  $("delivery").textContent=({accepted:"WhatsApp accepted the receipt request. Delivery is not confirmed.",failed:"Receipt saved. WhatsApp declined the message. You can send a draft below.",unknown:"Receipt saved. Check WhatsApp before resending.",duplicate:"Sale already recorded. No additional message was sent."})[r.notification]||"";
  $("send").hidden=r.notification==="accepted";$("receipt-title").textContent=state.name;
@@ -88,6 +89,16 @@ $("save").onclick=async()=>{
  }finally{working=false}
 };
 $("exit").onclick=async()=>{try{await request("logout")}finally{location.replace("/employees.html")}};
+$("invoice").onclick=async()=>{
+ try{
+   const id=active.request_id;
+   const {html}=await request("invoice",{request_id:id});
+   const url=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));
+   const link=document.createElement("a");
+   link.href=url;link.download="Bright-Billing-"+id+".html";link.click();
+   setTimeout(()=>URL.revokeObjectURL(url),10000)
+ }catch{$("delivery").textContent="Invoice unavailable. Only the cashier can download it for 45 days after checkout."}
+};
 $("print").onclick=()=>window.print();$("close").onclick=()=>$("receipt").close();
 $("receipt").onclose=()=>{$("send").reset();active=null};
 $("send").onsubmit=e=>{

@@ -53,3 +53,15 @@
 - For future [hosted checkout](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps/), use server-created orders, verified signed webhook events, captured status, exact INR amount and order matching, and transactional deduplication. Keep card entry on the provider's page and reconcile settlement records before retiring manual review.
 
 This log records implemented controls and outstanding operational checks. It makes no claim of independent certification.
+
+
+## Staged release · Desk, verification and search
+
+These instructions cover the feature branch. Production remains separate.
+
+- Set BILLINGSYS_SUPABASE_PUBLISHABLE and BILLINGSYS_SUPABASE_SECRET together. Store them only in the server environment. The employee function expects the default Supabase publishable and secret key maps. Confirm all consumers work before disabling legacy keys.
+- Set BILLINGSYS_ORIGIN to the exact HTTPS origin. Configure BILLINGSYS_TURNSTILE_SITE_KEY and BILLINGSYS_TURNSTILE_SECRET for that host, including the enrollment action. Use Supabase email confirmation, Google and exact callbacks for /billingsys/email, /billingsys/owner, /billingsys/reset, /desk/login and /desk/reset. Site verification runs on the server. Never put live credentials in previews.
+- In Preview use BILLINGSYS_STAGING_ instead of BILLINGSYS_ for each variable above. Also set BILLINGSYS_STAGING_SUPABASE_PROJECT_REF. Use a stable Vercel branch origin. Keep all preview variables restricted to the trusted branch. Use synthetic data and an isolated email sink. Apply migrations in order on the workspace foundation and deploy the matching employee function. Check anonymous access, owner boundaries, admin MFA, reset links, duplicate UPI references, trial cleanup and portal visibility before release.
+- The two products have independent trial dates, pricing and payment review. Desk Plus costs ₹299 for one month. A Desk agent label is for assignment only. Existing staff accounts retain their separate staff portal. Website integration is a link to a hosted form. It permits submission only. No email or automatic reply is sent by that form.
+- Require the release checks and preview on main. Review audit failures and enable repository secret scanning, push protection and MFA across providers. Configure operational alerts for login spikes, service failures and missed backups. Check the sender's authentication with the mail provider. Manage SPF, DKIM and DMARC only on a domain you control.
+- Verify the commercial hosting plan, restore drill and privacy notice before launch. After promotion check public canonical URLs, structured data, sitemap.xml, robots.txt and the noindex headers on private routes. Submit the live sitemap from the verified Search Console property. Code rollback does not undo SQL changes. Prepare a tested database recovery before applying the migrations.

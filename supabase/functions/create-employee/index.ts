@@ -1,8 +1,8 @@
 // Only the authenticated workspace administrator can provision staff.
 Deno.serve(async (req: Request) => {
  const base=Deno.env.get("SUPABASE_URL")!;
- const publicKey=Deno.env.get("SUPABASE_ANON_KEY")!;
- const serverKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+ const publicKey=JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS")||"{}").default;
+ const serverKey=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}").default;
  const origin="https://brightgroup-tau.vercel.app";
  const reply=(status:number)=>new Response(status===204?null:JSON.stringify({ok:status===201}),{
   status,headers:{"Content-Type":"application/json","Cache-Control":"no-store",
@@ -15,13 +15,18 @@ Deno.serve(async (req: Request) => {
  if(!auth?.startsWith("Bearer "))return reply(401);
  if(!req.headers.get("content-type")?.startsWith("application/json"))return reply(415);
  if(Number(req.headers.get("content-length"))>4096)return reply(413);
+ if(!publicKey?.startsWith("sb_publishable_")||!serverKey?.startsWith("sb_secret_"))return reply(503);
  const scoped={apikey:publicKey,Authorization:auth};
- const privileged={apikey:serverKey,Authorization:"Bearer "+serverKey,"Content-Type":"application/json"};
+ const privileged={apikey:serverKey,"Content-Type":"application/json"};
  try{
   const r=await fetch(base+"/auth/v1/user",{headers:scoped});
   if(!r.ok)return reply(401);
   const user=await r.json();
-  if(!user.id)return reply(401);
+  if(!user.id||!user.email_confirmed_at)return reply(401);
+  const encoded=auth.split(".")[1]?.replaceAll("-","+").replaceAll("_","/");
+  const claims=JSON.parse(atob(encoded));
+  if(claims.sub!==user.id||claims.aal!=="aal2"||!user.factors?.some((f:{factor_type:string,status:string})=>
+    f.factor_type==="totp"&&f.status==="verified"))return reply(403);
   // The inner join also requires org() to see an active session at AAL2 for this admin.
   const response=await fetch(base+"/rest/v1/employee_profiles?select=organization_id,organizations!inner(id)&active=eq.true&role=eq.admin&id=eq."+encodeURIComponent(user.id),{headers:scoped});
   if(!response.ok)return reply(403);

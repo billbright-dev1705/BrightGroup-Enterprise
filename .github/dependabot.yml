@@ -11,3 +11,7 @@ updates:
           - react
           - react-dom
           - "@types/react*"
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

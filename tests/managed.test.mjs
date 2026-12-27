@@ -34,7 +34,7 @@ test('Managed sessions are restricted to their role and never trust client IDs',
   if(p.op==='logout')session=''
   return {uid,kind}
  }
- const invoke=body=>managed({db:'fake'},request(body),res,db,auth)
+ const invoke=body=>managed({db:'fake'},request(body),res,db,auth,{},async()=>{})
  await assert.rejects(invoke({action:'overview'}),{status:401})
  assert.equal((await invoke({action:'login',email,password:'fixture'})).kind,'test')
  await assert.rejects(invoke({action:'overview',kind:'operator'}),{status:403})
@@ -48,7 +48,8 @@ test('Managed sessions are restricted to their role and never trust client IDs',
  cookie='__Host-bgmanaged='+verified
  session=hash('access:'+verified)
  await assert.rejects(invoke({action:'read'}),{status:403})
- assert.deepEqual(await invoke(user),{created:true})
+ await assert.rejects(invoke(user),{status:403})
+ assert.equal(created,false)
  await invoke({action:'logout'})
  await assert.rejects(invoke({action:'session'}),{status:401})
 })
@@ -56,7 +57,7 @@ test('Managed sessions are restricted to their role and never trust client IDs',
 test('An unrelated integration never supplies a paired key to the BillingSys database',()=>{
  const env={SUPABASE_PROJECT_REF:'unrelated',SUPABASE_SECRET_KEY:'unrelated',SUPABASE_ANON_KEY:'legacy'}
  assert.equal(config(env).matchesDb,false)
- const local=config({...env,BILLINGSYS_SUPABASE_SECRET:'sb_secret_fixture'})
+ const local=config({...env,BILLINGSYS_SUPABASE_PUBLISHABLE:'sb_publishable_fixture',BILLINGSYS_SUPABASE_SECRET:'sb_secret_fixture'})
  assert.equal(local.matchesDb,true)
  assert.equal(local.db,'sb_secret_fixture')
  assert.notEqual(local.authKey,local.db)

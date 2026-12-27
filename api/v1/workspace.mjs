@@ -1,8 +1,10 @@
 import {randomUUID} from 'node:crypto'
 import {clientIP,hash,limitLogin,requireProof,throttle,audit} from '../../lib/security.mjs'
-import {project as root,publicKey as key,config as database,rpc} from '../../lib/database.mjs'
+import {staffRequest} from '../../lib/validation.mjs'
+import {config as database,rpc} from '../../lib/database.mjs'
 
-// User JWTs and RLS scope employee data. Privileged calls only update login counters.
+import {download,notify} from '../../lib/delivery.mjs'
+// Session identity and organization are verified before calling the private delivery RPC.
 const proofFor=token=>hash("workspace-csrf:"+token)
 async function attempts(action,ip,identity){
   const c=database(process.env)
@@ -18,7 +20,7 @@ const str = (s,n) => typeof s==="string" && s.trim().length>0 && s.length<=n && 
 const shape = (b,fields) => check(b && typeof b==="object" && !Array.isArray(b) && Object.keys(b).sort().join("|")===fields.split(" ").sort().join("|") && !Object.keys(b).some(k=>k.includes("|")));
 const statuses=['Ticket Created','Assigned','Diagnosis','Awaiting Approval','In Progress','Awaiting Spare Parts','Awaiting Customer Response','On Hold','Quality Check','Resolved','Closed','Reopened','Cancelled'];const cats=['HW – Hardware','SW – Software','NW – Networking','PR – Printer','DR – Data recovery','DM – Data migration','CL – Cloud','OS – OS installation','RM – Remote','PM – Preventive maintenance','IN – Installation','WA – Warranty'];const types=['IND','RET','SMB','STP','COR','MFG','AMC'];const priorities=['P1 – Critical','P2 – High','P3 – Medium','P4 – Low'];const modes=['On-site','Remote','Workshop','Pickup and delivery'];const bills=['Chargeable','AMC Covered','Warranty','Complimentary','Quotation Required'];
 const ticketFields="id,number,subject,customer,customer_type,phone,category,mode,priority,technician,billing,description,status,notes,invoice,cost,created_at";
-const receiptFields="number,created_at,lines,payment_method,total_paise";
+const receiptFields="request_id,number,created_at,lines,payment_method,total_paise";
 const itemFields="id,sku,name,price_paise,stock";
 function messaging(org){
  const e=process.env;
@@ -72,14 +74,16 @@ export default async function handler(req,res){
     if(Buffer.isBuffer(raw))raw=raw.toString();
     if(typeof raw==="string"){try{raw=JSON.parse(raw)}catch{fail(400)}}
     if(Buffer.byteLength(JSON.stringify(raw||{}))>32768)fail(413);
-    shape(raw,"action data");
-    check(/^[a-z-]{2,24}$/.test(raw.action)&&typeof raw.action==="string");
-    const b=raw.data;check(b && typeof b==="object" && !Array.isArray(b));
+    check(staffRequest.safeParse(raw).success);
+    const b=raw.data;
+    const {matchesDb,project:root,authKey:key,origin,preview}=database(process.env);
+    if(!matchesDb)fail(503);
+    if(h.origin!==origin)fail(403);
     const ip=clientIP(req);
-    const allowed=["login","logout","session","verify","password","directory","create","desk","technician","ticket","update","counter","item","sale"];
+    const allowed=["login","logout","session","verify","password","directory","create","revoke","desk","technician","ticket","update","counter","item","sale","invoice"];
     if(!allowed.includes(raw.action))fail(404);
     action=raw.action;
-    throttle(ip+":"+action,({login:20,verify:12,password:5,create:15,sale:150})[action]||350);
+    throttle(ip+":"+action,({login:20,verify:12,password:5,create:15,revoke:15,sale:150})[action]||350);
     const cookies=Object.fromEntries((h.cookie||"").split(/; */).filter(x=>x.startsWith("__Host-bg")).map(x=>x.split("=")));
     let token=cookies["__Host-bga"], refresh=cookies["__Host-bgr"];
     if(refresh||token){
@@ -87,7 +91,7 @@ export default async function handler(req,res){
       if(!["login","session","directory","desk","counter"].includes(action))requireProof(h["x-workspace-csrf"],proof);
     }
     async function call(path,method="GET",body,bearer=token){
-      const r=await fetch(root+path,{method,headers:{apikey:key,...(bearer&&bearer!==key?{Authorization:"Bearer "+bearer}:key.startsWith("eyJ")?{Authorization:"Bearer "+key}:{}),"Content-Type":"application/json",Prefer:"return=representation"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(9000),redirect:"error"});
+      const r=await fetch(root+path,{method,headers:{apikey:key,...(bearer&&bearer!==key?{Authorization:"Bearer "+bearer}:{}),"Content-Type":"application/json",Prefer:"return=representation"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(9000),redirect:"error"});
       const result=await r.json().catch(()=>null);
       if(!r.ok)fail(r.status===429?429:r.status===401?401:r.status===403?403:r.status===409?409:r.status>=500?502:400);
       return result;
@@ -111,7 +115,7 @@ export default async function handler(req,res){
     }
     if(!token)fail(401);
     const user=await call(auth+"user");
-    if(!user?.id)fail(401);
+    if(!user?.id||!user.email_confirmed_at)fail(401);
     actor=user.id;
     const claims=()=>JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString());
     const [p]=await call(rest+"employee_profiles?select=username,full_name,role,active&id=eq."+user.id);
@@ -131,9 +135,14 @@ export default async function handler(req,res){
       }else if(action==="login"||action==="session"){
         if(verified)return reply(200,{mfa:true,factor:verified.id});
         if(action!=="login")return reply(200,{restart:true});
-        const f=await call(auth+"factors","POST",{factor_type:"totp",issuer:"BGOC Workspace",friendly_name:"Workspace "+randomUUID().slice(0,8)});
+        const f=await call(auth+"factors","POST",{factor_type:"totp",issuer:"Elloling",friendly_name:"Workspace "+randomUUID().slice(0,8)});
         return reply(200,{mfa:true,factor:f.id,secret:f.totp.secret});
       }else fail(403);
+    }
+    if(admin){
+      const current=action==="verify"?await call(auth+"user"):user;
+      if(current.id!==user.id||!current.email_confirmed_at||claims().aal!=="aal2"||
+        !current.factors?.some(f=>f.factor_type==="totp"&&f.status==="verified"))fail(403);
     }
     const [org]=await call(rest+"organizations?select=id,name,plan,lifetime,active");
     if(!org?.active||!org.id)fail(403);
@@ -144,17 +153,28 @@ export default async function handler(req,res){
       shape(b,"password");check(strong(b.password));
       await call(auth+"user","PUT",{password:b.password});issue(null);await call(auth+"logout?scope=global","POST",{});return ok({ok:true});
     }
-    if(action==="directory"||action==="create"){
+    if(["directory","create","revoke"].includes(action)){
       if(!admin)fail(403);
-      if(action==="directory")return ok(await call(rest+"employee_profiles?select=username,full_name,role,active"+scope+"&order=created_at.desc"));
+      if(action==="directory")return ok(await call(rest+"employee_profiles?select=id,username,full_name,role,active"+scope+"&active=eq.true&order=created_at.desc"));
+      if(action==="revoke"){
+        shape(b,"id");check(typeof b.id==="string"&&uuid.test(b.id));
+        record=b.id;
+        if(b.id===actor||await call(rest+"rpc/revoke_workspace_staff","POST",{target:b.id})!==true)fail(403);
+        return ok({ok:true});
+      }
       shape(b,"username full_name password role");check(strong(b.password)&&str(b.full_name,120)&&/^[a-z0-9][a-z0-9_.-]{2,39}$/.test(b.username)&&["employee","technician","accounts"].includes(b.role));
       await call("/functions/v1/create-employee","POST",b);return ok({ok:true});
     }
-    if(["counter","item","sale"].includes(action)){
+    if(["counter","item","sale","invoice"].includes(action)){
       if(!["admin","accounts","employee"].includes(p.role))fail(403);
-      const config=messaging(org);
+      if(action==="invoice"){
+        shape(b,"request_id");check(typeof b.request_id==="string"&&uuid.test(b.request_id));
+        return ok(await download((method,data)=>rpc(database(process.env),method,data),user.id,b.request_id,org.id));
+      }
+      const config=preview?null:messaging(org);
       if(action==="counter"){
         const [items,receipts]=await Promise.all([call(rest+"retail_items?select="+itemFields+scope+"&order=name"),call(rest+"sales_receipts?select="+receiptFields+scope+"&order=created_at.desc&limit=30")]);
+        notify(database(process.env),user.id,"billing",null,org.id);
         return ok({items,receipts,admin,name:org.name,automatic:!!config});
       }
       if(action==="item"){
@@ -190,6 +210,7 @@ export default async function handler(req,res){
           saved.notification=await notifyCustomer(config,whatsapp.mobile,saved.number);
           console.log(JSON.stringify({id,notification:saved.notification}))
         }
+        notify(database(process.env),user.id,"billing",b.request_id,org.id);
         return ok(saved)
       }
       catch(e){if(e.status===409||e.status===400){const prior=await lookup();if(prior)return match(prior)}throw e}
@@ -197,6 +218,7 @@ export default async function handler(req,res){
     if(!["admin","employee","technician"].includes(p.role)||!["plus","pro"].includes(org.plan))fail(403);
     if(action==="desk"){
       const [tickets,techs]=await Promise.all([call(rest+"tickets?select="+ticketFields+scope+"&order=created_at.desc"),call(rest+"technicians?select=name"+scope+"&order=name")]);
+      notify(database(process.env),user.id,"desk",null,org.id);
       return ok({tickets,roster:techs.map(x=>x.name),admin});
     }
     if(action==="technician"){
