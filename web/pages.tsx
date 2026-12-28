@@ -160,21 +160,27 @@ function Pricing({billing=false}:{billing?:boolean}){
     <div><h2>Try Plus free for 7 days.</h2><p>Start with a verified email. No card required and no automatic renewal.</p><a href="/billingsys/create" className="btn lime">Start free trial <ArrowRight/></a></div>
     <div><h3>₹399 a month</h3><p>Pay ₹1,794 for six months and save ₹600. That’s ₹299 per month. Pay by UPI in Settings after signup.</p><a className="textLink" href="/billingsys/email">Log in <ArrowUpRight/></a></div>
   </div></section>
-  return <section className="pricing" id="pricing"><div className="wrap">
-    <div><h2>Explore Bright Desk</h2><p>Try creating, assigning and closing a sample ticket. Demo changes clear on refresh.</p><a className="btn lime" href="/desk/preview">Try the ticket demo <ArrowRight/></a></div>
-    <div><h3>Already on a team?</h3><p>Sign in with the staff account your organization provided. Contact your administrator if you need access.</p><a className="textLink" href="/desk/login">Desk login <ArrowRight/></a></div>
+  return <section className="pricing choices deskPrice" id="pricing"><div className="wrap">
+    <div><h2>Desk Subscription</h2><h3>₹399 a month</h3>
+      <p>Your team gets 7 days free from the first workspace visit. Unpaid workspaces lock when the trial ends. Billing is sold separately.</p>
+      <a className="btn lime" href="mailto:contact@elloling.com?subject=Bright%20Desk%20subscription">Request a trial <ArrowUpRight/></a>
+      <div><a className="textLink" href="/desk/login">Staff login <ArrowRight/></a></div></div>
+    <div><h2>Desk Enterprise</h2><h3>Contact Elloling</h3>
+      <p>Talk to us about your team, setup and pricing. Enterprise workspaces are exempt from the 7-day trial lock.</p>
+      <a className="textLink" href="tel:+917305792178">7305792178 <ArrowUpRight/></a><br/>
+      <a className="textLink" href="mailto:contact@elloling.com">contact@elloling.com <ArrowUpRight/></a></div>
   </div></section>
 }
 function PlanChoice(){
   return <section className="pricing choices" id="pricing"><div className="wrap">
     <div><h2>Bright Billing Plus</h2><h3>₹399 a month</h3><p>Start with a 7-day trial. Pay ₹1,794 for six months and save ₹600.</p><a className="textLink" href="/brightbilling#pricing">Billing plans <ArrowRight/></a></div>
-    <div><h2>Bright Desk Plus</h2><h3>₹299 a month</h3><p>Planned monthly price. Desk is currently available to existing teams.</p><a className="textLink" href="/brightdesk">Explore Desk <ArrowRight/></a></div>
+    <div><h2>Bright Desk</h2><h3>₹399 a month</h3><p>Subscription includes a 7-day trial. For Enterprise, contact Elloling for pricing and setup.</p><a className="textLink" href="/brightdesk#pricing">Compare Desk plans <ArrowRight/></a></div>
   </div></section>
 }
 
 function Help(){
   return <article className="wrap block policy"><h1>Workspace help</h1><h2>Account access</h2>
-  <p>Create a Bright Billing account with a verified email or Google. Contact your organization administrator for Desk access. Administrators need an authenticator app to sign in. Never share your password, UPI PIN, card details or verification codes with support.</p>
+  <p>Create a Bright Billing account with a verified email or Google. Use your organization's staff account for Bright Desk. <a href="/brightdesk#pricing">Desk Subscription</a> costs ₹399 monthly. Its 7-day trial starts on the team's first visit and locks if unpaid. Enterprise is exempt. Call <a href="tel:+917305792178">7305792178</a> or email <a href="mailto:contact@elloling.com">contact@elloling.com</a> for setup or renewal. Administrators need an authenticator app to sign in. Never share your password, UPI PIN, card details or verification codes with support.</p>
   <a className="textLink" href={login}>Staff login <ArrowRight/></a>
   <h2 id="privacy">Privacy</h2><p>We use Vercel Web Analytics for page visits. Managed accounts use Supabase Auth. Elloling records account creation and sign-in activity for administration. Public samples run in your browser. Use fictional information only. Merchant sign-in uses Supabase Auth with email verification or Google. Temporary address digests limit sign-in and signup attempts. Shop owners control their catalogue, customer records and receipts. The admin preview uses temporary sample data. Staff accounts, service tickets, sales records and security events are processed using Supabase and Vercel to operate the workspace. Authorized staff in your organization can access shared records. Keep medical details and payment credentials out of tickets and receipts.</p>
   <p>For access, correction, deletion, withdrawal of consent or a suspicious message, contact your administrator or <a href={'mailto:'+email}>{email}</a>. Include only your organization and reference number. Records needed for accounting or security may have to be retained.</p>

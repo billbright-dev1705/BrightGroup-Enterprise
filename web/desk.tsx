@@ -60,7 +60,7 @@ export function Setup({api,desk,email,done,start,profile}:{api:API,desk:boolean,
  <strong>{productName(desk)} · {step} of 2</strong><h1>{step===1?'Set up your workspace':'Tell us about your team'}</h1>
  <p>{email}</p>
  <div hidden={step!==1}><div className="pair">{([['first','First name'],['last','Last name'],['company','Company name'],['phone','Phone (optional)']] as const).map(([key,label])=><label key={key}>{label}<input name={key} defaultValue={profile?.[key]} type={key==='phone'?'tel':'text'} pattern={key==='phone'?'[ +()0-9\\-]{0,24}':undefined} maxLength={key==='phone'?24:100} required={key!=='phone'}/></label>)}</div>
- {start&&<p>Finishing setup starts a 7-day trial. Plus costs {desk?'₹299':'₹399'} per month for this product. Unpaid trials lock after seven days. Eligible accounts are deleted ten days later unless payment is under review.</p>}</div>
+ {start&&<p>Finishing setup starts a 7-day trial. The monthly plan costs ₹399. Unpaid trials lock after seven days. {desk?'Enterprise is exempt.':'Eligible accounts are deleted ten days later unless payment is under review.'}</p>}</div>
  <fieldset disabled={step!==2} hidden={step!==2}><legend>What will you use {productName(desk)} for?</legend>
  <div className="choices">{options.map(x=><label key={x}><input type="checkbox" name="focus" value={x} defaultChecked={profile?.focus.includes(x)}/>{x}</label>)}</div>
  <h3>How many employees do you have?</h3>
@@ -146,14 +146,14 @@ function Subscribe({api,current}:{api:API,current:any}){
   wait(true);warn('')
   try{set(await api(body))}catch(e){warn(message(e))}finally{wait(false)}
  }
- return <section className="panel"><h2>Desk Plus · ₹299 per month</h2><p>Includes your logo and website support form. Billed separately from Bright Billing.</p>
+ return <section className="panel"><h2>Desk Subscription · ₹399 per month</h2><p>Includes your logo and website support form. Billed separately from Bright Billing.</p>
  {plan?.until&&<p>Paid through {stamp(plan.until)}</p>}
  {plan?.trialEnd&&<p>Trial ends {stamp(plan.trialEnd)}</p>}
  {order?.status==='Pending'?<p>Awaiting bank verification. Reload after approval.</p>:order?<form onSubmit={e=>{const f=values(e);void run({action:'submit',id:order.id,utr:f.get('utr')})}}>
- {plan.qr&&<img width="194" src={plan.qr} alt="Scan to pay ₹299 by UPI"/>}<p>{plan.account?.payee} · {plan.account?.vpa}</p>
+ {plan.qr&&<img width="194" src={plan.qr} alt="Scan to pay ₹399 by UPI"/>}<p>{plan.account?.payee} · {plan.account?.vpa}</p>
  <a href={plan.intent}>Open UPI app</a><label>12-digit payment reference<input required name="utr" pattern="[0-9]{12}" inputMode="numeric"/></label>
  <div className="line"><button type="button" disabled={busy} onClick={()=>run({action:'cancel',id:order.id})}>Cancel unpaid order</button><button disabled={busy} className="solid">Submit for review</button></div></form>:
- <button className="solid" disabled={busy} onClick={()=>run({action:'open',months:1})}>Pay ₹299 by UPI</button>}
+ <button className="solid" disabled={busy} onClick={()=>run({action:'open',months:1})}>Pay ₹399 by UPI</button>}
  <p role="alert">{error}</p></section>
 }
 function Branding({ws,save,busy}:{ws:Workspace,save:(data:object)=>void,busy:boolean}){
@@ -245,7 +245,7 @@ export function Desk({api,email,logout,demo,plan,workspace}:Props){
  <div className="inside">{demo&&<p className="noticeDesk">Use fictional data only. Refresh to clear changes. <a href="/brightdesk">Back to Desk</a></p>}
  {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
  {editor!==undefined?<Editor agents={Array.from(new Set(data.staff.filter(m=>m.state==='Active').map(m=>m.name)))} key={editor?.id||'new'} item={editor||undefined} busy={busy} cancel={()=>go('Tickets')} save={(details,note)=>save(editor?{op:'edit',id:editor.id,revision:editor.revision,details,note}:{op:'create',details})}/>:<>
- <div className="line"><h1>{view}</h1>{['Board','Tickets'].includes(view)?<select aria-label="Filter" value={filter} onChange={e=>choose(e.target.value)}>{Array.from(new Set(['All',...Object.keys(tests),...states,...levels,...categories])).map(x=><option key={x}>{x}</option>)}</select>:<span>{demo?'Demo':manager?data.plus?'Desk Plus':'Desk trial':'Staff'}</span>}</div>
+ <div className="line"><h1>{view}</h1>{['Board','Tickets'].includes(view)?<select aria-label="Filter" value={filter} onChange={e=>choose(e.target.value)}>{Array.from(new Set(['All',...Object.keys(tests),...states,...levels,...categories])).map(x=><option key={x}>{x}</option>)}</select>:<span>{demo?'Demo':manager?data.plus?'Desk Subscription':'Desk trial':'Staff'}</span>}</div>
  {['Dashboard','Reports'].includes(view)&&<>
  <div className="metrics">{Object.entries(tests).map(([label,pred])=><button key={label} onClick={()=>filterBy(label)}>{label}<strong>{tickets.filter(pred).length}</strong></button>)}</div>
  <div className="charts"><Chart title="Tickets by status" field="status" items={tickets} options={states} filter={filterBy}/><Chart title="Tickets by category" field="category" items={tickets} options={categories} filter={filterBy}/><Chart title="Unresolved by priority" field="priority" items={tickets.filter(t=>!finished(t.details))} options={levels} filter={filterBy}/></div>
@@ -266,7 +266,7 @@ export function Desk({api,email,logout,demo,plan,workspace}:Props){
  <p>{manager?'Workspace administrator':'Staff'}</p>
  {manager&&<p>{ws.details.industry} · {ws.details.size} employees</p>}
  {!demo&&<>{manager&&<button onClick={()=>change(true)}>Edit profile</button>} <a href="/desk/login?forgot=1">Reset password</a> · <a href="/desk">Switch workspace</a></>}<p>Assigning a name on a ticket does not grant access.</p></section>
- {manager&&(!demo&&data.plus?<Branding ws={ws} save={save} busy={busy}/>:<div className="panel"><h3>Business logo & website</h3><p>Planned for Desk Plus. This demo uses fictional data.</p></div>)}
+ {manager&&(!demo&&data.plus?<Branding ws={ws} save={save} busy={busy}/>:<div className="panel"><h3>Business logo & website</h3><p>Planned for Desk Subscription. This demo uses fictional data.</p></div>)}
  {manager&&!demo&&plan&&<Subscribe current={plan} api={api}/>}</div>}</>}
  </div></main></div>
 }

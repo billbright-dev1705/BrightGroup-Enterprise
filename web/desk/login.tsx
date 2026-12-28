@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client'
 import {ArrowRight} from 'lucide-react'
 import {Access,Password} from '../access'
 
-type Session={desk?:boolean,mfa?:boolean,factor?:string,secret?:string,restart?:boolean}
+type Session={deskState?:string,desk?:boolean,mfa?:boolean,factor?:string,secret?:string,restart?:boolean}
 // The existing same-origin staff client owns the CSRF token and handles cookies.
 declare function request(action:string,data?:Record<string,string>):Promise<Session>
 
@@ -17,6 +17,7 @@ function Login(){
      return
    }
    setStep(session)
+   if(session.deskState==='locked')return
    if(!session.restart&&!session.mfa)warn('This account has no Desk access. Contact your workspace administrator.')
  }
  useEffect(()=>{
@@ -48,6 +49,15 @@ function Login(){
    try{await request('logout')}catch{warn('Could not sign out. Try again.');wait(false);return}
    location.replace('/desk/login')
  }
+ if(step.deskState==='locked')return <Access desk>
+   <h1>Bright Desk is locked</h1>
+   <p>Your team’s trial or subscription has ended. Contact Elloling to renew Desk Subscription for ₹399 per month. Once your payment is verified, your team can return to the same workspace.</p>
+   <div className="contactDesk"><a href="mailto:contact@elloling.com?subject=Bright%20Desk%20renewal">contact@elloling.com</a>
+     <a href="tel:+917305792178">7305792178</a></div>
+   <button className="primary" onClick={()=>location.reload()}>Check access again</button>
+   <div className="authSwitch"><a href="/brightdesk#pricing">View plans</a> · <button className="link" disabled={busy} onClick={cancel}>Sign out</button></div>
+   {error&&<div role="alert">{error}</div>}
+ </Access>
  return <Access desk trial={!step.mfa}>
      <h1>{step.mfa?'Verify your sign-in':'Log in to Bright Desk'}</h1>
      <p>{step.mfa?'Enter the six-digit code from your authenticator app.':'Use the staff account provided by your organization.'}</p>

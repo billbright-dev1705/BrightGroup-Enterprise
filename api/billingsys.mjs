@@ -208,7 +208,7 @@ export async function managed(c,req,res,call,auth=authRequest,event={}){
  if(member.kind==='operator'&&(!user.email_confirmed_at||!user.email||!await eligible(user.email.toLowerCase())))unauthorized()
  if(member.kind==='operator')requireOperator(user,stored)
  const plans=(op)=>planRequest(call,hash('access:'+stored),op,req.body)
- if(action==='session')return {kind:member.kind,...(member.kind==='merchant'?{plan:await plans('plan')} : {}),...(member.kind==='operator'?{}:{email:user.email,name:typeof user.user_metadata?.full_name==='string'?user.user_metadata.full_name.slice(0,80):''})}
+ if(action==='session')return {serverTime:Date.now(),kind:member.kind,...(member.kind==='merchant'?{plan:await plans('plan')} : {}),...(member.kind==='operator'?{}:{email:user.email,name:typeof user.user_metadata?.full_name==='string'?user.user_metadata.full_name.slice(0,80):''})}
  if(member.kind==='operator'){
    if(['approve','reject'].includes(action)){
      const payments=await plans(action)

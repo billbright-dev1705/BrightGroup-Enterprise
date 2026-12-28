@@ -128,13 +128,20 @@ export function Managed(){
  const login=owner||merchantLogin
  useEffect(()=>{
    if(login)return
+   let timer:number|undefined
+   let disposed=false
    const fresh=(e:PageTransitionEvent)=>{if(e.persisted)location.reload()}
    window.addEventListener('pageshow',fresh)
    request({action:'session'}).then(result=>{
+     if(disposed)return
+     if(result.plan?.active&&!result.plan.until){
+       const left=Date.parse(result.plan.trialEnd)-result.serverTime
+       if(Number.isFinite(left)&&left<=7*86400000)timer=window.setTimeout(()=>location.reload(),Math.max(1000,left+100))
+     }
      if(platform!==(result.kind==='operator'))location.replace(loginPath)
      else {setPlan(result.plan);identify({email:result.email||'',name:result.name||''});set(result.kind)}
    }).catch(e=>warn(errorText(e)))
-   return ()=>window.removeEventListener('pageshow',fresh)
+   return ()=>{disposed=true;window.clearTimeout(timer);window.removeEventListener('pageshow',fresh)}
  },[])
  if(login)return <Email/>
  if(!kind)return <main className="operator">{error||'Opening Bright Billing…'} {error&&<button onClick={()=>location.reload()}>Retry</button>}</main>

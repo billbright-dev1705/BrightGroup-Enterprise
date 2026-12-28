@@ -816,3 +816,7 @@ section.plusSummary{background:#f9f9fc;color:#424657;border-color:#e3e4ea}
  .access .authPanel{margin:20px auto}
 }
 @media(max-width:315px){.access .wordmark .elName{display:none}}
+
+.authPanel .planContact{display:inline-flex;font-weight:600;font-size:13px;margin-top:6px}
+.authPanel .contactDesk{display:grid;gap:12px;margin-bottom:18px;font-weight:600}
+.authPanel .contactDesk a{overflow-wrap:anywhere}

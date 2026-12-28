@@ -76,7 +76,7 @@ export default async function handler(req,res){
     check(/^[a-z-]{2,24}$/.test(raw.action)&&typeof raw.action==="string");
     const b=raw.data;check(b && typeof b==="object" && !Array.isArray(b));
     const ip=clientIP(req);
-    const allowed=["login","logout","session","verify","password","directory","create","desk","technician","ticket","update","counter","item","sale"];
+    const allowed=["login","logout","session","verify","password","directory","create","open-desk","desk","technician","ticket","update","counter","item","sale"];
     if(!allowed.includes(raw.action))fail(404);
     action=raw.action;
     throttle(ip+":"+action,({login:20,verify:12,password:5,create:15,sale:150})[action]||350);
@@ -139,7 +139,19 @@ export default async function handler(req,res){
     if(!org?.active||!org.id)fail(403);
     const scope="&organization_id=eq."+encodeURIComponent(org.id);
     const ok=data=>reply(200,data);
-    if(["login","session","verify"].includes(action))return ok({...p,organization:org.name,email:user.email,expiry:claims().exp,desk:["admin","employee","technician"].includes(p.role)&&["plus","pro"].includes(org.plan),billing:["admin","employee","accounts"].includes(p.role)});
+    const deskRole=["admin","employee","technician"].includes(p.role);
+    async function access(start=false){
+      if(!deskRole)return {state:"unavailable"};
+      const result=await call(rest+"rpc/elloling_desk_status","POST",{start_trial:start});
+      if(!["unavailable","ready","trial","paid","enterprise","locked"].includes(result?.state))fail(503);
+      return result;
+    }
+    if(["login","session","verify"].includes(action)){
+      const plan=await access();
+      return ok({...p,organization:org.name,email:user.email,expiry:claims().exp,
+        desk:["ready","trial","paid","enterprise"].includes(plan.state),deskState:plan.state,
+        billing:["admin","employee","accounts"].includes(p.role)});
+    }
     if(action==="password"){
       shape(b,"password");check(strong(b.password));
       await call(auth+"user","PUT",{password:b.password});issue(null);await call(auth+"logout?scope=global","POST",{});return ok({ok:true});
@@ -194,7 +206,12 @@ export default async function handler(req,res){
       }
       catch(e){if(e.status===409||e.status===400){const prior=await lookup();if(prior)return match(prior)}throw e}
     }
-    if(!["admin","employee","technician"].includes(p.role)||!["plus","pro"].includes(org.plan))fail(403);
+    if(!deskRole)fail(403);
+    if(action==="open-desk")shape(b,"");
+    const deskPlan=await access(action==="open-desk");
+    if(deskPlan.state==="locked")fail(402);
+    if(!["trial","paid","enterprise"].includes(deskPlan.state))fail(403);
+    if(action==="open-desk")return ok(deskPlan);
     if(action==="desk"){
       const [tickets,techs]=await Promise.all([call(rest+"tickets?select="+ticketFields+scope+"&order=created_at.desc"),call(rest+"technicians?select=name"+scope+"&order=name")]);
       return ok({tickets,roster:techs.map(x=>x.name),admin});
