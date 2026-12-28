@@ -271,7 +271,7 @@ dialog input{margin-top:8px}
 .slip div{display:flex;justify-content:space-between}
 .slip div:last-of-type{border-top:1px dashed #888;font-weight:bold;font-size:1.22em;margin:6% 0;padding-top:6%}
 .slip svg{width:26%;height:auto}
-.slipArt>span{position:absolute;right:6%;bottom:18%;border-radius:50%;background:var(--lime);color:var(--ink);width:24%;aspect-ratio:1;display:grid;place-items:center;font-size:5cqw;font-weight:bold;letter-spacing:-.06em;transform:rotate(10deg);box-shadow:0 8px 15px #0c2d2220}
+.slipArt>span{position:absolute;right:3%;bottom:12%;border-radius:50%;background:var(--lime);color:var(--ink);width:24%;aspect-ratio:1;display:grid;place-items:center;font-size:5cqw;font-weight:bold;letter-spacing:-.06em;transform:rotate(10deg);box-shadow:0 8px 15px #0c2d2220}
 .readTitle{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 16px;margin-bottom:16px}
 .guideLinks{display:grid;gap:clamp(22px,3vw,52px);grid-template-columns:repeat(3,1fr)}
 .guideLinks>a{display:flex;flex-direction:column;align-items:start;border-top:1px solid #b8c5bc;padding-top:24px}
