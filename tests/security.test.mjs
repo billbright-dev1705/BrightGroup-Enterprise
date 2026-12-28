@@ -39,7 +39,7 @@ test('Security log records request and actor IDs without arbitrary text, email o
 test('Production CSP and privacy headers cover public pages and the managed shell',async()=>{
   const rules=JSON.parse(readFileSync(new URL('../vercel.json',import.meta.url))).headers
   const global=Object.fromEntries(rules[0].headers.map(({key,value})=>[key,value]))
-  assert.match(global['Strict-Transport-Security'],/max-age=31536000/)
+  assert.match(global['Strict-Transport-Security'],/max-age=63072000/)
   assert.equal(global['X-Content-Type-Options'],'nosniff')
   assert.equal(global['X-Frame-Options'],'DENY')
   assert.equal(global['Referrer-Policy'],'no-referrer')

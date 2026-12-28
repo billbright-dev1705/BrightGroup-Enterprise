@@ -203,7 +203,7 @@ export async function managed(c,req,res,call,auth=authRequest,event={}){
  if(member.kind!=='operator'&&(!user.email_confirmed_at||!user.email))deny()
  event.actor=user.id
  throttle('member:'+user.id,600)
- if(action==='submit'||action==='open')await limit('billing:'+action,user.id)
+ if(member.kind==='merchant'&&(action==='submit'||action==='open'))await limit('billing:'+action,user.id)
  if(['approve','reject'].includes(action))event.target=req.body.id
  if(member.kind==='operator'&&(!user.email_confirmed_at||!user.email||!await eligible(user.email.toLowerCase())))unauthorized()
  if(member.kind==='operator')requireOperator(user,stored)

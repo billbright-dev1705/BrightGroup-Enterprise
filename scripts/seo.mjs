@@ -6,7 +6,7 @@ const preview=process.env.VERCEL_ENV && process.env.VERCEL_ENV!=='production'
 const escapeHtml=value=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 
 export async function marketing(pages,guides){
-  const paths=new Map([['home','/'],['billing','/brightbilling'],['desk','/brightdesk'],['blog','/blog']])
+  const paths=new Map([['home','/'],['billing','/brightbilling'],['desk','/brightdesk'],['blog','/blog'],['faq','/faq'],['privacy','/privacy'],['security','/security'],['contact','/contact']])
   await mkdir('public/articles',{recursive:true})
   await mkdir('public/downloads',{recursive:true})
   for(const g of guides){
@@ -45,6 +45,8 @@ export async function marketing(pages,guides){
     if(key==='billing')data.push({'@type':'SoftwareApplication',name:'Bright Billing',url,applicationCategory:'BusinessApplication',
       operatingSystem:'Web browser',description,publisher,offers:[{name:'Plus monthly',price:'399'},{name:'Plus six months',price:'1794'}].map(item=>({
         '@type':'Offer',...item,priceCurrency:'INR',url:url+'#pricing'}))})
+    if(key==='desk')data.push({'@type':'SoftwareApplication',name:'Bright Desk',url,applicationCategory:'BusinessApplication',operatingSystem:'Web browser',description,publisher,offers:{'@type':'Offer',name:'Desk Subscription monthly',price:'399',priceCurrency:'INR',url:url+'#pricing'}})
+    if(key==='contact')data.push({'@type':'ContactPage',url,mainEntity:{...publisher,email:'contact@elloling.com',telephone:'+917305792178'}})
     if(key==='blog')data.push({'@type':'Blog',url,name:'The Elloling blog',publisher,blogPost:guides.map(g=>({'@type':'BlogPosting',url:origin+paths.get(g.slug),headline:g.title}))})
     if(guide){
       data.push({'@type':'BlogPosting',headline:title,description,url,mainEntityOfPage:url,author:publisher,publisher,datePublished:'2026-12-28'})
