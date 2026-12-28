@@ -1,3 +1,4 @@
+import {Enterprise} from './enterprise'
 import {Contact,FAQ,Privacy,Security,enquiries} from './info'
 import {useState, useRef, useEffect} from 'react'
 import {ArrowRight, ArrowUpRight, ArrowLeft, Menu, X, ChevronDown, ReceiptText, Headset, Barcode, Package, Printer, TicketCheck, Users, ListChecks, Plus, Minus, Store, CircleCheck} from 'lucide-react'
@@ -172,6 +173,7 @@ function Pricing({billing=false}:{billing?:boolean}){
       <div><a className="textLink" href="/desk/login">Staff login <ArrowRight/></a></div></div>
     <div><h2>Desk Enterprise</h2><h3>Contact Elloling</h3>
       <p>Talk to us about your team, setup and pricing. Enterprise workspaces are exempt from the 7-day trial lock.</p>
+      <Enterprise/>
       <a className="textLink" href="tel:+917305792178">7305792178 <ArrowUpRight/></a><br/>
       <a className="textLink" href="mailto:contact@elloling.com">contact@elloling.com <ArrowUpRight/></a></div>
   </div></section>
