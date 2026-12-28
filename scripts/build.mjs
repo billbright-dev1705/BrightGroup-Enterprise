@@ -75,11 +75,11 @@ for(const name of ['employees.html','counter.html','error.html','merchant.js','a
  if(/brand-icon\.webp|BGOC Workspace|BGOC <span>/.test(file)||!file.includes('elloling-el.svg'))throw Error('Unexpected brand in '+name)
 }
 
-const check=widget('staff')
-if(check){
+const staffWidget=widget('staff')
+if(staffWidget){
  await cp('web/check.js','public/check.js')
  for(const file of ['public/desk/login.html','public/employees.html']){
    const markup=await readFile(file,'utf8')
-   await writeFile(file,markup.replace('</head>',check+'</head>').replace('<button id="signin"','<div data-security-check="staff"></div><button id="signin"'))
+   await writeFile(file,markup.replace('</head>',staffWidget+'</head>').replace('<button id="signin"','<div data-security-check="staff"></div><button id="signin"'))
  }
 }
