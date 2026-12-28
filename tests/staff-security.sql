@@ -31,7 +31,7 @@ select public.ensure(not exists(select from public.tickets));
 reset role;
 insert into billingsys.plus_orders values(gen_random_uuid(),'Pending',null,auth.uid(),'000000000001');
 select set_config('test.uid','',false);
-create or replace function auth.uid() returns uuid language sql stable as $ select nullif(current_setting('test.uid'),'')::uuid $;
+create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid'),'')::uuid $$;
 update billingsys.plus_orders set status='Approved',reviewer=gen_random_uuid();
 do $$begin
  insert into billingsys.plus_orders values(gen_random_uuid(),'Pending',null,auth.uid(),'000000000001');
