@@ -15,8 +15,8 @@ function shell(res){
   res.setHeader('X-Robots-Tag','noindex, nofollow')
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; worker-src 'none'; frame-src 'none'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests")
   res.setHeader('Content-Type','text/html; charset=utf-8')
-  res.end(`<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BillingSys · Bright Group</title><link rel="icon" href="/assets/brand-icon.webp"><link rel="stylesheet" href="/merchant.css"></head>
-<body><div id="merchant">Opening BillingSys…</div><script src="/merchant.js" defer></script></body></html>`)
+  res.end(`<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bright Billing · Elloling</title><link rel="icon" href="/assets/elloling-el.svg"><link rel="stylesheet" href="/merchant.css"></head>
+<body><div id="merchant">Opening Bright Billing…</div><script src="/merchant.js" defer></script></body></html>`)
 }
 export async function run(body,owner,call,testing=false){
   const {action,version,request,command,before}=body
@@ -208,7 +208,7 @@ export async function managed(c,req,res,call,auth=authRequest,event={}){
  if(member.kind==='operator'&&(!user.email_confirmed_at||!user.email||!await eligible(user.email.toLowerCase())))unauthorized()
  if(member.kind==='operator')requireOperator(user,stored)
  const plans=(op)=>planRequest(call,hash('access:'+stored),op,req.body)
- if(action==='session')return {kind:member.kind,...(member.kind==='merchant'?{plan:await plans('plan')} : {}),...(member.kind==='operator'?{}:{email:user.email,name:typeof user.user_metadata?.full_name==='string'?user.user_metadata.full_name.slice(0,80):''})}
+ if(action==='session')return {serverTime:Date.now(),kind:member.kind,...(member.kind==='merchant'?{plan:await plans('plan')} : {}),...(member.kind==='operator'?{}:{email:user.email,name:typeof user.user_metadata?.full_name==='string'?user.user_metadata.full_name.slice(0,80):''})}
  if(member.kind==='operator'){
    if(['approve','reject'].includes(action)){
      const payments=await plans(action)

@@ -29,7 +29,7 @@ function Checkout({plan,order,busy,close,run,error}:{plan:Plan,order:Order,busy:
  return createPortal(<dialog ref={dialog} className="plusCheckout" aria-label="Plus checkout" onCancel={e=>{e.preventDefault();if(!busy)close()}}>
   <div className="plusGrid">
    <div className="plusInvoice">
-    <div className="tools"><img src="/assets/brand-icon.webp" width="28" alt=""/>Bright Billing</div>
+    <div className="tools"><img src="/assets/elloling-el.svg" width="28" alt=""/>Bright Billing</div>
     <small>Amount to pay</small><strong>{price(order.amount)}</strong>
     <p>Plus · {order.months===6?'6 months':'1 month'}</p>
     {order.months===6&&<p>Includes ₹600 off</p>}

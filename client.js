@@ -6,6 +6,7 @@ async function request(action,data={}){
    headers:{"Content-Type":"application/json","X-Workspace":"1",...(workspaceProof?{"X-Workspace-CSRF":workspaceProof}:{})},body:JSON.stringify({action,data})});
  if(!response.ok){
    const path=location.pathname;
+   if(response.status===402 && /^(?:\/desk\/|\/apps\/amc\/)/.test(path))location.replace('/desk/login');
    if(response.status===401 && !path.startsWith("/employees") && !/^\/desk\/login(?:\.html|\/)?$/.test(path)){
      location.replace(/^\/desk(?:\/|$)/.test(path)?"/desk/login":"/employees.html");
    }

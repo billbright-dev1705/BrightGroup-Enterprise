@@ -74,7 +74,20 @@ $("new").onclick=()=>{
 };
 $("search").oninput=()=>{page="Tickets";selected=null;render()};
 $("account").onclick=async()=>{try{await request("logout")}finally{location.replace("/desk/login")}};
-load().then(()=>{document.body.hidden=false;$("mode").textContent="Desk"}).catch(e=>{
+async function openDesk(){
+ const session=await request("session")
+ if(!session.desk){location.replace("/desk/login");return}
+ const plan=await request("open-desk")
+ if(plan.until){
+   const remaining=Date.parse(plan.until)-Date.parse(plan.serverTime)
+   if(remaining>0&&remaining<2147483000)setTimeout(()=>location.replace("/desk/login"),remaining+100)
+ }
+ await load()
+ $("mode").textContent=plan.state==="enterprise"?"Enterprise":plan.state==="trial"?
+   "Trial until "+new Date(plan.until).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"Asia/Kolkata"}):"Subscription"
+ document.body.hidden=false
+}
+openDesk().catch(e=>{
  if(e.status===401)return;
  document.body.hidden=false;$("new").disabled=$("search").disabled=true;$("view").textContent="Desk access requires an authorized staff account.";
  $("account").textContent="Sign in";$("account").onclick=()=>location.replace("/desk/login")

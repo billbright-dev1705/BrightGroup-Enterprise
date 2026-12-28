@@ -20,7 +20,7 @@ test("credentials remain server-side, roles and schemas gate writes",async t=>{
  let role="employee";
  t.mock.method(globalThis,"fetch",async url=>{
   const path=new URL(url).pathname;
-  const data={"/auth/v1/token":{access_token:stub,refresh_token:"fake",expires_in:3600},"/auth/v1/user":{id:"user1"},"/rest/v1/employee_profiles":[{role,active:true}],"/rest/v1/organizations":[{id:"org",name:"Mock",plan:"pro",active:true}],"/auth/v1/factors":{id:"example",totp:{secret:"mock"}}};
+  const data={"/rest/v1/rpc/elloling_desk_status":{state:"enterprise"},"/auth/v1/token":{access_token:stub,refresh_token:"fake",expires_in:3600},"/auth/v1/user":{id:"user1"},"/rest/v1/employee_profiles":[{role,active:true}],"/rest/v1/organizations":[{id:"org",name:"Mock",plan:"pro",active:true}],"/auth/v1/factors":{id:"example",totp:{secret:"mock"}}};
   assert.ok(Object.hasOwn(data,path));return Response.json(data[path])
  });
  const login=await send("login",{username:"staff",password:"fake"});
@@ -66,3 +66,36 @@ test("consent, one receipt, one WhatsApp call, no saved phone",async t=>{
  assert.equal((await send("sale",data,headers)).body.notification,"duplicate");
  assert.equal(sent,1)
 });
+test("Desk requires workspace eligibility, excludes Enterprise from trial and locks reads and changes",async t=>{
+ const token="stub."+Buffer.from(JSON.stringify({aal:"aal1"})).toString("base64url")+".test"
+ const proof={cookie:"__Host-bga="+token,"x-workspace-csrf":hash("workspace-csrf:"+token)}
+ let state="ready",role="technician",starts=0
+ t.mock.method(globalThis,"fetch",async(url,args)=>{
+   const path=new URL(url).pathname
+   if(path==="/rest/v1/rpc/elloling_desk_status"){
+     assert.equal(args.headers.Authorization,"Bearer "+token)
+     if(JSON.parse(args.body).start_trial){starts++;if(state==="ready")state="trial"}
+     return Response.json({state})
+   }
+   const data={"/auth/v1/user":{id:"sample"},"/rest/v1/employee_profiles":[{role,active:true}],
+     "/rest/v1/organizations":[{id:"team",name:"Fixture",active:true,plan:"free"}],
+     "/rest/v1/tickets":[],"/rest/v1/technicians":[]}
+   assert.ok(Object.hasOwn(data,path))
+   return Response.json(data[path])
+ })
+ assert.equal((await send("session",{},proof)).body.deskState,"ready")
+ assert.equal(starts,0)
+ assert.equal((await send("open-desk",{},{cookie:proof.cookie})).statusCode,403)
+ assert.equal((await send("open-desk",{plan:"enterprise"},proof)).statusCode,400)
+ assert.equal((await send("open-desk",{},proof)).body.state,"trial")
+ assert.equal(starts,1)
+ assert.equal((await send("desk",{},proof)).statusCode,200)
+ state="locked"
+ assert.equal((await send("session",{},proof)).body.desk,false)
+ for(const action of ["open-desk","desk","ticket","technician","update"])
+   assert.equal((await send(action,{},proof)).statusCode,402)
+ state="enterprise"
+ assert.equal((await send("desk",{},proof)).statusCode,200)
+ role="accounts"
+ assert.equal((await send("desk",{},proof)).statusCode,403)
+})
