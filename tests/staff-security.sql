@@ -18,8 +18,8 @@ select public.ensure(public.elloling_desk_status(true)->>'state'='unavailable');
 select set_config('test.jwt','{"aal":"aal2","session_id":"00000000-0000-4000-8000-000000000001"}',false);
 select public.ensure(bgoc_private.desk_allowed());
 select public.ensure((select count(*)=1 from public.organizations));
-insert into public.tickets(subject,customer,customer_type,phone,category,mode,priority,description,status)
- values('Fixture','Example','Test','0000000000','Test','Test','Test','Test','Open');
+insert into public.tickets(subject,customer,customer_type,phone,category,mode,priority,description,status,billing)
+ values('Fixture','Example','Test','0000000000','Test','Test','Test','Test','Open','Unbilled');
 update public.tickets set notes='[{"text":"Fixture note"}]';
 select public.ensure((select notes='[]'::jsonb from public.tickets));
 select public.ensure((select entries->0->>'text'='Fixture note' from public.ticket_internal_notes));
@@ -30,6 +30,8 @@ select public.ensure(not exists(select from public.ticket_internal_notes));
 select public.ensure(not exists(select from public.tickets));
 reset role;
 insert into billingsys.plus_orders values(gen_random_uuid(),'Pending',null,auth.uid(),'000000000001');
+select set_config('test.uid','',false);
+create or replace function auth.uid() returns uuid language sql stable as $ select nullif(current_setting('test.uid'),'')::uuid $;
 update billingsys.plus_orders set status='Approved',reviewer=gen_random_uuid();
 do $$begin
  insert into billingsys.plus_orders values(gen_random_uuid(),'Pending',null,auth.uid(),'000000000001');
