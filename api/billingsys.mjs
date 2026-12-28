@@ -1,3 +1,4 @@
+import {widget,verifyBot} from '../lib/bot.mjs'
 import {validate} from '../lib/contracts.mjs'
 import {randomUUID,createHash,randomBytes} from 'node:crypto'
 import {planRequest,protect,combine} from '../lib/plans.mjs'
@@ -11,12 +12,15 @@ export {config}
 const unauthorized=()=>fail(403,'You are not authorized.')
 const deny=()=>fail(401,'Log in again to continue.')
 const conflict=()=>fail(409,'The shop changed. Reload and review the latest records before continuing.')
-function shell(res){
+function shell(res,req){
+  const login=!/^\/(?:admin|pos)(?:[/?]|$)/.test(req.url||'')
+  const guard=login?widget('billing'):''
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('X-Robots-Tag','noindex, nofollow')
-  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; worker-src 'none'; frame-src 'none'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests")
+  const csp="default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; worker-src 'none'; frame-src 'none'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+  res.setHeader('Content-Security-Policy',guard?csp.replace("script-src 'self'","script-src 'self' https://challenges.cloudflare.com").replace("frame-src 'none'","frame-src https://challenges.cloudflare.com"):csp)
   res.setHeader('Content-Type','text/html; charset=utf-8')
-  res.end(`<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bright Billing · Elloling</title><link rel="icon" href="/assets/elloling-el.svg"><link rel="stylesheet" href="/merchant.css"></head>
+  res.end(`<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bright Billing · Elloling</title><link rel="icon" href="/assets/elloling-el.svg"><link rel="stylesheet" href="/merchant.css">${guard}</head>
 <body><div id="merchant">Opening Bright Billing…</div><script src="/merchant.js" defer></script></body></html>`)
 }
 export async function run(body,owner,call,testing=false){
@@ -48,7 +52,7 @@ export async function run(body,owner,call,testing=false){
 export default async function handler(req,res){
   res.setHeader('Cache-Control','private, no-store')
   const c=config(process.env)
-  if(req.method==='GET')return shell(res)
+  if(req.method==='GET')return shell(res,req)
   const id=randomUUID(),event={}
   res.setHeader('X-Request-ID',id)
   res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'; base-uri 'none'")
@@ -63,6 +67,8 @@ export default async function handler(req,res){
     const csrf=protect(req,c.db)
     if(['providers','google','exchange','owner','factor','link','signup','login'].includes(req.body.action))
       throttle('auth:'+clientIP(req),80)
+    if(['google','link','signup','login'].includes(req.body.action))
+      await verifyBot(req.headers['x-human-check'],c.origin,'billing')
     const result=await managed(c,req,res,(method,data)=>rpc(c,method,data),authRequest,event)
     if(req.body.action==='session')result.csrf=csrf
     if(!['providers','session','read','write','plan'].includes(req.body.action))log(200)

@@ -328,3 +328,23 @@ dialog input{margin-top:8px}
 footer .footLinks{row-gap:14px}
 @media(max-width:880px){.infoPage{grid-template-columns:1fr;gap:44px}}
 @media print{body:has(.incident) :is(header,footer,.skip){display:none}.incident{padding:0;width:100%}.incident h1{font-size:24pt}.incident h2{font-size:15pt;margin:16pt 0 5pt}.incident p{font-size:10.5pt;line-height:1.36;margin:6pt 0}}
+
+.deskPrice .enterpriseOpen{display:flex;margin:0 0 12px;padding:14px 21px}
+dialog.enterpriseDialog{width:min(94vw,525px);max-height:92dvh;overscroll-behavior:contain;padding:clamp(19px,4vw,34px);margin:auto;color:var(--ink);text-align:left}
+.enterpriseDialog .closeEnquiry{position:absolute;right:14px;top:14px;height:36px;width:36px;border-radius:50%;background:#f1f3f1}
+.enterpriseLabel{display:flex;align-items:center;gap:8px;color:var(--green);font-size:14px;font-weight:700;padding-right:30px}
+.enterpriseDialog h2{margin:18px 0 8px;font-size:clamp(24px,5vw,30px);letter-spacing:-1px;line-height:1.14}
+.enterpriseDialog p{color:var(--muted);font-size:15px;line-height:1.5;margin:0 0 18px;max-width:none}
+.enterpriseDialog label{font-size:14px;font-weight:600;margin:0 0 15px}
+.enterpriseDialog input:not([type=checkbox]){width:100%;border-radius:9px;border:1px solid #bcc7c1;margin:6px 0 0;padding:11px 12px;font-size:16px;line-height:1.4;font-weight:400;color:var(--ink);background:#fff}
+.enterpriseDialog input[hidden]{display:none}
+.enterpriseDialog .teamFields{display:grid;grid-template-columns:1.15fr 1fr;gap:12px}
+.enterpriseDialog .agreeEnquiry{display:flex;align-items:start;gap:10px;font-size:13px;font-weight:400}
+.enterpriseDialog .agreeEnquiry input{width:18px;height:18px;flex:none;accent-color:var(--green);margin:1px 0}
+.enterpriseDialog a{color:var(--green);text-decoration:underline;overflow-wrap:anywhere}
+.enterpriseDialog .btn{width:100%;min-height:48px;margin:4px 0 0}
+.enterpriseDialog p[role=alert]{color:#982621;font-size:14px}
+body:has(.enterpriseDialog[open]){overflow:hidden}
+@media(max-width:480px){.enterpriseDialog .teamFields{display:block}.deskPrice .enterpriseOpen{gap:9px;font-size:15px;padding:10px 16px}}
+
+.enterpriseDialog .enquiryHint{font-size:13px;line-height:1.4;margin:0 0 8px;overflow-wrap:anywhere}

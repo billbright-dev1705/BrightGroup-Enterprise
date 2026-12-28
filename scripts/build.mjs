@@ -1,3 +1,4 @@
+import {widget} from '../lib/bot.mjs'
 import { mkdir, cp, rm, readFile, writeFile } from 'node:fs/promises'
 import { marketing } from './seo.mjs'
 import { build } from 'esbuild'
@@ -36,6 +37,7 @@ for (const [key, [path,title,description]] of Object.entries(pages)) {
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} | Elloling</title><meta name="description" content="${description}">
 ${metadata(key,html)}
+${key==='desk'&&/^\w{6,32}$/.test(process.env.ENTERPRISE_FORMSPREE_ID?.trim()||'')?'<meta name="enterprise-relay" content="enabled">':''}
 <link rel="icon" href="/assets/elloling-el.svg"><link rel="stylesheet" href="/site.css">
 <script src="/site.js" defer></script></head>
 <body><div id="root" data-page="${key}">${html}</div></body></html>`)
@@ -72,4 +74,13 @@ for(const name of ['employees.html','counter.html','error.html','merchant.js','a
  'desk/index.html','desk/login.html','desk/preview.html','apps/amc/index.html','brightbilling.html','brightdesk.html']){
  const file=await readFile('public/'+name,'utf8')
  if(/brand-icon\.webp|BGOC Workspace|BGOC <span>/.test(file)||!file.includes('elloling-el.svg'))throw Error('Unexpected brand in '+name)
+}
+
+const staffWidget=widget('staff')
+if(staffWidget){
+ await cp('web/check.js','public/check.js')
+ for(const file of ['public/desk/login.html','public/employees.html']){
+   const markup=await readFile(file,'utf8')
+   await writeFile(file,markup.replace('</head>',staffWidget+'</head>').replace('<button id="signin"','<div data-security-check="staff"></div><button id="signin"'))
+ }
 }

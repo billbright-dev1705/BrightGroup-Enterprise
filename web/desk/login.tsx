@@ -38,7 +38,7 @@ function Login(){
        display(await request('login',{username:String(data.get('username')).trim(),password:String(data.get('password'))}))
      }
    }catch(e:any){
-     warn(e.status===429?e.message:step.mfa?'Check your authenticator code and try again.':'Unable to sign in. Check your staff credentials or contact your administrator.')
+     warn(e.humanCheck?e.message:e.status===429?e.message:step.mfa?'Check your authenticator code and try again.':'Unable to sign in. Check your staff credentials or contact your administrator.')
    }finally{
      form.querySelectorAll<HTMLInputElement>('input[name=password],input[name=code]').forEach(field=>field.value='')
      wait(false)
@@ -67,7 +67,7 @@ function Login(){
          <label>Authenticator code<input name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required/></label>
        </>:<>
          <label>Username or approved email<input name="username" autoComplete="username" maxLength={254} required/></label>
-         <Password maxLength={72}/>
+         <Password maxLength={72}/><div data-security-check="staff"/>
        </>}
        {error&&<div role="alert">{error}</div>}
        <button className="primary" disabled={busy}>{busy?'Please wait…':step.mfa?'Verify sign-in':'Log in'} <ArrowRight size={17}/></button>

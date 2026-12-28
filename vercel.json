@@ -42,7 +42,7 @@
       ]
     },
     {
-      "source": "/((?!pos(?:/|$)|billingsys(?:/|$)|admin(?:/|$)|api/billingsys(?:/|$)).*)",
+      "source": "/((?!desk/login(?:[.]html)?/?$|employees(?:[.]html)?/?$|pos(?:/|$)|billingsys(?:/|$)|admin(?:/|$)|api/billingsys(?:/|$)).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -52,19 +52,60 @@
     },
     {
       "source": "/((?!(?:brightbilling|brightdesk|privacy|security|contact|faq|blog(?:/[a-z0-9-]+)?|sitemap[.]xml|robots[.]txt)?$).*)",
-      "headers": [{"key":"X-Robots-Tag","value":"noindex, nofollow"}]
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/((?:desk/login|employees)(?:[.]html)?/?)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; worker-src 'none'; upgrade-insecure-requests"
+        }
+      ]
     }
   ],
   "rewrites": [
-    {"source":"/privacy","destination":"/privacy.html"},
-    {"source":"/security","destination":"/security.html"},
-    {"source":"/contact","destination":"/contact.html"},
-    {"source":"/faq","destination":"/faq.html"},
-    {"source":"/blog","destination":"/blog.html"},
-    {"source":"/blog/:slug([a-z0-9-]+)","destination":"/articles/:slug.html"},
-    {"source":"/desk/login","destination":"/desk/login.html"},
-    {"source":"/desk/preview","destination":"/desk/preview.html"},
-    {"source":"/pos","destination":"/api/billingsys"},
+    {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
+      "source": "/security",
+      "destination": "/security.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/contact.html"
+    },
+    {
+      "source": "/faq",
+      "destination": "/faq.html"
+    },
+    {
+      "source": "/blog",
+      "destination": "/blog.html"
+    },
+    {
+      "source": "/blog/:slug([a-z0-9-]+)",
+      "destination": "/articles/:slug.html"
+    },
+    {
+      "source": "/desk/login",
+      "destination": "/desk/login.html"
+    },
+    {
+      "source": "/desk/preview",
+      "destination": "/desk/preview.html"
+    },
+    {
+      "source": "/pos",
+      "destination": "/api/billingsys"
+    },
     {
       "source": "/brightbilling",
       "destination": "/brightbilling.html"
