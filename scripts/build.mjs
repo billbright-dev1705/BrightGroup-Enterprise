@@ -37,6 +37,7 @@ for (const [key, [path,title,description]] of Object.entries(pages)) {
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} | Elloling</title><meta name="description" content="${description}">
 ${metadata(key,html)}
+${key==='desk'&&/^\w{6,32}$/.test(process.env.ENTERPRISE_FORMSPREE_ID?.trim()||'')?'<meta name="enterprise-relay" content="enabled">':''}
 <link rel="icon" href="/assets/elloling-el.svg"><link rel="stylesheet" href="/site.css">
 <script src="/site.js" defer></script></head>
 <body><div id="root" data-page="${key}">${html}</div></body></html>`)

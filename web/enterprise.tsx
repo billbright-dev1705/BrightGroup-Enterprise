@@ -1,9 +1,11 @@
-import {useRef,useState,type FormEvent} from 'react'
+import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {ArrowUpRight,ArrowRight,X,CircleCheck,Users} from 'lucide-react'
 
 export function Enterprise(){
  const dialog=useRef<HTMLDialogElement>(null)
  const [status,set]=useState<'idle'|'busy'|'sent'|'invalid'|'limit'|'error'>('idle')
+ const [online,ready]=useState(false)
+ useEffect(()=>{ready(!!document.querySelector('meta[name="enterprise-relay"]'))},[])
  const busy=status==='busy'
  async function submit(event:FormEvent<HTMLFormElement>){
    event.preventDefault()
@@ -14,6 +16,13 @@ export function Enterprise(){
     email:String(data.get('email')).trim(),people:Number(data.get('people')),website:data.get('website'),consent:data.has('consent')}
    if(!/^[\p{L}\p{M} .’'-]{2,100}$/u.test(body.name)||!/^\+?\d{7,15}$/.test(body.phone.replace(/[ ()-]/g,''))){
      set('invalid');return
+   }
+   if(!online){
+     const lines=['I would like a Bright Desk Enterprise quote.','','Full name • '+body.name,'Company email • '+body.email,
+       'Phone • '+body.phone,'Team size • '+body.people,'','Please contact me about this enquiry.']
+     set('idle')
+     location.href='mailto:contact@elloling.com?subject=Bright%20Desk%20Enterprise%20enquiry&body='+encodeURIComponent(lines.join('\r\n'))
+     return
    }
    set('busy')
    try{
@@ -47,7 +56,8 @@ export function Enterprise(){
      {status==='invalid'&&<p role="alert">Check your name, company email, phone number (7–15 digits) and team size (1–9,000).</p>}
      {status==='limit'&&<p role="alert">Too many attempts. Please wait a few minutes or call 7305792178.</p>}
      {status==='error'&&<p role="alert">We couldn’t confirm delivery. Call <a href="tel:+917305792178">7305792178</a> or email <a href="mailto:contact@elloling.com">contact@elloling.com</a>.</p>}
-     <button className="btn" disabled={busy}>{busy?'Sending…':'Send enquiry'}<ArrowRight size={18}/></button>
+     {!online&&<p className="enquiryHint">Your email app will open with a draft for contact@elloling.com. Review it and press Send there.</p>}
+     <button className="btn" disabled={busy}>{busy?'Sending…':online?'Send enquiry':'Open email draft'}<ArrowRight size={18}/></button>
     </form>}
   </dialog>
  </>

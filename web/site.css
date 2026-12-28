@@ -346,3 +346,5 @@ dialog.enterpriseDialog{width:min(94vw,525px);max-height:92dvh;overscroll-behavi
 .enterpriseDialog p[role=alert]{color:#982621;font-size:14px}
 body:has(.enterpriseDialog[open]){overflow:hidden}
 @media(max-width:480px){.enterpriseDialog .teamFields{display:block}.deskPrice .enterpriseOpen{gap:9px;font-size:15px;padding:10px 16px}}
+
+.enterpriseDialog .enquiryHint{font-size:13px;line-height:1.4;margin:0 0 8px;overflow-wrap:anywhere}
