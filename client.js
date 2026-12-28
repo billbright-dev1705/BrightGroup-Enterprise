@@ -5,7 +5,10 @@ async function request(action,data={}){
  const response=await fetch("/api/v1/workspace",{method:"POST",cache:"no-store",credentials:"same-origin",
    headers:{"Content-Type":"application/json","X-Workspace":"1",...(workspaceProof?{"X-Workspace-CSRF":workspaceProof}:{})},body:JSON.stringify({action,data})});
  if(!response.ok){
-   if(response.status===401 && !location.pathname.startsWith("/employees"))location.replace("/employees.html");
+   const path=location.pathname;
+   if(response.status===401 && !path.startsWith("/employees") && !/^\/desk\/login(?:\.html|\/)?$/.test(path)){
+     location.replace(/^\/desk(?:\/|$)/.test(path)?"/desk/login":"/employees.html");
+   }
    throw Object.assign(Error(response.status===429?"Too many requests. Wait up to 15 minutes.":response.status===403?"Access unavailable. Check your workspace permissions.":"Action failed. Check the details and try again."),{status:response.status});
  }
  workspaceProof=response.headers.get("X-Workspace-CSRF")||""
