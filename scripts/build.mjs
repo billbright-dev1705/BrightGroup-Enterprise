@@ -28,16 +28,15 @@ await cp('web/site.css','public/site.css')
 const metadata=await marketing(pages,guides)
 for (const [key, [path,title,description]] of Object.entries(pages)) {
   const html = renderToString(createElement(Page,{page:key}))
-  const elloling=key!=='demo'
   if((key==='home'||key==='desk')&&(!html.includes('Elloling')||!html.includes('href="/desk/login"')||html.includes('git-feature-')))
     throw Error('Public Desk link missing on '+key)
   if(key==='desk'&&(!html.includes('href="/desk/preview"')||html.includes('/desk/create')))throw Error('Invalid Desk destination')
   await writeFile('public/'+path, `<!doctype html>
 <html lang="en-IN"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} | ${elloling?'Elloling':'BGOC Workspace'}</title><meta name="description" content="${description}">
+<title>${title} | Elloling</title><meta name="description" content="${description}">
 ${metadata(key,html)}
-<link rel="icon" href="/assets/${elloling?'elloling-el.svg':'brand-icon.webp'}"><link rel="stylesheet" href="/site.css">
+<link rel="icon" href="/assets/elloling-el.svg"><link rel="stylesheet" href="/site.css">
 <script src="/site.js" defer></script></head>
 <body><div id="root" data-page="${key}">${html}</div></body></html>`)
 }
@@ -58,7 +57,7 @@ for(const page of ['login','preview']){
 <meta name="robots" content="noindex,nofollow">${isolation}
 <title>Bright Desk · ${demo?'Ticket demo':'Staff login'} | Elloling</title>
 <link rel="icon" href="/assets/elloling-el.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/merchant.css"><link rel="stylesheet" href="/desk/desk.css">
+<link rel="stylesheet" href="/merchant.css">${demo?'<link rel="stylesheet" href="/desk/desk.css">':''}
 </head><body><div id="desk">Opening Bright Desk…</div>
 ${demo?'':'<script src="/client.js"></script>'}<script type="module" src="/desk/${page}.js"></script>
 </body></html>`
@@ -66,3 +65,11 @@ ${demo?'':'<script src="/client.js"></script>'}<script type="module" src="/desk/
 }
 const workspace=await readFile('public/desk/index.html','utf8')
 if(!workspace.includes('src="/apps/amc/desk.js"')||!workspace.includes('src="/client.js"'))throw Error('Desk staff bundle is missing')
+
+
+// Billing and Desk share the same mark, including the server-rendered and legacy shells.
+for(const name of ['employees.html','counter.html','error.html','merchant.js','apps/billing/index.html',
+ 'desk/index.html','desk/login.html','desk/preview.html','apps/amc/index.html','brightbilling.html','brightdesk.html']){
+ const file=await readFile('public/'+name,'utf8')
+ if(/brand-icon\.webp|BGOC Workspace|BGOC <span>/.test(file)||!file.includes('elloling-el.svg'))throw Error('Unexpected brand in '+name)
+}

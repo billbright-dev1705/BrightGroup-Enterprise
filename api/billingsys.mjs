@@ -15,8 +15,8 @@ function shell(res){
   res.setHeader('X-Robots-Tag','noindex, nofollow')
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; worker-src 'none'; frame-src 'none'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests")
   res.setHeader('Content-Type','text/html; charset=utf-8')
-  res.end(`<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BillingSys · Bright Group</title><link rel="icon" href="/assets/brand-icon.webp"><link rel="stylesheet" href="/merchant.css"></head>
-<body><div id="merchant">Opening BillingSys…</div><script src="/merchant.js" defer></script></body></html>`)
+  res.end(`<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bright Billing · Elloling</title><link rel="icon" href="/assets/elloling-el.svg"><link rel="stylesheet" href="/merchant.css"></head>
+<body><div id="merchant">Opening Bright Billing…</div><script src="/merchant.js" defer></script></body></html>`)
 }
 export async function run(body,owner,call,testing=false){
   const {action,version,request,command,before}=body

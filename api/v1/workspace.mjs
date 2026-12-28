@@ -131,7 +131,7 @@ export default async function handler(req,res){
       }else if(action==="login"||action==="session"){
         if(verified)return reply(200,{mfa:true,factor:verified.id});
         if(action!=="login")return reply(200,{restart:true});
-        const f=await call(auth+"factors","POST",{factor_type:"totp",issuer:"BGOC Workspace",friendly_name:"Workspace "+randomUUID().slice(0,8)});
+        const f=await call(auth+"factors","POST",{factor_type:"totp",issuer:"Elloling",friendly_name:"Workspace "+randomUUID().slice(0,8)});
         return reply(200,{mfa:true,factor:f.id,secret:f.totp.secret});
       }else fail(403);
     }

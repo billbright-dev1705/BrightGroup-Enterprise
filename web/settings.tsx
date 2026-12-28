@@ -172,7 +172,7 @@ export function SettingsDesk({dirtyRef,s,section,navigate,account,go,save,busy,p
  </>
  case 'Users':return <>
    <Group title="Store owner"><div className="ownerLine"><Identity account={account}/>{status(preview?'Preview':'Owner',true)}</div>{text('ownerName','Display name',80,account.name||'Store owner')}</Group>
-   <Group title="Staff access" info="Prepare a staff request for Bright Group. Saving this list does not send invitations or grant access.">
+   <Group title="Staff access" info="Prepare a staff request for Elloling. Saving this list does not send invitations or grant access.">
     {staff.map((u,i)=><Row key={i} label={u.email}>{u.role} · Draft <button type="button" className="bare" aria-label={'Remove '+u.email} onClick={()=>update({staff:staff.filter((_,j)=>j!==i)})}><Trash2/></button></Row>)}
     <div className="configAdd"><label>Staff email<input type="email" value={staffEmail} onChange={e=>person(e.target.value)}/></label>
     <label>Requested role<select value={role} onChange={e=>assign(e.target.value)}>{['Cashier','Inventory','Manager'].map(r=><option key={r}>{r}</option>)}</select></label>
@@ -245,7 +245,7 @@ export function SettingsDesk({dirtyRef,s,section,navigate,account,go,save,busy,p
  case 'Languages':return <Group title="Store language"><Row label="English (India)">{status('Default',true)}</Row><p>Use your preferred language in product names, order notes and the receipt footer.</p>{next('Receipts')}</Group>
  case 'Customer privacy':return <>
    <Group title="Printed receipts">{toggle('hideCustomer','Show customer name','Applies to new sales only.',true)}{toggle('hideContact','Show store address and phone','',true)}{next('Receipts')}</Group>
-   <Group title="Privacy settings">{next('Policies')}<a href="/help.html#privacy" target="_blank" rel="noreferrer">Bright Group privacy notice <ArrowUpRight/></a></Group></>
+   <Group title="Privacy settings">{next('Policies')}<a href="/help.html#privacy" target="_blank" rel="noreferrer">Elloling privacy notice <ArrowUpRight/></a></Group></>
  case 'Policies':return <>
    <Group title="Returns and exchanges">{text('refundPolicy','Return and refund policy',2000)}{toggle('printPolicy','Print return policy on new receipts')}</Group>
    <Group title="Written policies" info="These documents are stored privately for staff reference.">{text('privacyPolicy','Privacy policy',2000)}{text('terms','Terms of service',2000)}{text('shippingPolicy','Shipping policy',2000)}</Group></>

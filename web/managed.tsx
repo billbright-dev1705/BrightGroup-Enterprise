@@ -2,7 +2,9 @@ import {useEffect,useState,type FormEvent} from 'react'
 import {PlanContext,PlanPanel,type Plan} from './plans'
 import {Admin} from './admin'
 import {Platform} from './platform'
-import {ArrowRight,ShieldCheck,Eye,EyeOff} from 'lucide-react'
+import {ArrowRight,ShieldCheck} from 'lucide-react'
+
+import {Access,Password} from './access'
 
 const pos=location.pathname==='/pos'
 const platform=location.pathname==='/admin/platform'
@@ -42,7 +44,7 @@ async function logout(){
 function Email(){
  const [busy,wait]=useState(!!code),[error,warn]=useState(failed?'Sign-in expired or cancelled. Please try again.':''),[sent,done]=useState(false)
  const [step,setStep]=useState<{setup?:string}>()
- const [google,enableGoogle]=useState(false),[show,toggle]=useState(false)
+ const [google,enableGoogle]=useState(false)
  useEffect(()=>{
    if(code)request({action:owner?'owner':'exchange',code})
      .then(result=>{
@@ -88,8 +90,7 @@ function Email(){
      location.assign(url)
    }catch(e){warn(errorText(e));wait(false)}
  }
- if(step)return <main className="access">
-   <section className="authPanel">
+ if(step)return <Access>
      <div className="deskSecure"><ShieldCheck/>Private access</div>
      <h1>{step.setup?'Set up your authenticator':'Verify your sign-in'}</h1>
      {step.setup&&<>
@@ -103,11 +104,8 @@ function Email(){
        <button className="primary" disabled={busy}>{busy?'Verifying…':'Verify and continue'}<ArrowRight/></button>
      </form>
      <div className="authSwitch"><a href={ownerUrl}>Start again</a></div>
-   </section>
- </main>
- return <main className="access">
-  <a className="wordmark" href="/brightbilling"><img src="/assets/brand-icon.webp" alt=""/>Bright Billing</a>
-  <section className="authPanel">{owner&&<div className="deskSecure"><ShieldCheck/>Private access</div>}
+ </Access>
+ return <Access trial={!owner&&!sent&&!signup}>{owner&&<div className="deskSecure"><ShieldCheck/>Private access</div>}
   <h1>{sent?'Check your inbox':owner?'Platform admin':signup?'Create your account':params.get('next')==='pos'?'Log in to POS':'Log in to Bright Billing'}</h1>
   <p>{owner?(sent?'Open the sign-in link in this browser, then use your authenticator.':'Use your administrator email and an authenticator app to sign in.'):sent?'Open the verification link in the same browser to finish signing up. If you already have an account, log in instead.':signup?'Start your 7-day free trial. Plus is ₹399 monthly or ₹1,794 for six months. No automatic charges. Unpaid trials lock after 7 days and are deleted 10 days later unless a payment is under review.':params.get('next')==='pos'?'Use your Bright Billing account to open the register.':'Access your products, orders and sales.'}</p>
   {google&&!sent&&<><button className="googleAuth" disabled={busy} onClick={openGoogle}>
@@ -115,17 +113,13 @@ function Email(){
     Continue with Google</button><div className="authDivider">or use email</div></>}
   {!sent&&<form method="post" onSubmit={submit}>
    <label>Email address<input autoComplete="username" name="email" type="email" maxLength={254} required/></label>
-   {!owner&&<><div className="passwordField">
-     <label>Password<input type={show?'text':'password'} name="password" autoComplete={signup?'new-password':'current-password'} minLength={signup?12:1} maxLength={signup?72:256} required/></label>
-     <button type="button" className="bare" aria-label={show?'Hide password':'Show password'} onClick={()=>toggle(!show)}>{show?<EyeOff/>:<Eye/>}</button>
-   </div>{signup&&<small>Use at least 12 characters. We’ll email you a verification link.</small>}</>}
+   {!owner&&<><Password signup={signup}/>{signup&&<small>Use at least 12 characters. We’ll email you a verification link.</small>}</>}
    {error&&<div role="alert">{error}</div>}
    <button className="primary" disabled={busy}>{busy?'Please wait…':owner?'Send sign-in link':signup?'Create account':'Log in'}<ArrowRight/></button>
   </form>}
   {sent&&(owner?<div role="status" className="success">Sign-in link sent.</div>:<button className="link" onClick={()=>done(false)}>Try another email</button>)}
   <div className="authSwitch">{owner?<a href={emailUrl}>Merchant login</a>:signup?<>Already have an account? <a href={emailUrl}>Log in</a></>:<>New to Bright Billing? <a href="/billingsys/create">Create account</a></>}</div>
-  <div className="support"><a href="/help.html">Need help?</a></div></section>
-  <div className="legal"><a href="/help.html#privacy">Privacy</a> · <a href="/help.html#terms">Terms</a></div></main>
+  <div className="support"><a href="/help.html">Need help?</a></div></Access>
 }
 export function Managed(){
  const [account,identify]=useState({email:'',name:''})
@@ -143,7 +137,7 @@ export function Managed(){
    return ()=>window.removeEventListener('pageshow',fresh)
  },[])
  if(login)return <Email/>
- if(!kind)return <main className="operator">{error||'Opening BillingSys…'} {error&&<button onClick={()=>location.reload()}>Retry</button>}</main>
+ if(!kind)return <main className="operator">{error||'Opening Bright Billing…'} {error&&<button onClick={()=>location.reload()}>Retry</button>}</main>
  if(platform)return <Platform api={request} logout={logout}/>
  return <PlanContext.Provider value={{plan,api:request,update:setPlan,testing:kind==='test'}}>
    {plan&&!plan.active?<main className="operator"><div className="spread"><h1>Bright Billing</h1><button onClick={logout}>Log out</button></div><PlanPanel/></main>

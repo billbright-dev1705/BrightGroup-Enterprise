@@ -255,7 +255,7 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
     <div className="homeToolbar"><select aria-label="Dashboard period" value={homeDays} onChange={e=>range(Number(e.target.value))}>
       <option value={1}>Today</option><option value={7}>Last 7 days</option><option value={30}>Last 30 days</option></select>
       <span>·</span> All channels</div>
-    <div className="welcome"><h1>Welcome to BillingSys<span>Let’s set up <button className="link" onClick={()=>go('Settings')}>{store.name}</button></span></h1>
+    <div className="welcome"><h1>Welcome to Bright Billing<span>Let’s set up <button className="link" onClick={()=>go('Settings')}>{store.name}</button></span></h1>
     <button className="command" onClick={searchBox}><Search/>Search products, customers and orders<kbd>Ctrl K</kbd></button></div>
     <div className="homeNumbers"><button onClick={()=>go('Analytics')}>{metric('Net sales',cash(value(rows)))}</button>
      <button onClick={()=>go('Orders')}>{metric('Orders',rows.filter(r=>!r.ref).length)}</button>
@@ -318,7 +318,7 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
    const links=navigation.filter(([p])=>find(p))
    const records=(Object.keys(labels) as Kind[]).flatMap(k=>s[k].filter(r=>find(r.name+' '+(r.sku||''))).slice(0,4).map(r=>({k,r})))
    const bills=orders.filter(o=>find([o.number,o.reference,o.customer?.name,o.tags,o.note,...o.lines.map(l=>l.name)].join(' '))).slice(0,6)
-   return <><input autoFocus placeholder="Search BillingSys" aria-label="Search BillingSys" value={search} onChange={e=>searchAll(e.target.value)}/>
+   return <><input autoFocus placeholder="Search Bright Billing" aria-label="Search Bright Billing" value={search} onChange={e=>searchAll(e.target.value)}/>
     <div className="results">{links.map(([p,I])=><button key={p} onClick={()=>go(p)}><I/>{p}</button>)}
      {records.map(({k,r})=><button key={r.id} onClick={()=>action(k,r)}>{r.name}<small>{labels[k]}</small></button>)}
      {bills.map(r=><button key={r.id} onClick={()=>pop({type:'receipt',order:r})}>{r.number} · {cash(r.total)}</button>)}
@@ -347,7 +347,7 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
    admin={()=>preview?go('Home'):location.assign('/admin/managed')} refresh={()=>load().catch(e=>warn(e.message))} />}</>:<>
   {open&&<button className="shade" aria-label="Close navigation" onClick={()=>menu(false)}/>}
   <aside>
-    <div className="spread logo"><a href="/brightbilling"><img src="/assets/brand-icon.webp" alt="Bright Group"/><b>BillingSys</b></a>
+    <div className="spread logo"><a href="/brightbilling"><img src="/assets/elloling-el.svg" alt="Elloling"/><b>Bright Billing</b></a>
     <button className="bare fold" aria-label="Toggle sidebar" onClick={()=>fold(!collapsed)}><PanelLeft/></button></div>
     <button className="navSearch" onClick={searchBox} aria-label="Search"><Search/><span>Search</span><kbd>Ctrl K</kbd></button>
     <nav aria-label="Store">{navigation.slice(0,2).map(nav)}{page==='Orders'&&<div className="subnav">{['Drafts','Abandoned checkouts'].map(n=><button key={n} onClick={()=>{query('');group(n);menu(false)}}>{n}</button>)}</div>}{nav(navigation[2])}
@@ -366,7 +366,7 @@ export function Admin({account,testing=false,preview,api,logout}:Props){
   </aside>
   <main className="desk">
     <div className="topLine"><button className="bare mobileNav" aria-label="Open navigation" onClick={()=>menu(true)}><Menu/></button>
-     <span className="dot"/>{testing?'Test shop · Saved separately':preview?'Preview · Changes reset on reload':busy?'Saving…':!ready?'BillingSys':store.name}
+     <span className="dot"/>{testing?'Test shop · Saved separately':preview?'Preview · Changes reset on reload':busy?'Saving…':!ready?'Bright Billing':store.name}
      {preview?<a href="/billingsys/create">Get started <ArrowRight/></a>:<button className="bare" onClick={()=>{if(allowDeparture())logout()}}>Log out</button>}</div>
     <div className={'content '+(page==='Home'?'home':page==='Settings'?'settingsBody':['Products','Inventory','Orders','Transfers'].includes(page)?'wideList':'')}>
     {!popup&&errorBox}

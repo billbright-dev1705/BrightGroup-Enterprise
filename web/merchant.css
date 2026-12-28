@@ -798,3 +798,21 @@ section.plusSummary{background:#f9f9fc;color:#424657;border-color:#e3e4ea}
 @media(max-height:590px){.tillCart fieldset{min-height:auto}.tillCart .tillLines{overflow:visible;flex:auto;min-height:0}.till nav{gap:4px;overflow:auto}}
 
 .authPanel .setupKey{display:block;overflow-wrap:anywhere;user-select:all;background:#f3f5f7;border:1px solid #dfe3e8;padding:14px;border-radius:10px;letter-spacing:.07em;font-size:15px;color:#17212e}
+
+/* One sign-in frame for Bright Billing and Bright Desk. */
+.access{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(min-content,1fr) auto minmax(min-content,1fr)}
+.access .wordmark{min-height:42px;gap:9px;letter-spacing:-.03em;font-size:17px}
+.access .wordmark .elName{width:111px;height:auto;border-radius:0}
+.access .wordmark span{padding-left:14px;margin-left:5px;border-left:1px solid #ffffff50}
+.access .authPanel a:focus-visible{outline-offset:3px}
+.access .legal a{padding-block:10px}
+.authPanel .trialNotice{display:flex;gap:11px;align-items:flex-start;margin-top:22px;padding:14px;border-radius:12px;background:#eef6f1;color:#154c39}
+.trialNotice svg{flex:none;margin-top:2px}.trialNotice small{margin-top:3px;color:#355246;font-size:13px}
+.access .authSwitch{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}
+.access .support a,.access .authSwitch a{padding-block:4px}
+@media(max-width:480px){
+ .access .wordmark .elName{width:96px}.access .wordmark{font-size:15px;gap:7px}
+ .access .wordmark span{padding-left:10px;margin-left:3px}
+ .access .authPanel{margin:20px auto}
+}
+@media(max-width:315px){.access .wordmark .elName{display:none}}
