@@ -1,3 +1,4 @@
+import {validate} from '../../lib/contracts.mjs'
 import {randomUUID} from 'node:crypto'
 import {clientIP,hash,limitLogin,requireProof,throttle,audit} from '../../lib/security.mjs'
 import {project as root,publicKey as key,config as database,rpc} from '../../lib/database.mjs'
@@ -17,7 +18,7 @@ const check = ok => {if(!ok)fail(400)};
 const str = (s,n) => typeof s==="string" && s.trim().length>0 && s.length<=n && !/[\0\u000b]/.test(s);
 const shape = (b,fields) => check(b && typeof b==="object" && !Array.isArray(b) && Object.keys(b).sort().join("|")===fields.split(" ").sort().join("|") && !Object.keys(b).some(k=>k.includes("|")));
 const statuses=['Ticket Created','Assigned','Diagnosis','Awaiting Approval','In Progress','Awaiting Spare Parts','Awaiting Customer Response','On Hold','Quality Check','Resolved','Closed','Reopened','Cancelled'];const cats=['HW – Hardware','SW – Software','NW – Networking','PR – Printer','DR – Data recovery','DM – Data migration','CL – Cloud','OS – OS installation','RM – Remote','PM – Preventive maintenance','IN – Installation','WA – Warranty'];const types=['IND','RET','SMB','STP','COR','MFG','AMC'];const priorities=['P1 – Critical','P2 – High','P3 – Medium','P4 – Low'];const modes=['On-site','Remote','Workshop','Pickup and delivery'];const bills=['Chargeable','AMC Covered','Warranty','Complimentary','Quotation Required'];
-const ticketFields="id,number,subject,customer,customer_type,phone,category,mode,priority,technician,billing,description,status,notes,invoice,cost,created_at";
+const ticketFields="id,number,subject,customer,customer_type,phone,category,mode,priority,technician,billing,description,status,invoice,cost,created_at,ticket_internal_notes(entries)";
 const receiptFields="number,created_at,lines,payment_method,total_paise";
 const itemFields="id,sku,name,price_paise,stock";
 function messaging(org){
@@ -63,6 +64,7 @@ export default async function handler(req,res){
   }
   try{
     if(req.method!=="POST")fail(405);
+    if(process.env.VERCEL_ENV==="production"&&h.origin!==(process.env.BILLINGSYS_ORIGIN||"https://brightgroup-tau.vercel.app"))fail(403);
     if(!h.host || h.origin!=="https://"+h.host || h["x-workspace"]!=="1" ||
        (h["sec-fetch-site"] && h["sec-fetch-site"]!=="same-origin"))fail(403);
     if(!/^application\/json(?:;|$)/i.test(h["content-type"]||""))fail(415);
@@ -72,14 +74,15 @@ export default async function handler(req,res){
     if(Buffer.isBuffer(raw))raw=raw.toString();
     if(typeof raw==="string"){try{raw=JSON.parse(raw)}catch{fail(400)}}
     if(Buffer.byteLength(JSON.stringify(raw||{}))>32768)fail(413);
-    shape(raw,"action data");
-    check(/^[a-z-]{2,24}$/.test(raw.action)&&typeof raw.action==="string");
+    validate('staff',raw);
+    if(process.env.VERCEL_ENV==="production"&&!key.startsWith("sb_publishable_"))fail(503);
     const b=raw.data;check(b && typeof b==="object" && !Array.isArray(b));
     const ip=clientIP(req);
     const allowed=["login","logout","session","verify","password","directory","create","open-desk","desk","technician","ticket","update","counter","item","sale"];
     if(!allowed.includes(raw.action))fail(404);
     action=raw.action;
-    throttle(ip+":"+action,({login:20,verify:12,password:5,create:15,sale:150})[action]||350);
+    if(["session","logout","directory","counter","desk","open-desk"].includes(action))shape(b,"");
+    throttle(ip+":"+action,({login:20,verify:12,password:5,create:15,ticket:40,update:100,sale:150})[action]||350);
     const cookies=Object.fromEntries((h.cookie||"").split(/; */).filter(x=>x.startsWith("__Host-bg")).map(x=>x.split("=")));
     let token=cookies["__Host-bga"], refresh=cookies["__Host-bgr"];
     if(refresh||token){
@@ -87,7 +90,7 @@ export default async function handler(req,res){
       if(!["login","session","directory","desk","counter"].includes(action))requireProof(h["x-workspace-csrf"],proof);
     }
     async function call(path,method="GET",body,bearer=token){
-      const r=await fetch(root+path,{method,headers:{apikey:key,...(bearer&&bearer!==key?{Authorization:"Bearer "+bearer}:key.startsWith("eyJ")?{Authorization:"Bearer "+key}:{}),"Content-Type":"application/json",Prefer:"return=representation"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(9000),redirect:"error"});
+      const r=await fetch(root+path,{method,headers:{apikey:key,...(bearer&&bearer!==key?{Authorization:"Bearer "+bearer}:{}),"Content-Type":"application/json",Prefer:"return=representation"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(9000),redirect:"error"});
       const result=await r.json().catch(()=>null);
       if(!r.ok)fail(r.status===429?429:r.status===401?401:r.status===403?403:r.status===409?409:r.status>=500?502:400);
       return result;
@@ -118,16 +121,18 @@ export default async function handler(req,res){
     if(!p?.active){issue(null);fail(403)}
     const admin=p.role==="admin";
     const verified=user.factors?.find(f=>f.factor_type==="totp"&&f.status==="verified");
-    if((admin||verified)&&claims().aal!=="aal2"){
+    if(claims().aal!=="aal2"||!verified){
       if(action==="verify"){
         shape(b,"factor code");check(typeof b.factor==="string"&&uuid.test(b.factor)&&typeof b.code==="string"&&/^\d{6}$/.test(b.code));
         throttle("otp:"+user.id,6);
         await attempts("verify",ip,user.id);
-        if(verified && verified.id!==b.factor)fail(403);
+        if(!user.factors?.some(f=>f.factor_type==="totp"&&f.id===b.factor)||verified&&verified.id!==b.factor)fail(403);
         const path=auth+"factors/"+b.factor;
         const c=await call(path+"/challenge","POST",{});
         use(await call(path+"/verify","POST",{challenge_id:c.id,code:b.code}));
         if(claims().aal!=="aal2")fail(403);
+        const refreshed=await call(auth+"user");
+        if(refreshed.id!==user.id||!refreshed.factors?.some(f=>f.id===b.factor&&f.factor_type==="totp"&&f.status==="verified"))fail(403);
       }else if(action==="login"||action==="session"){
         if(verified)return reply(200,{mfa:true,factor:verified.id});
         if(action!=="login")return reply(200,{restart:true});
@@ -207,19 +212,19 @@ export default async function handler(req,res){
       catch(e){if(e.status===409||e.status===400){const prior=await lookup();if(prior)return match(prior)}throw e}
     }
     if(!deskRole)fail(403);
-    if(action==="open-desk")shape(b,"");
     const deskPlan=await access(action==="open-desk");
     if(deskPlan.state==="locked")fail(402);
     if(!["trial","paid","enterprise"].includes(deskPlan.state))fail(403);
     if(action==="open-desk")return ok(deskPlan);
     if(action==="desk"){
       const [tickets,techs]=await Promise.all([call(rest+"tickets?select="+ticketFields+scope+"&order=created_at.desc"),call(rest+"technicians?select=name"+scope+"&order=name")]);
-      return ok({tickets,roster:techs.map(x=>x.name),admin});
+      return ok({tickets:tickets.map(({ticket_internal_notes:n,...ticket})=>({...ticket,notes:(Array.isArray(n)?n[0]:n)?.entries||[]})),roster:techs.map(x=>x.name),admin});
     }
     if(action==="technician"){
       if(!admin)fail(403);shape(b,"name");check(str(b.name,120));await call(rest+"technicians?select=name","POST",b);return ok({ok:true});
     }
     if(action==="ticket"){
+      await attempts("ticket",ip,user.id);
       shape(b,"subject customer customer_type phone category mode priority technician billing description");
       check(str(b.subject,180)&&str(b.customer,120)&&str(b.description,3000)&&typeof b.phone==="string"&&/^\d{10}$/.test(b.phone)&&types.includes(b.customer_type)&&cats.includes(b.category)&&modes.includes(b.mode)&&priorities.includes(b.priority)&&bills.includes(b.billing)&&typeof b.technician==="string"&&b.technician.length<=120);
       await call(rest+"tickets?select=number","POST",{...b,status:b.technician?"Assigned":"Ticket Created",notes:[]});return ok({ok:true});
@@ -228,10 +233,10 @@ export default async function handler(req,res){
     check(typeof b.id==="string"&&uuid.test(b.id)&&statuses.includes(b.status)&&priorities.includes(b.priority)&&bills.includes(b.billing)&&typeof b.technician==="string"&&b.technician.length<=120&&typeof b.invoice==="string"&&b.invoice.length<=80&&typeof b.cost==="number"&&b.cost>=0&&b.cost<=99999999&&typeof b.note==="string"&&b.note.length<=1000);
     record=b.id;
     const path=rest+"tickets?id=eq."+b.id+scope;
-    const [t]=await call(path+"&select=notes,status");
+    const [t]=await call(path+"&select=status");
     if(!t)fail(403);
     const {id:ticketId,note,...props}=b;
-    const notes=[...t.notes,{at:new Date().toISOString(),text:p.username+" · "+(note||t.status+" → "+b.status)}];
+    const notes=[{text:p.username+" · "+(note||t.status+" → "+b.status)}];
     const rows=await call(path+"&select=id","PATCH",{...props,notes});if(!rows.length)fail(403);
     return ok({ok:true});
   }catch(e){
