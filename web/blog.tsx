@@ -26,6 +26,13 @@ function GuideLinks({items}:{items:readonly Guide[]}){
       <h3>{g.title}</h3><p>{g.description}</p><span className="textLink">Read guide <ArrowRight/></span></a>
   })}</div>
 }
+function Trial(){
+  return <aside className="trialPanel"><div><h2>Try Bright Billing free for 7 days.</h2>
+    <p>Run a sale with your own products. No card required. Plus costs ₹399 a month after your trial.</p></div>
+    <div><a className="btn lime" href="/billingsys/create">Start free trial <ArrowRight/></a>
+    <a className="textLink" href="/admin/preview">Try the demo <ArrowRight/></a></div>
+  </aside>
+}
 export function Blog(){
   const [first,...rest]=guides
   return <div className="wrap journal">
@@ -34,7 +41,7 @@ export function Blog(){
     <a className="leadStory" href={guidePath(first)}><SaleSlip/><div><strong>Featured · {first.topic}</strong>
       <h2>{first.title}</h2><p>{first.description}</p><span className="btn lime">Read the comparison <ArrowRight/></span>
     </div></a>
-    <GuideLinks items={rest}/>
+    <GuideLinks items={rest}/><Trial/>
   </div>
 }
 export function Article({guide:g}:{guide:Guide}){
@@ -50,10 +57,10 @@ export function Article({guide:g}:{guide:Guide}){
         <a className="textLink" href={'/downloads/'+g.slug+'.txt'} download><Download/> Download guide (.txt)</a>
         <button className="textLink" onClick={()=>window.print()}><Printer/> Print or save PDF</button>
       </section>
-      <div className="actions">
-        <a className="btn" href={desk?'/desk/preview':'/admin/preview'}>Try the {desk?'Desk':'Billing'} demo <ArrowRight/></a>
-        <a className="textLink" href={desk?'/brightdesk':'/brightbilling#pricing'}>{desk?'Explore Bright Desk':'See Billing plans'} <ArrowRight/></a>
-      </div>
+      {desk?<div className="actions">
+        <a className="btn" href="/desk/preview">Try the Desk demo <ArrowRight/></a>
+        <a className="textLink" href="/brightdesk">Explore Bright Desk <ArrowRight/></a>
+      </div>:<Trial/>}
     </article><ReadingList current={g}/>
   </>
 }

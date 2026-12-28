@@ -39,6 +39,7 @@ export async function marketing(pages,guides){
     const guide=guides.find(g=>g.slug===key)
     if(titles.has(title)||!description||html.split('<h1').length!==2||!html.includes('href="/blog"'))throw Error('Check SEO for '+path)
     titles.add(title)
+    if((guide||key==='blog')&&!html.includes(guide?.topic==='Bright Desk'?'href="/desk/preview"':'href="/billingsys/create"'))throw Error('Missing product action on '+path)
     const data=[publisher]
     if(key==='home')data.push({'@type':'WebSite',name:'Elloling',url,publisher})
     if(key==='billing')data.push({'@type':'SoftwareApplication',name:'Bright Billing',url,applicationCategory:'BusinessApplication',

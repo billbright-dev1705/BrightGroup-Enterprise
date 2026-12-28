@@ -308,3 +308,9 @@ dialog input{margin-top:8px}
   .story{width:100%;max-width:none;padding:0}.story h1{font-size:27pt}.story h2{margin-top:16pt;font-size:16pt;break-after:avoid}
   .story p,.story .intro,.takeaway ul{font-size:11pt;line-height:1.4;margin:9pt 0}.takeaway{break-inside:avoid;margin-top:12pt;padding:0}
 }
+
+.trialPanel{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;background:#0b2c21;color:white;padding:clamp(22px,4vw,54px);gap:24px;border-radius:22px;margin-top:52px}
+.trialPanel>div:first-child{flex:1 1 355px}.trialPanel h2{margin:0;font-size:clamp(28px,3vw,44px);line-height:1.07}
+.trialPanel p{color:#e1e9e6;margin:14px 0 0;font-size:17px;line-height:1.5;max-width:48ch}
+.trialPanel>div:last-child{display:grid;justify-items:center;gap:4px}
+@media print{.trialPanel{display:none}}
