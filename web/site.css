@@ -314,3 +314,17 @@ dialog input{margin-top:8px}
 .trialPanel p{color:#e1e9e6;margin:14px 0 0;font-size:17px;line-height:1.5;max-width:48ch}
 .trialPanel>div:last-child{display:grid;justify-items:center;gap:4px}
 @media print{.trialPanel{display:none}}
+
+.infoPage{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:6%;padding-block:clamp(54px,9vw,138px)}
+.infoIntro small{font-size:13px;letter-spacing:.13em;font-weight:bold;color:var(--green)}
+.infoIntro h1{font-size:clamp(44px,6vw,92px);margin:26px 0}
+.infoIntro p{margin-bottom:30px}
+.reach{padding:clamp(24px,4vw,58px);border-radius:22px}
+.reach h2{font-size:clamp(32px,3.5vw,56px);margin-bottom:26px}
+.reach div{display:flex;align-items:center;gap:10px;font-size:clamp(17px,1.6vw,25px);font-weight:bold;min-height:48px}
+.reach a{overflow-wrap:anywhere}.reach p{font-size:17px;margin:22px 0}
+.faqPage h1{margin-bottom:38px}.faqPage details{border-top:1px solid var(--line);padding:24px 0}
+.faqPage summary{font-size:clamp(19px,2vw,27px);font-weight:bold}
+footer .footLinks{row-gap:14px}
+@media(max-width:880px){.infoPage{grid-template-columns:1fr;gap:44px}}
+@media print{body:has(.incident) :is(header,footer,.skip){display:none}.incident{padding:0;width:100%}.incident h1{font-size:24pt}.incident h2{font-size:15pt;margin:16pt 0 5pt}.incident p{font-size:10.5pt;line-height:1.36;margin:6pt 0}}

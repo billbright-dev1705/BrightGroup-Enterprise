@@ -15,7 +15,7 @@ export function Access({desk=false,trial=false,children}:{desk?:boolean,trial?:b
        {desk&&<a className="planContact" href="/brightdesk#pricing">Plans and Enterprise contact</a>}
      </div></div>}
    </section>
-   <div className="legal"><a href="/help.html#privacy">Privacy</a> · <a href="/help.html#terms">Terms</a></div>
+   <div className="legal"><a href="/privacy">Privacy</a> · <a href="/help.html#terms">Terms</a></div>
  </main>
 }
 

@@ -5,7 +5,7 @@
       "headers": [
         {
           "key": "Strict-Transport-Security",
-          "value": "max-age=31536000; includeSubDomains"
+          "value": "max-age=63072000; includeSubDomains"
         },
         {
           "key": "X-Frame-Options",
@@ -51,11 +51,15 @@
       ]
     },
     {
-      "source": "/((?!(?:brightbilling|brightdesk|blog(?:/[a-z0-9-]+)?|sitemap[.]xml|robots[.]txt)?$).*)",
+      "source": "/((?!(?:brightbilling|brightdesk|privacy|security|contact|faq|blog(?:/[a-z0-9-]+)?|sitemap[.]xml|robots[.]txt)?$).*)",
       "headers": [{"key":"X-Robots-Tag","value":"noindex, nofollow"}]
     }
   ],
   "rewrites": [
+    {"source":"/privacy","destination":"/privacy.html"},
+    {"source":"/security","destination":"/security.html"},
+    {"source":"/contact","destination":"/contact.html"},
+    {"source":"/faq","destination":"/faq.html"},
     {"source":"/blog","destination":"/blog.html"},
     {"source":"/blog/:slug([a-z0-9-]+)","destination":"/articles/:slug.html"},
     {"source":"/desk/login","destination":"/desk/login.html"},

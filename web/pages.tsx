@@ -1,3 +1,4 @@
+import {Contact,FAQ,Privacy,Security,enquiries} from './info'
 import {useState, useRef, useEffect} from 'react'
 import {ArrowRight, ArrowUpRight, ArrowLeft, Menu, X, ChevronDown, ReceiptText, Headset, Barcode, Package, Printer, TicketCheck, Users, ListChecks, Plus, Minus, Store, CircleCheck} from 'lucide-react'
 import {industries} from '../lib/industries.mjs'
@@ -10,6 +11,10 @@ export {guides}
 const articles = Object.fromEntries(guides.map(g=>[g.slug,['articles/'+g.slug+'.html',g.title,g.description]])) as Record<typeof guides[number]['slug'],string[]>
 export const pages = {
   ...articles,
+  faq:['faq.html','Bright Billing and Desk FAQ','Learn how the seven-day trials, paid plans, receipts, staff logins and UPI verification work.'],
+  contact:['contact.html','Contact Elloling for sales and support','Contact Elloling by phone, email or WhatsApp to request a Bright Billing or Desk demo, arrange support or discuss Enterprise.'],
+  privacy:['privacy.html','Elloling privacy notice','Learn how Elloling handles account, business, payment and enquiry data and how to make a privacy request.'],
+  security:['security.html','Report a security incident to Elloling','How to report a security issue affecting Bright Billing or Bright Desk and how the team responds.'],
   blog:['blog.html','Retail POS, inventory and service ticket blog','Explore practical guides for Indian shops and service teams. Compare POS software, set up inventory, practise a sale and track repairs.'],
   home:['index.html','Billing software and help desk for small businesses in India','Explore Bright Billing for retail POS and stock management, and Bright Desk for repair tickets. Try the demos and find the right workspace for your team.'],
   billing:['brightbilling.html','Bright Billing – Retail POS billing software in India','Find items by SKU, track inventory and print non-GST receipts with Bright Billing. Try the point of sale free for 7 days. Plus starts at ₹399 monthly.'],
@@ -18,7 +23,7 @@ export const pages = {
   help:['help.html','Help and policies','Account access, privacy, cancellations and support for Elloling.']
 }
 export type PageId = keyof typeof pages
-const demo='/apps/billing/', login='/employees.html', email='contact.brightgroup@gmail.com'
+const demo='/apps/billing/', login='/employees.html', email='contact@elloling.com'
 function Brand(){
   return <a className="brand" href="/"><img src="/assets/elloling-el.svg" width="38" height="38" alt=""/><img className="brandName" width="119" height="18" src="/assets/elloling-wordmark.svg" alt="Elloling"/></a>
 }
@@ -65,7 +70,7 @@ function Header({page}:{page:PageId}){
       <a href="/brightdesk" aria-current={page==='desk'?'page':undefined}>Desk</a>
       <a href={page==='home'||page==='billing'||page==='desk'?'#pricing':'/brightbilling#pricing'}>Pricing</a>
       <a href="/blog" aria-current={page==='blog'?'page':undefined}>Blog</a>
-      <a href="/help.html" aria-current={page==='help'?'page':undefined}>Help</a>
+      <a href="/contact" aria-current={page==='contact'?'page':undefined}>Contact</a>
     </nav>
     <div className="right">{page==='billing'?<><a href="/billingsys/email">Log in</a><a className="btn white" href="/billingsys/create">Sign up</a></>:
       page==='desk'?<><a href="/desk/login">Desk login</a><a className="btn white" href="/desk/preview">Try demo</a></>:<LoginMenu/>}</div>
@@ -73,8 +78,8 @@ function Header({page}:{page:PageId}){
 }
 function Footer(){
   return <footer><div className="wrap"><Brand/><div className="footLinks">
-    <a href="/brightbilling">Billing</a><a href="/brightdesk">Desk</a><a href="/blog">Blog</a><a href="/help.html#privacy">Privacy</a>
-    <a href="/help.html#terms">Terms &amp; refunds</a><a href={'mailto:'+email}>Contact us</a>
+    <a href="/brightbilling">Billing</a><a href="/brightdesk">Desk</a><a href="/blog">Blog</a><a href="/privacy">Privacy</a>
+    <a href="/help.html#terms">Terms &amp; refunds</a><a href="/help.html">Help</a><a href="/faq">FAQ</a><a href="/security">Security</a><a href="/contact">Contact us</a><a href={enquiries} rel="noreferrer">WhatsApp</a>
   </div></div><small>© 2026 Elloling</small></footer>
 }
 function Home(){
@@ -190,7 +195,7 @@ export function Page({page}:{page:PageId}){
   const article=guides.find(g=>g.slug===page)
   if(page==='demo')return <div className="paper demo"><header><div className="wrap top"><a className="textLink" href="/brightbilling"><ArrowLeft/> Bright Billing</a><a href="/billingsys/email">Merchant login</a></div></header><main className="wrap"><Counter/></main></div>
   return <><a className="skip" href="#main">Skip to content</a><Header page={page}/><main id="main">
-    {article?<Article guide={article}/>:page==='blog'?<Blog/>:page==='home'?<Home/>:page==='help'?<Help/>:<Product billing={page==='billing'}/>}
+    {page==='contact'?<Contact/>:page==='privacy'?<Privacy/>:page==='security'?<Security/>:page==='faq'?<FAQ/>:article?<Article guide={article}/>:page==='blog'?<Blog/>:page==='home'?<Home/>:page==='help'?<Help/>:<Product billing={page==='billing'}/>}
     {page==='home'&&<PlanChoice/>}{page==='billing'&&<Industries/>}{(page==='billing'||page==='desk')&&<Pricing billing={page==='billing'}/>}
     {page==='billing'&&<BillingQuestions/>}
     {(page==='home'||page==='billing')&&<ReadingList/>}</main><Footer/></>

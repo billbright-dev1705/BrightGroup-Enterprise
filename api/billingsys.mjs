@@ -1,3 +1,4 @@
+import {validate} from '../lib/contracts.mjs'
 import {randomUUID,createHash,randomBytes} from 'node:crypto'
 import {planRequest,protect,combine} from '../lib/plans.mjs'
 import {initial,sampleStore,apply,InputError} from '../lib/retail.mjs'
@@ -56,6 +57,7 @@ export default async function handler(req,res){
     if(req.method!=='POST'||req.headers.origin!==c.origin||(req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin')||req.headers['content-type']?.split(';')[0]!=='application/json')fail(403,'Invalid origin or method.')
     throttle('billing:'+clientIP(req),900)
     if(!req.body||Array.isArray(req.body)||typeof req.body.action!=='string'||typeof req.body!=='object'||Buffer.byteLength(JSON.stringify(req.body))>(req.body?.command?.action==='settings'?65000:32000))fail(400,'Invalid submission.')
+    validate('billing',req.body)
     if(!c.matchesDb)fail(503,'Database integration does not match the configured workspace.')
     if(!c.ready||req.body.channel!=='email')fail(503,'Please reload the merchant sign-in page.')
     const csrf=protect(req,c.db)
@@ -78,7 +80,7 @@ async function authRequest(c,path,body,token,admin=false){
  const key=admin?c.db:c.authKey
  const headers={'Content-Type':'application/json',apikey:key}
  if(token)headers.Authorization='Bearer '+token
- else if(admin&&!key.startsWith('sb_secret_'))headers.Authorization='Bearer '+key
+
  const response=await fetch(new URL(path,authUrl),{headers,redirect:'error',method:body?'POST':'GET',
    body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(10000)})
  if(response.status===429)fail(429,'Please wait before trying again.')
@@ -95,10 +97,7 @@ async function authRequest(c,path,body,token,admin=false){
    if(path.startsWith('token?grant_type=pkce'))fail(400,'The sign-in link has expired. Try signing in again.')
    if(path.startsWith('factors')&&response.status===400)fail(400,'Authenticator verification failed. Check your code or request a new link.')
    if(token)deny()
-   if(path.startsWith('token?grant_type=password')){
-     const {error_code}=await response.json().catch(()=>({}))
-     if(error_code==='email_not_confirmed')fail(403,'Verify your email address before logging in.')
-   }
+   if(path.startsWith('token?grant_type=password'))fail(400,'Check your credentials and confirm your email before signing in.')
    fail(400,'Check your email address and password.')
  }
  return response.json()
@@ -204,6 +203,7 @@ export async function managed(c,req,res,call,auth=authRequest,event={}){
  if(member.kind!=='operator'&&(!user.email_confirmed_at||!user.email))deny()
  event.actor=user.id
  throttle('member:'+user.id,600)
+ if(member.kind==='merchant'&&(action==='submit'||action==='open'))await limit('billing:'+action,user.id)
  if(['approve','reject'].includes(action))event.target=req.body.id
  if(member.kind==='operator'&&(!user.email_confirmed_at||!user.email||!await eligible(user.email.toLowerCase())))unauthorized()
  if(member.kind==='operator')requireOperator(user,stored)
