@@ -73,9 +73,9 @@ $("new").onclick=()=>{
  save(f,"Create ticket","ticket",b=>b,()=>{m.close();navigate("Tickets")});m.replaceChildren(el("h1","New service ticket"),f);m.showModal()
 };
 $("search").oninput=()=>{page="Tickets";selected=null;render()};
-$("account").onclick=async()=>{try{await request("logout")}finally{location.replace("/employees.html")}};
+$("account").onclick=async()=>{try{await request("logout")}finally{location.replace("/desk/login")}};
 load().then(()=>{document.body.hidden=false;$("mode").textContent="Desk"}).catch(e=>{
  if(e.status===401)return;
  document.body.hidden=false;$("new").disabled=$("search").disabled=true;$("view").textContent="Desk access requires an authorized staff account.";
- $("account").textContent="Sign in";$("account").onclick=()=>location.replace("/employees.html")
+ $("account").textContent="Sign in";$("account").onclick=()=>location.replace("/desk/login")
 });

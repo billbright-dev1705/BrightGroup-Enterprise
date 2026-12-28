@@ -1,4 +1,4 @@
-import { mkdir, cp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, cp, rm, readFile, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
@@ -26,13 +26,40 @@ await build({...bundle, entryPoints:['web/start.tsx'], minify:true, outfile:'pub
 await cp('web/site.css','public/site.css')
 for (const [key, [path,title,description]] of Object.entries(pages)) {
   const html = renderToString(createElement(Page,{page:key}))
+  const elloling=key==='home'||key==='desk'
+  if(elloling&&(!html.includes('Elloling')||!html.includes('href="/desk/login"')||html.includes('git-feature-')))
+    throw Error('Public Desk link missing on '+key)
+  if(key==='desk'&&(!html.includes('href="/desk/preview"')||html.includes('/desk/create')))throw Error('Invalid Desk destination')
   await writeFile('public/'+path, `<!doctype html>
 <html lang="en-IN"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} | BGOC Workspace</title><meta name="description" content="${description}">
-<link rel="icon" href="/assets/brand-icon.webp"><link rel="stylesheet" href="/site.css">
+<title>${title} | ${elloling?'Elloling':'BGOC Workspace'}</title><meta name="description" content="${description}">
+<link rel="icon" href="/assets/${elloling?'elloling-el.svg':'brand-icon.webp'}"><link rel="stylesheet" href="/site.css">
 <script src="/site.js" defer></script></head>
 <body><div id="root" data-page="${key}">${html}</div></body></html>`)
 }
 await build({...bundle, entryPoints:['web/merchant.tsx'], minify:true, outfile:'public/merchant.js', target:'es2020'})
 await cp('web/merchant.css','public/merchant.css')
+
+await mkdir('public/desk',{recursive:true})
+await cp('web/desk.css','public/desk/desk.css')
+await cp('apps/amc/index.html','public/desk/index.html')
+await build({...bundle,entryPoints:['web/desk/login.tsx','web/desk/preview.tsx'],outdir:'public/desk',
+  format:'esm',minify:true,splitting:true,chunkNames:'chunks/[name]-[hash]',target:'es2020'})
+for(const page of ['login','preview']){
+ const demo=page==='preview'
+ const isolation=demo?'<meta http-equiv="Content-Security-Policy" content="connect-src \'none\'; form-action \'none\'">':''
+ const html=`<!doctype html>
+<html lang="en-IN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">${isolation}
+<title>Bright Desk · ${demo?'Ticket demo':'Staff login'} | Elloling</title>
+<link rel="icon" href="/assets/elloling-el.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/merchant.css"><link rel="stylesheet" href="/desk/desk.css">
+</head><body><div id="desk">Opening Bright Desk…</div>
+${demo?'':'<script src="/client.js"></script>'}<script type="module" src="/desk/${page}.js"></script>
+</body></html>`
+ await writeFile('public/desk/'+page+'.html',html)
+}
+const workspace=await readFile('public/desk/index.html','utf8')
+if(!workspace.includes('src="/apps/amc/desk.js"')||!workspace.includes('src="/client.js"'))throw Error('Desk staff bundle is missing')
