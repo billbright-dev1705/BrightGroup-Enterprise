@@ -1,2 +1,6 @@
 User-agent: *
-Disallow: /
+Allow: /
+Disallow: /api/
+Disallow: /downloads/
+
+Sitemap: https://brightgroup-tau.vercel.app/sitemap.xml
