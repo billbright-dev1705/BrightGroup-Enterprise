@@ -1,4 +1,5 @@
 import { mkdir, cp, rm, readFile, writeFile } from 'node:fs/promises'
+import { marketing } from './seo.mjs'
 import { build } from 'esbuild'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
@@ -21,19 +22,21 @@ for (const file of ['employees.html','accounts.css','client.js','employee.js','c
 const bundle = {bundle:true, jsx:'automatic', define:{'process.env.NODE_ENV':'"production"'}}
 await build({...bundle, entryPoints:['web/pages.tsx'], platform:'node', packages:'external',
   format:'esm', outfile:'node_modules/.bgoc-render.mjs'})
-const {Page, pages} = await import('../node_modules/.bgoc-render.mjs')
+const {Page, pages, guides} = await import('../node_modules/.bgoc-render.mjs')
 await build({...bundle, entryPoints:['web/start.tsx'], minify:true, outfile:'public/site.js', target:'es2020'})
 await cp('web/site.css','public/site.css')
+const metadata=await marketing(pages,guides)
 for (const [key, [path,title,description]] of Object.entries(pages)) {
   const html = renderToString(createElement(Page,{page:key}))
-  const elloling=key==='home'||key==='desk'
-  if(elloling&&(!html.includes('Elloling')||!html.includes('href="/desk/login"')||html.includes('git-feature-')))
+  const elloling=key!=='demo'
+  if((key==='home'||key==='desk')&&(!html.includes('Elloling')||!html.includes('href="/desk/login"')||html.includes('git-feature-')))
     throw Error('Public Desk link missing on '+key)
   if(key==='desk'&&(!html.includes('href="/desk/preview"')||html.includes('/desk/create')))throw Error('Invalid Desk destination')
   await writeFile('public/'+path, `<!doctype html>
 <html lang="en-IN"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} | ${elloling?'Elloling':'BGOC Workspace'}</title><meta name="description" content="${description}">
+${metadata(key,html)}
 <link rel="icon" href="/assets/${elloling?'elloling-el.svg':'brand-icon.webp'}"><link rel="stylesheet" href="/site.css">
 <script src="/site.js" defer></script></head>
 <body><div id="root" data-page="${key}">${html}</div></body></html>`)

@@ -3,17 +3,23 @@ import {ArrowRight, ArrowUpRight, ArrowLeft, Menu, X, ChevronDown, ReceiptText, 
 import {industries} from '../lib/industries.mjs'
 import {Counter, money, Photo, products} from './pos'
 
+import {guides} from './guides'
+import {Blog, Article, ReadingList, BillingQuestions} from './blog'
+export {guides}
+
+const articles = Object.fromEntries(guides.map(g=>[g.slug,['articles/'+g.slug+'.html',g.title,g.description]])) as Record<typeof guides[number]['slug'],string[]>
 export const pages = {
-  home:['index.html','Billing and service tickets','Run your shop counter and manage service tickets with Bright Billing and Bright Desk.'],
-  billing:['brightbilling.html','Bright Billing POS','Try a point of sale for Indian shops. Look up products, adjust quantities and print non-GST receipts.'],
-  desk:['brightdesk.html','Bright Desk','Log a repair, assign a technician and track each ticket. Try the interactive demo or sign in with your staff account.'],
+  ...articles,
+  blog:['blog.html','Retail POS, inventory and service ticket blog','Explore practical guides for Indian shops and service teams. Compare POS software, set up inventory, practise a sale and track repairs.'],
+  home:['index.html','Billing software and help desk for small businesses in India','Explore Bright Billing for retail POS and stock management, and Bright Desk for repair tickets. Try the demos and find the right workspace for your team.'],
+  billing:['brightbilling.html','Bright Billing – Retail POS billing software in India','Find items by SKU, track inventory and print non-GST receipts with Bright Billing. Try the point of sale free for 7 days. Plus starts at ₹399 monthly.'],
+  desk:['brightdesk.html','Bright Desk – Service ticket software for repair teams','Log a repair, assign a technician and track each ticket. Try the interactive demo or sign in with your staff account.'],
   demo:['apps/billing/index.html','Try Bright Billing','Test a sample checkout with fictional products.'],
   help:['help.html','Help and policies','Account access, privacy, cancellations and support for BGOC Workspace.']
 }
 export type PageId = keyof typeof pages
 const demo='/apps/billing/', login='/employees.html', email='contact.brightgroup@gmail.com'
-function Brand({legacy=false}:{legacy?:boolean}){
-  if(legacy)return <a className="brand" href="/"><img src="/assets/brand-icon.webp" width="38" height="38" alt=""/><b>BGOC</b> Workspace</a>
+function Brand(){
   return <a className="brand" href="/"><img src="/assets/elloling-el.svg" width="38" height="38" alt=""/><img className="brandName" width="119" height="18" src="/assets/elloling-wordmark.svg" alt="Elloling"/></a>
 }
 function LoginMenu(){
@@ -52,30 +58,31 @@ function Header({page}:{page:PageId}){
     return ()=>document.removeEventListener('keydown',escape)
   },[open])
   return <header><div className="wrap top">
-    <Brand legacy={page==='billing'}/>
+    <Brand/>
     <button className="hamburger" aria-controls="links" aria-expanded={open} aria-label="Navigation" ref={toggle} onClick={()=>set(!open)}>{open?<X/>:<Menu/>}</button>
     <nav className={open?'open':''} id="links" aria-label="Main" onClick={()=>set(false)}>
       <a href="/brightbilling" aria-current={page==='billing'?'page':undefined}>Billing</a>
       <a href="/brightdesk" aria-current={page==='desk'?'page':undefined}>Desk</a>
-      <a href={page==='help'||page==='demo'?'/#pricing':'#pricing'}>Pricing</a>
+      <a href={page==='home'||page==='billing'||page==='desk'?'#pricing':'/brightbilling#pricing'}>Pricing</a>
+      <a href="/blog" aria-current={page==='blog'?'page':undefined}>Blog</a>
       <a href="/help.html" aria-current={page==='help'?'page':undefined}>Help</a>
     </nav>
     <div className="right">{page==='billing'?<><a href="/billingsys/email">Log in</a><a className="btn white" href="/billingsys/create">Sign up</a></>:
       page==='desk'?<><a href="/desk/login">Desk login</a><a className="btn white" href="/desk/preview">Try demo</a></>:<LoginMenu/>}</div>
   </div></header>
 }
-function Footer({legacy}:{legacy:boolean}){
-  return <footer><div className="wrap"><Brand legacy={legacy}/><div className="footLinks">
-    <a href="/brightbilling">Billing</a><a href="/brightdesk">Desk</a><a href="/help.html#privacy">Privacy</a>
+function Footer(){
+  return <footer><div className="wrap"><Brand/><div className="footLinks">
+    <a href="/brightbilling">Billing</a><a href="/brightdesk">Desk</a><a href="/blog">Blog</a><a href="/help.html#privacy">Privacy</a>
     <a href="/help.html#terms">Terms &amp; refunds</a><a href={'mailto:'+email}>Contact us</a>
-  </div></div><small>© 2026 {legacy?'BGOC Workspace · Bright Group':'Elloling'}</small></footer>
+  </div></div><small>© 2026 Elloling</small></footer>
 }
 function Home(){
   return <>
     <section className="photoHero">
       <img className="backdrop" src="/assets/merchant-shop.webp" alt="A business owner checking an order beside packed merchandise" fetchPriority="high"/>
       <div className="wrap heroText"><h1>Every sale.<br/>Every service call<span>.</span></h1>
-      <p>Bill products and services, manage orders and track support tickets. Built for small businesses across India.</p>
+      <p>Retail billing software and a help desk for Indian businesses. Check stock, print receipts and follow every repair from call to pickup.</p>
       <div className="actions"><a className="btn lime" href="/brightbilling"><ReceiptText/> Bright Billing</a><a className="btn deskButton" href="/brightdesk"><Headset/> Bright Desk</a></div></div>
       <a className="scroll" href="#products" aria-label="Explore products"><ChevronDown/></a>
     </section>
@@ -137,8 +144,8 @@ function Product({billing}:{billing:boolean}){
     <section className={'productHero '+(billing?'mint':'lavender')}><div className="wrap split">
       <div><div className="label">{billing?<ReceiptText/>:<Headset/>} {billing?'Bright Billing POS':'Bright Desk'}</div>
       <h1>{billing?<>Keep the line<br/>moving.</>:<>Every ticket.<br/>One inbox.</>}</h1>
-      <p>{billing?'From retail counters to wholesale orders, bill products and services, track stock and print receipts.':'Assign service tickets, follow each repair and give customers a clear answer when they call.'}</p>
-      <div className="actions"><a className="btn" href={billing?'/billingsys/email':'/desk/login'}>{billing?'Log in':'Desk login'} <ArrowUpRight/></a>
+      <p>{billing?'POS billing software for Indian shops. Find products by name or SKU, track stock and print a non-GST receipt in one checkout.':'Assign service tickets, follow each repair and give customers a clear answer when they call.'}</p>
+      <div className="actions"><a className="btn" href={billing?'/billingsys/create':'/desk/login'}>{billing?'Start free trial':'Desk login'} <ArrowUpRight/></a>
       {billing&&<a className="textLink" href="/pos">Open POS <ArrowUpRight/></a>}
       <a className="textLink" href={billing?'/admin/preview':'/desk/preview'}>{billing?'Try the demo':'Try the ticket demo'} <ArrowRight/></a></div></div>
       <div className="showcase">{billing?<Register/>:<Queue/>}</div>
@@ -174,8 +181,11 @@ function Help(){
   <h2 id="terms">Pilot terms, cancellations and refunds</h2><p>Staff access is invitation-only. Merchant accounts are separate from staff access. Use this pilot with test data while your organization verifies its workflow. A sample receipt is not proof of payment or a tax invoice. Online payments are disabled. Recording a payment or return does not move funds. For a retail refund or cancellation, contact the shop that issued your receipt. For workspace access or cancellation requests, contact Bright Group before transferring any funds.</p></article>
 }
 export function Page({page}:{page:PageId}){
+  const article=guides.find(g=>g.slug===page)
   if(page==='demo')return <div className="paper demo"><header><div className="wrap top"><a className="textLink" href="/brightbilling"><ArrowLeft/> Bright Billing</a><a href="/billingsys/email">Merchant login</a></div></header><main className="wrap"><Counter/></main></div>
   return <><a className="skip" href="#main">Skip to content</a><Header page={page}/><main id="main">
-    {page==='home'?<Home/>:page==='help'?<Help/>:<Product billing={page==='billing'}/>}
-    {page==='home'&&<PlanChoice/>}{page==='billing'&&<Industries/>}{(page==='billing'||page==='desk')&&<Pricing billing={page==='billing'}/>}</main><Footer legacy={page==='billing'}/></>
+    {article?<Article guide={article}/>:page==='blog'?<Blog/>:page==='home'?<Home/>:page==='help'?<Help/>:<Product billing={page==='billing'}/>}
+    {page==='home'&&<PlanChoice/>}{page==='billing'&&<Industries/>}{(page==='billing'||page==='desk')&&<Pricing billing={page==='billing'}/>}
+    {page==='billing'&&<BillingQuestions/>}
+    {(page==='home'||page==='billing')&&<ReadingList/>}</main><Footer/></>
 }

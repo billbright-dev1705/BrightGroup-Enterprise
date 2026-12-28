@@ -36,10 +36,6 @@
           "value": "0"
         },
         {
-          "key": "X-Robots-Tag",
-          "value": "noindex, nofollow"
-        },
-        {
           "key": "Cache-Control",
           "value": "private, no-store"
         }
@@ -53,9 +49,15 @@
           "value": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; frame-ancestors 'none'; worker-src 'none'; upgrade-insecure-requests"
         }
       ]
+    },
+    {
+      "source": "/((?!(?:brightbilling|brightdesk|blog(?:/[a-z0-9-]+)?|sitemap[.]xml|robots[.]txt)?$).*)",
+      "headers": [{"key":"X-Robots-Tag","value":"noindex, nofollow"}]
     }
   ],
   "rewrites": [
+    {"source":"/blog","destination":"/blog.html"},
+    {"source":"/blog/:slug([a-z0-9-]+)","destination":"/articles/:slug.html"},
     {"source":"/desk/login","destination":"/desk/login.html"},
     {"source":"/desk/preview","destination":"/desk/preview.html"},
     {"source":"/pos","destination":"/api/billingsys"},
