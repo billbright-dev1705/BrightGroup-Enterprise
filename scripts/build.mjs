@@ -1,3 +1,4 @@
+import {widget} from '../lib/bot.mjs'
 import { mkdir, cp, rm, readFile, writeFile } from 'node:fs/promises'
 import { marketing } from './seo.mjs'
 import { build } from 'esbuild'
@@ -72,4 +73,13 @@ for(const name of ['employees.html','counter.html','error.html','merchant.js','a
  'desk/index.html','desk/login.html','desk/preview.html','apps/amc/index.html','brightbilling.html','brightdesk.html']){
  const file=await readFile('public/'+name,'utf8')
  if(/brand-icon\.webp|BGOC Workspace|BGOC <span>/.test(file)||!file.includes('elloling-el.svg'))throw Error('Unexpected brand in '+name)
+}
+
+const check=widget('staff')
+if(check){
+ await cp('web/check.js','public/check.js')
+ for(const file of ['public/desk/login.html','public/employees.html']){
+   const markup=await readFile(file,'utf8')
+   await writeFile(file,markup.replace('</head>',check+'</head>').replace('<button id="signin"','<div data-security-check="staff"></div><button id="signin"'))
+ }
 }

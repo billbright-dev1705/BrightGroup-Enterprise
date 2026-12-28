@@ -28,7 +28,7 @@ function listen(id,fn){
   if(id==="login"&&$("password").disabled)return next();
   const data=Object.fromEntries(new FormData(f));
   const btn=f.querySelector('button:not([type="button"])');btn.disabled=true;
-  try{await fn(data)}catch(e){message(e.status===429?e.message:id==="login"||id==="verify"?"Unable to sign in. Check your details or contact your administrator.":"Request unsuccessful. Check access and password requirements.")}
+  try{await fn(data)}catch(e){message(e.humanCheck?e.message:e.status===429?e.message:id==="login"||id==="verify"?"Unable to sign in. Check your details or contact your administrator.":"Request unsuccessful. Check access and password requirements.")}
   finally{btn.disabled=false;for(const x of f.querySelectorAll('[type="password"],[name="code"]'))x.value=""}
  }
 }

@@ -1,3 +1,4 @@
+import {verifyBot} from '../../lib/bot.mjs'
 import {validate} from '../../lib/contracts.mjs'
 import {randomUUID} from 'node:crypto'
 import {clientIP,hash,limitLogin,requireProof,throttle,audit} from '../../lib/security.mjs'
@@ -101,6 +102,7 @@ export default async function handler(req,res){
       const u=b.username.trim().toLowerCase();
       const email=u.includes("@")?u:u==="admin"?"contact.brightgroup@gmail.com":u+"@employees.brightgroup.invalid";
       throttle("user:"+email,8);
+      await verifyBot(h['x-human-check'],h.origin,'staff');
       await attempts("login",ip,email);
       use(await call(auth+"token?grant_type=password","POST",{email,password:b.password},key));
     }else if(!token&&refresh){
