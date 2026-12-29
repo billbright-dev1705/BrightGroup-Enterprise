@@ -3,7 +3,7 @@ try {sessionStorage.removeItem("bright.enterprise.session.v1")}catch{}
 let workspaceProof=""
 async function request(action,data={}){
  let security
- try{if(action==="login")security=window.verifySignIn?.()}
+ try{if(["login","desk-google","desk-link"].includes(action))security=window.verifySignIn?.()}
  catch(e){throw Object.assign(e,{humanCheck:true})}
  const response=await fetch("/api/v1/workspace",{method:"POST",cache:"no-store",credentials:"same-origin",
    headers:{...security,"Content-Type":"application/json","X-Workspace":"1",...(workspaceProof?{"X-Workspace-CSRF":workspaceProof}:{})},body:JSON.stringify({action,data})});

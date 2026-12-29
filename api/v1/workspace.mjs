@@ -1,11 +1,14 @@
+import {domainRecord,verifyDomain} from '../../lib/desk-domain.mjs'
+import {notifyAssignment} from '../../lib/desk-mail.mjs'
+import {z} from 'zod'
 import {deskContact} from '../../lib/desk-contact.mjs'
 import {verifyBot} from '../../lib/bot.mjs'
 import {validate} from '../../lib/contracts.mjs'
-import {randomUUID} from 'node:crypto'
+import {randomUUID,randomBytes,createHash} from 'node:crypto'
 import {clientIP,hash,limitLogin,requireProof,throttle,audit} from '../../lib/security.mjs'
 import {project as root,publicKey as key,config as database,rpc} from '../../lib/database.mjs'
 
-// User JWTs and RLS scope employee data. Privileged calls only update login counters.
+// User JWTs and RLS scope employee data. Privileged RPCs handle counters, confirmed DNS and assignment delivery.
 const proofFor=token=>hash("workspace-csrf:"+token)
 async function attempts(action,ip,identity){
   const c=database(process.env)
@@ -80,16 +83,16 @@ export default async function handler(req,res){
     if(process.env.VERCEL_ENV==="production"&&!key.startsWith("sb_publishable_"))fail(503);
     const b=raw.data;check(b && typeof b==="object" && !Array.isArray(b));
     const ip=clientIP(req);
-    const allowed=["login","logout","session","verify","password","directory","create","open-desk","desk","technician","ticket","update","status","counter","item","sale"];
+    const allowed=["desk-google","desk-link","desk-exchange","workspace","domain","progress","login","logout","session","verify","password","directory","create","open-desk","desk","technician","ticket","update","status","counter","item","sale"];
     if(!allowed.includes(raw.action))fail(404);
     action=raw.action;
     if(["session","logout","directory","counter","desk","open-desk"].includes(action))shape(b,"");
-    throttle(ip+":"+action,({login:20,verify:12,password:5,create:15,ticket:40,status:60,update:100,sale:150})[action]||350);
+    throttle(ip+":"+action,({"desk-link":10,"desk-google":20,"desk-exchange":30,domain:8,technician:15,workspace:10,progress:60,login:20,verify:12,password:5,create:15,ticket:40,status:60,update:100,sale:150})[action]||350);
     const cookies=Object.fromEntries((h.cookie||"").split(/; */).filter(x=>x.startsWith("__Host-bg")).map(x=>x.split("=")));
     let token=cookies["__Host-bga"], refresh=cookies["__Host-bgr"];
     if(refresh||token){
       proof=proofFor(refresh||token);
-      if(!["login","session","directory","desk","counter"].includes(action))requireProof(h["x-workspace-csrf"],proof);
+      if(!["desk-google","desk-link","desk-exchange","login","session","directory","desk","counter"].includes(action))requireProof(h["x-workspace-csrf"],proof);
     }
     async function call(path,method="GET",body,bearer=token){
       const r=await fetch(root+path,{method,headers:{apikey:key,...(bearer&&bearer!==key?{Authorization:"Bearer "+bearer}:{}),"Content-Type":"application/json",Prefer:"return=representation"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(9000),redirect:"error"});
@@ -98,7 +101,28 @@ export default async function handler(req,res){
       return result;
     }
     function use(s){issue(s);token=s.access_token;refresh=s.refresh_token}
-    if(action==="login"){
+    const verifierCookie=(v,seconds)=>"__Host-bgpkce="+v+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age="+seconds
+    if(action==="desk-google"||action==="desk-link"){
+      const google=action==="desk-google"
+      shape(b,google?"":"email")
+      if(!google)check(z.email().max(254).safeParse(b.email).success)
+      await verifyBot(h['x-human-check'],h.origin,'staff')
+      await attempts("login",ip,google?"google:"+ip:b.email.toLowerCase())
+      const verifier=randomBytes(48).toString('base64url')
+      const challenge={code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'s256'}
+      const redirect_to=h.origin+"/desk/login"
+      cookie.push(verifierCookie(verifier,1800))
+      if(google)return reply(200,{url:root+auth+"authorize?"+new URLSearchParams({provider:"google",redirect_to,...challenge})})
+      try{await call(auth+"otp?redirect_to="+encodeURIComponent(redirect_to),"POST",{email:b.email.toLowerCase(),create_user:true,...challenge},key)}
+      catch(e){if(e.status!==400)throw e}
+      return reply(200,{ok:true})
+    }
+    if(action==="desk-exchange"){
+      shape(b,"code")
+      check(str(b.code,256)&&/^[A-Za-z0-9_-]{64}$/.test(cookies["__Host-bgpkce"]||""))
+      use(await call(auth+"token?grant_type=pkce","POST",{auth_code:b.code,code_verifier:cookies["__Host-bgpkce"]},key))
+      cookie.push(verifierCookie("",0))
+    }else if(action==="login"){
       shape(b,"username password");check(str(b.username,254)&&str(b.password,128));
       const u=b.username.trim().toLowerCase();
       const email=u.includes("@")?u:u==="admin"?"contact.brightgroup@gmail.com":u+"@employees.brightgroup.invalid";
@@ -120,9 +144,8 @@ export default async function handler(req,res){
     if(!user?.id)fail(401);
     actor=user.id;
     const claims=()=>JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString());
-    const [p]=await call(rest+"employee_profiles?select=username,full_name,role,active&id=eq."+user.id);
-    if(!p?.active){issue(null);fail(403)}
-    const admin=p.role==="admin";
+    let [p]=await call(rest+"employee_profiles?select=username,full_name,role,active&id=eq."+user.id);
+    if(p?!p.active:(!user.email_confirmed_at||!user.email||user.email.endsWith(".invalid")||!["desk-exchange","login","verify","session","workspace"].includes(action))){issue(null);fail(403)}
     const verified=user.factors?.find(f=>f.factor_type==="totp"&&f.status==="verified");
     if(claims().aal!=="aal2"||!verified){
       if(action==="verify"){
@@ -136,14 +159,27 @@ export default async function handler(req,res){
         if(claims().aal!=="aal2")fail(403);
         const refreshed=await call(auth+"user");
         if(refreshed.id!==user.id||!refreshed.factors?.some(f=>f.id===b.factor&&f.factor_type==="totp"&&f.status==="verified"))fail(403);
-      }else if(action==="login"||action==="session"){
+      }else if(["login","desk-exchange","session"].includes(action)){
         if(verified)return reply(200,{mfa:true,factor:verified.id});
-        if(action!=="login")return reply(200,{restart:true});
+        if(action==="session")return reply(200,{restart:true});
         const f=await call(auth+"factors","POST",{factor_type:"totp",issuer:"Elloling",friendly_name:"Workspace "+randomUUID().slice(0,8)});
         return reply(200,{mfa:true,factor:f.id,secret:f.totp.secret});
       }else fail(403);
     }
-    const [org]=await call(rest+"organizations?select=id,name,plan,lifetime,active");
+    if(!p){
+      let args={company:null,invitation:null}
+      if(action==="workspace"){
+        if(b.invitation){shape(b,"invitation");check(typeof b.invitation==="string"&&uuid.test(b.invitation));args.invitation=b.invitation}
+        else{shape(b,"company consent");check(str(b.company,100)&&b.company.trim().length>=2&&b.consent==="yes");args.company=b.company.trim()}
+      }
+      const joined=await call(rest+"rpc/elloling_desk_join","POST",args)
+      if(joined?.setup)return reply(200,joined)
+      if(!joined?.joined)fail(403)
+      ;[p]=await call(rest+"employee_profiles?select=username,full_name,role,active&id=eq."+user.id)
+      if(!p?.active)fail(403)
+    }
+    const admin=p.role==="admin";
+    const [org]=await call(rest+"organizations?select=id,name,plan,lifetime,active,desk_domain,desk_only");
     if(!org?.active||!org.id)fail(403);
     const scope="&organization_id=eq."+encodeURIComponent(org.id);
     const ok=data=>reply(200,data);
@@ -154,20 +190,21 @@ export default async function handler(req,res){
       if(!["unavailable","ready","trial","paid","enterprise","locked"].includes(result?.state))fail(503);
       return result;
     }
-    if(["login","session","verify"].includes(action)){
+    if(["login","session","verify","desk-exchange","workspace"].includes(action)){
       const plan=await access();
       return ok({...p,organization:org.name,email:user.email,expiry:claims().exp,
         desk:["ready","trial","paid","enterprise"].includes(plan.state),deskState:plan.state,
-        billing:["admin","employee","accounts"].includes(p.role)});
+        billing:!org.desk_only&&["admin","employee","accounts"].includes(p.role)});
     }
     if(action==="password"){
       shape(b,"password");check(strong(b.password));
       await call(auth+"user","PUT",{password:b.password});issue(null);await call(auth+"logout?scope=global","POST",{});return ok({ok:true});
     }
+    if(org.desk_only&&["create","counter","item","sale"].includes(action))fail(403);
     if(action==="directory"||action==="create"){
       if(!admin)fail(403);
       if(action==="directory")return ok(await call(rest+"employee_profiles?select=username,full_name,role,active"+scope+"&order=created_at.desc"));
-      shape(b,"username full_name password role");check(strong(b.password)&&str(b.full_name,120)&&/^[a-z0-9][a-z0-9_.-]{2,39}$/.test(b.username)&&["employee","technician","accounts"].includes(b.role));
+      shape(b,"username full_name password role");check(strong(b.password)&&str(b.full_name,120)&&/^[a-z0-9][a-z0-9_.-]{2,39}$/.test(b.username)&&["employee","accounts"].includes(b.role));
       await call("/functions/v1/create-employee","POST",b);return ok({ok:true});
     }
     if(["counter","item","sale"].includes(action)){
@@ -219,20 +256,43 @@ export default async function handler(req,res){
     if(deskPlan.state==="locked")fail(402);
     if(!["trial","paid","enterprise"].includes(deskPlan.state))fail(403);
     if(action==="open-desk")return ok(deskPlan);
+    if(action==="domain"){
+      if(!admin||org.desk_domain)fail(403)
+      shape(b,"domain")
+      await verifyDomain(b.domain,org.id,user.id)
+      return ok({verified:true})
+    }
     if(action==="desk"){
-      const [tickets,techs]=await Promise.all([call(rest+"tickets?select="+ticketFields+scope+"&order=created_at.desc"),call(rest+"technicians?select=name"+scope+"&order=name")]);
-      return ok({tickets:tickets.map(({ticket_internal_notes:n,...ticket})=>({...ticket,notes:(Array.isArray(n)?n[0]:n)?.entries||[]})),roster:techs.map(x=>x.name),admin});
+      const [tickets,techs]=await Promise.all([call(rest+"tickets?select="+ticketFields+scope+"&order=created_at.desc"),call(rest+"technicians?select="+(admin?"name,email,phone,user_id":"name")+scope+"&order=name")]);
+      return ok({tickets:tickets.map(({ticket_internal_notes:n,...ticket})=>({...ticket,notes:(Array.isArray(n)?n[0]:n)?.entries||[]})),roster:techs.map(x=>x.name),admin,personal:p.role==="technician",...(admin?{team:techs.map(({user_id,...t})=>({...t,joined:!!user_id})),domain:org.desk_domain,record:domainRecord(org.id)}:{})});
     }
     if(action==="technician"){
-      if(!admin)fail(403);shape(b,"name");check(str(b.name,120));await call(rest+"technicians?select=name","POST",b);return ok({ok:true});
+      if(!admin)fail(403);
+      shape(b,"name email phone gmail_approved")
+      const {gmail_approved,...input}=b
+      const contact=deskContact(input,true),domain=contact.email.split('@')[1]
+      check(domain==="gmail.com"?gmail_approved===true:gmail_approved===false&&domain===org.desk_domain)
+      await call(rest+"technicians?select=name","POST",{...contact,gmail_approved})
+      return ok({ok:true})
+    }
+    if(p.role==="technician"&&!["status","progress"].includes(action))fail(403)
+    if(action==="progress"){
+      shape(b,"id from status note")
+      check(typeof b.id==="string"&&uuid.test(b.id)&&statuses.includes(b.from)&&statuses.includes(b.status)&&typeof b.note==="string"&&b.note.length<=1000&&(b.status!==b.from||b.note.trim()))
+      record=b.id
+      const rows=await call(rest+"tickets?id=eq."+b.id+scope+"&status=eq."+encodeURIComponent(b.from)+"&select=id","PATCH",{
+        status:b.status,notes:[{text:p.full_name+" · "+b.from+" → "+b.status+(b.note.trim()?" · "+b.note.trim():"")}]
+      })
+      if(rows.length!==1)fail(409)
+      return ok({ok:true})
     }
     if(action==="ticket"){
       await attempts("ticket",ip,user.id);
       const contact=deskContact({customer:b.customer,phone:b.phone,email:b.email});
       shape({...b,...contact},"subject customer customer_type phone email category mode priority technician billing description");
       check(str(b.subject,180)&&str(b.description,3000)&&types.includes(b.customer_type)&&cats.includes(b.category)&&modes.includes(b.mode)&&priorities.includes(b.priority)&&bills.includes(b.billing)&&typeof b.technician==="string"&&b.technician.length<=120);
-      const [created]=await call(rest+"tickets?select=id,number","POST",{...b,...contact,status:b.technician?"Assigned":"Ticket Created",notes:[]});
-      record=created.id;return ok({ok:true,number:created.number});
+      const [created]=await call(rest+"tickets?select=id,number,assignment_id","POST",{...b,...contact,status:b.technician?"Assigned":"Ticket Created",notes:[]});
+      record=created.id;return ok({ok:true,number:created.number,notification:await notifyAssignment(created.assignment_id,org.id)});
     }
     if(action==="status"){
       shape(b,"id from status")
@@ -249,12 +309,14 @@ export default async function handler(req,res){
     check(typeof b.id==="string"&&uuid.test(b.id)&&statuses.includes(b.status)&&priorities.includes(b.priority)&&bills.includes(b.billing)&&typeof b.technician==="string"&&b.technician.length<=120&&typeof b.invoice==="string"&&b.invoice.length<=80&&typeof b.cost==="number"&&b.cost>=0&&b.cost<=99999999&&typeof b.note==="string"&&b.note.length<=1000);
     record=b.id;
     const path=rest+"tickets?id=eq."+b.id+scope;
-    const [t]=await call(path+"&select=status");
+    const [t]=await call(path+"&select=status,technician,assignment_id");
     if(!t)fail(403);
     const {id:ticketId,note,...props}=b;
     const notes=[{text:p.username+" · "+(note||t.status+" → "+b.status)}];
-    const rows=await call(path+"&select=id","PATCH",{...props,notes});if(!rows.length)fail(403);
-    return ok({ok:true});
+    if(t.technician!==b.technician)await attempts("ticket",ip,user.id)
+    const guard=t.assignment_id?"&assignment_id=eq."+t.assignment_id:"&assignment_id=is.null"
+    const rows=await call(path+guard+"&select=id,assignment_id","PATCH",{...props,notes});if(!rows.length)fail(409);
+    return ok({ok:true,notification:rows[0].assignment_id!==t.assignment_id?await notifyAssignment(rows[0].assignment_id,org.id):undefined});
   }catch(e){
     if(e.status===401)issue(null);
     return reply(e.status||503,{error:"Request could not be completed.",id});

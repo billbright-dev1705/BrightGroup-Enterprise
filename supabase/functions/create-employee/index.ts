@@ -35,7 +35,7 @@ Deno.serve(async (req: Request) => {
   if(Object.keys(body).length!==4||typeof username!=="string"||!/^[a-z0-9][a-z0-9_.-]{2,39}$/.test(username)||username==="admin"||
     typeof full_name!=="string"||!full_name.trim()||full_name.length>120||typeof password!=="string"||password.length<14||
     new TextEncoder().encode(password).length>72||!/[a-z]/.test(password)||!/[A-Z]/.test(password)||!/[0-9]/.test(password)||
-    !/[^a-zA-Z0-9\s]/.test(password)||!["employee","accounts","technician"].includes(role))return reply(400);
+    !/[^a-zA-Z0-9\s]/.test(password)||!["employee","accounts"].includes(role))return reply(400);
   const created=await fetch(base+"/auth/v1/admin/users",{method:"POST",headers:privileged,
     body:JSON.stringify({email:username+"@employees.brightgroup.invalid",password,email_confirm:true})});
   if(!created.ok)return reply(409);
