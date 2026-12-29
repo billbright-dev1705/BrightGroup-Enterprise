@@ -20,6 +20,7 @@ function setup(){
  const db=async(method,p)=>{
    f.calls.push([method,p])
    if(method==='check')return {}
+   if(method==='activity')return {catalog:[],teams:[]}
    if(method==='desk')return f.result
    if(p.op==='allowed')return {allowed:p.address===f.allowed}
    if(p.op==='session'||p.op==='owner')return {uid,kind:f.role}
@@ -35,14 +36,17 @@ function setup(){
      return {access_token:f.token('otp')}
    }
    if(path==='user')return {id:uid,email:f.address,factors:f.verified?[{id:factorId,factor_type:'totp',status:'verified'}]:[],email_confirmed_at:f.confirmed?'today':null}
-   if(path.startsWith('otp?')){f.sent=true;return {}}
+   if(path.startsWith('otp?')){
+     assert.equal(new URLSearchParams(path.slice(4)).get('redirect_to'),'https://brightgroup-tau.vercel.app/billingsys/fixture')
+     assert.equal(payload.create_user,false)
+     f.sent=true;return {}}
    throw Error('Unexpected auth request')
  }
- f.token=method=>'a.'+Buffer.from(JSON.stringify({sub:uid,session_id:sid,aal:f.verified&&!f.low?'aal2':'aal1',email:f.address,amr:[{method}],exp:Date.now()/1000+60})).toString('base64url')+'.x'
- cookies.set('__Host-bgmanaged','fixture')
+ f.token=method=>'a.'+Buffer.from(JSON.stringify({sub:uid,session_id:sid,iat:Math.floor(Date.now()/1000),aal:f.verified&&!f.low?'aal2':'aal1',email:f.address,amr:[{method}],exp:Date.now()/1000+60})).toString('base64url')+'.x'
+ cookies.set('__Host-bgconsole','fixture')
  f.run=async body=>{
    const cookie=[...cookies].map(([k,v])=>k+'='+v).join('; ')
-   const result=await managed({db:'fixture',origin:'https://example.invalid'},{body,headers:{cookie,'x-billing-csrf':proof}},res,db,auth)
+   const result=await managed({db:'fixture',origin:'https://example.invalid'},{body,headers:{cookie,'x-billing-csrf':proof,'x-platform-entry':'/billingsys/fixture'}},res,db,auth,{},true,addr=>addr===admin)
    if(result.proof)proof=result.proof
    return result
  }
