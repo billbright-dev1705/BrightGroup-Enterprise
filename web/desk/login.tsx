@@ -7,14 +7,23 @@ type Session={url?:string,setup?:boolean,domain?:string,invitations?:{id:string,
 // The existing same-origin staff client owns the CSRF token and handles cookies.
 declare function request(action:string,data?:Record<string,string>):Promise<Session>
 
+function wantsCompany(){
+ try{return localStorage.getItem('desk.onboarding')==='company'}catch{return false}
+}
+function rememberChoice(value:boolean){
+ try{localStorage.setItem('desk.onboarding',value?'company':'staff')}catch{}
+}
 function Login(){
  const [password,legacy]=useState(false)
  const [sent,notice]=useState(false)
- const [creating,setCreate]=useState(new URLSearchParams(location.search).has('create'))
+ const [creating,setCreate]=useState(()=>new URLSearchParams(location.search).has('create')||(
+   new URLSearchParams(location.search).has('code')&&wantsCompany()))
  const [step,setStep]=useState<Session>({})
  const [busy,wait]=useState(true)
  const [error,warn]=useState('')
  function display(session:Session){
+   if(session.setup&&session.invitations?.length)setCreate(false)
+   if(session.setup||session.desk){try{localStorage.removeItem('desk.onboarding')}catch{}}
    if(session.desk===true&&!session.mfa&&!session.restart){
      location.replace('/desk/')
      return
@@ -38,6 +47,7 @@ function Login(){
    if(busy)return
    wait(true);warn('')
    try{
+     if(action==='desk-google')rememberChoice(creating)
      const r=await request(action,data)
      if(action==='desk-google'&&r.url){location.assign(r.url);return}
      display(r)
@@ -55,6 +65,7 @@ function Login(){
      }else if(step.mfa&&step.factor){
        display(await request('verify',{factor:step.factor,code:String(data.get('code'))}))
      }else if(!password){
+       rememberChoice(creating)
        await request('desk-link',{email:String(data.get('email')).trim()});notice(true)
      }else{
        display(await request('login',{username:String(data.get('username')).trim(),password:String(data.get('password'))}))

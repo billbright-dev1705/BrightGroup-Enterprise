@@ -182,3 +182,28 @@ test('Desk PKCE binds sign in to the browser and a fixed callback',async()=>{
  assert.equal((await send('desk-link',{email:'bad'})).statusCode,400)
  assert.equal((await send('desk-google',{redirect_to:'https://example.org'})).statusCode,400)
 })
+
+test('admin approvals are explicit, and technicians cannot assign or create work',async t=>{
+ const token='test.'+Buffer.from(JSON.stringify({aal:'aal2'})).toString('base64url')+'.test'
+ const hdr={cookie:'__Host-bga='+token,'x-workspace-csrf':hash('workspace-csrf:'+token)}
+ let role='admin', saved=[]
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+   const path=new URL(url).pathname
+   if(path==='/auth/v1/user')return Response.json({id:'user1',factors:[{factor_type:'totp',status:'verified'}]})
+   if(path.endsWith('/employee_profiles'))return Response.json([{active:true,role}])
+   if(path.endsWith('/organizations'))return Response.json([{id:'team',active:true,desk_domain:'example.org'}])
+   if(path.endsWith('/elloling_desk_status'))return Response.json({state:'enterprise'})
+   if(path.endsWith('/technicians')){saved.push(JSON.parse(init.body));return Response.json([])}
+   throw Error('unexpected call')
+ })
+ const input={name:'Ari',phone:'1234567890',email:'ari@gmail.com',gmail_approved:false}
+ const add=more=>send('technician',{...input,...more},hdr)
+ assert.equal((await add({})).statusCode,400)
+ assert.equal((await add({email:'ari@wrong.org',gmail_approved:true})).statusCode,400)
+ assert.equal((await add({email:'ari@example.org',phone:''})).statusCode,400)
+ assert.equal((await add({gmail_approved:true})).statusCode,200)
+ assert.equal((await add({email:'ari@example.org'})).statusCode,200)
+ role='technician'
+ for(const action of ['technician','ticket','update','domain'])assert.equal((await send(action,{},hdr)).statusCode,403)
+ assert.equal(saved.length,2)
+})

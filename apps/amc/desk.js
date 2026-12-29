@@ -72,7 +72,12 @@ function save(form,label,action,build,done){
     done?.(result)
     try{await load()}catch{feedback="Saved. Refresh the page to see the latest information.";render()}
   }
-  catch(e){alert(e.status?e.message:"Unable to save. Check your connection.")}
+  catch(e){
+   const error=form.querySelector(".formError")
+   const message=action==="technician"&&e.status===409?"That technician name or email already exists.":e.status?e.message:"Unable to save. Check your connection."
+   if(error)error.textContent=message
+   else alert(message)
+  }
   finally{b.disabled=false}
  }
 }
@@ -162,7 +167,7 @@ function render(){
  filter("All statuses",statuses,statusFilter,x=>statusFilter=x);filter("All priorities",priorities,priorityFilter,x=>priorityFilter=x);if(!personal)filter("All technicians",roster,tech,x=>tech=x);
  const q=$("search").value.toLowerCase();
  const rows=tickets.filter(t=>(!quick||sections[quick](t))&&(!statusFilter||t.status===statusFilter)&&(!priorityFilter||priorityFilter===t.priority)&&(!tech||tech===t.technician)&&[t.number,t.subject,t.customer,t.phone,t.email,t.technician].join(" ").toLowerCase().includes(q));
- tools.append(button("Clear",()=>navigate(page)),button("Export CSV",()=>exportTickets(rows)));v.append(tools);
+ tools.append(button("Refresh",async()=>{try{await load()}catch{notice.textContent="Unable to refresh. Check your connection."}}),button("Clear",()=>navigate(page)),button("Export CSV",()=>exportTickets(rows)));v.append(tools);
  v.append(el("p",rows.length+" matching · Select a subject for details or change a status in the queue.","guide"));
  if(!rows.length){v.append(el("p",tickets.length?"No matching tickets. Clear filters to see all requests.":personal?"No tickets are assigned to you yet.":"Choose New ticket to log your first service request.","panel"));return}
  const wrap=el("div",undefined,"scroll"),table=el("table"),tr=el("tr");
@@ -196,6 +201,8 @@ function detail(t){
    c.append(p,f);return
  }
  f.append(field("Status","status",statuses,t.status),field("Priority","priority",priorities,t.priority),field("Technician","technician",["",...roster],t.technician),field("Billing type","billing",bills,t.billing),field("Invoice reference","invoice",null,t.invoice),field("Estimated cost (₹)","cost",null,String(t.cost)),field("Internal note","note"));
+ const assigned=f.elements.namedItem("technician")
+ assigned.onchange=()=>{if(assigned.value&&f.elements.namedItem("status").value==="Ticket Created")f.elements.namedItem("status").value="Assigned"}
  const picker=f.elements.namedItem("status")
  picker.onchange=()=>{picker.className=tone(picker.value)}
  picker.onchange()
