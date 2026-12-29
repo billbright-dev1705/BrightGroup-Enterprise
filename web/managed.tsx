@@ -7,9 +7,9 @@ import {ArrowRight,ShieldCheck} from 'lucide-react'
 import {Access,Password} from './access'
 
 const pos=location.pathname==='/pos'
-const platform=location.pathname==='/admin/platform'
-const owner=location.pathname==='/billingsys/owner'
-const emailUrl='/billingsys/email', ownerUrl='/billingsys/owner'
+const owner=document.getElementById('merchant')?.dataset.console==='1'
+const platform=owner
+const emailUrl='/billingsys/email',ownerUrl=location.pathname
 const signup=location.pathname==='/billingsys/create'
 const merchantLogin=signup||location.pathname===emailUrl||location.pathname==='/billingsys'
 const params=new URLSearchParams(location.search)
@@ -31,8 +31,9 @@ let csrf=''
 declare global {interface Window{verifySignIn?:()=>Record<string,string>}}
 async function request(body:object){
  const check='action' in body&&['login','signup','google','link'].includes(String(body.action))?window.verifySignIn?.():undefined
- const res=await fetch('/api/billingsys',{method:'POST',headers:{...check,'Content-Type':'application/json',...(csrf?{'X-Billing-CSRF':csrf}:{})},body:JSON.stringify({...body,channel:'email'}),signal:AbortSignal.timeout(25000)})
- if((res.status===401||(platform&&res.status===403))&&!owner&&!merchantLogin)location.replace(loginPath)
+ const res=await fetch('/api/billingsys',{method:'POST',headers:{...check,...(owner?{'X-Platform-Entry':ownerUrl}:{}),'Content-Type':'application/json',...(csrf?{'X-Billing-CSRF':csrf}:{})},body:JSON.stringify({...body,channel:'email'}),signal:AbortSignal.timeout(25000)})
+ if(res.status===401&&!owner&&!merchantLogin)location.replace(loginPath)
+ if(platform&&csrf&&[401,403].includes(res.status)&&'action' in body&&body.action!=='factor')location.replace(ownerUrl)
  if(res.status===402)location.reload()
  const data=await res.json()
  if(data.csrf)csrf=data.csrf
@@ -76,7 +77,7 @@ function Email(){
      if(step){
        await request({action:'factor',code:data.get('code')})
        csrf=''
-       location.replace('/admin/platform')
+       location.replace(ownerUrl)
        return
      }
      await request({email:data.get('email'),...(!owner&&{password:data.get('password')}),action:owner?'link':signup?'signup':'login'})
@@ -109,7 +110,7 @@ function Email(){
  </Access>
  return <Access trial={!owner&&!sent&&!signup}>{owner&&<div className="deskSecure"><ShieldCheck/>Private access</div>}
   <h1>{sent?'Check your inbox':owner?'Platform admin':signup?'Create your account':params.get('next')==='pos'?'Log in to POS':'Log in to Bright Billing'}</h1>
-  <p>{owner?(sent?'Open the sign-in link in this browser, then use your authenticator.':'Use your administrator email and an authenticator app to sign in.'):sent?'Open the verification link in the same browser to finish signing up. If you already have an account, log in instead.':signup?'Start your 7-day free trial. Plus is ₹399 monthly or ₹1,794 for six months. No automatic charges. Unpaid trials lock after 7 days and are deleted 10 days later unless a payment is under review.':params.get('next')==='pos'?'Use your Bright Billing account to open the register.':'Access your products, orders and sales.'}</p>
+  <p>{owner?(sent?'Open the sign-in link in this browser, then use your authenticator.':'Request a one-time link and open it in this browser within 15 minutes. Have your authenticator ready.'):sent?'Open the verification link in the same browser to finish signing up. If you already have an account, log in instead.':signup?'Start your 7-day free trial. Plus is ₹399 monthly or ₹1,794 for six months. No automatic charges. Unpaid trials lock after 7 days and are deleted 10 days later unless a payment is under review.':params.get('next')==='pos'?'Use your Bright Billing account to open the register.':'Access your products, orders and sales.'}</p>
   {!sent&&<div data-security-check="billing"/>}
   {google&&!sent&&<><button className="googleAuth" disabled={busy} onClick={openGoogle}>
     <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.09Z"/><path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.16v2.84A11 11 0 0 0 12 23Z"/><path fill="#fbbc05" d="M5.84 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.16a11 11 0 0 0 0 9.9Z"/><path fill="#ea4335" d="M12 5.36c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.54 10.54 0 0 0 12 1a11 11 0 0 0-9.84 6.05l3.68 2.84C6.71 7.29 9.14 5.36 12 5.36Z"/></svg>
@@ -128,7 +129,8 @@ export function Managed(){
  const [account,identify]=useState({email:'',name:''})
  const [kind,set]=useState(''),[error,warn]=useState('')
  const [plan,setPlan]=useState<Plan>()
- const login=owner||merchantLogin
+ const login=merchantLogin||!!(owner&&(code||failed))
+ const [prompt,showLogin]=useState(false)
  useEffect(()=>{
    if(login)return
    let timer:number|undefined
@@ -137,16 +139,23 @@ export function Managed(){
    window.addEventListener('pageshow',fresh)
    request({action:'session'}).then(result=>{
      if(disposed)return
+     if(platform&&result.kind==='operator'){
+       const delay=Math.max(1000,Math.min(900000,result.expiresAt-result.serverTime))
+       timer=window.setTimeout(()=>location.replace(ownerUrl),delay)
+     }
      if(result.plan?.active&&!result.plan.until){
        const left=Date.parse(result.plan.trialEnd)-result.serverTime
        if(Number.isFinite(left)&&left<=7*86400000)timer=window.setTimeout(()=>location.reload(),Math.max(1000,left+100))
      }
-     if(platform!==(result.kind==='operator'))location.replace(loginPath)
+     if(platform!==(result.kind==='operator')){if(platform)showLogin(true);else location.replace(loginPath)}
      else {setPlan(result.plan);identify({email:result.email||'',name:result.name||''});set(result.kind)}
-   }).catch(e=>warn(errorText(e)))
+   }).catch(e=>{
+     if(platform&&[401,403].includes(e.status))showLogin(true)
+     else warn(errorText(e))
+   })
    return ()=>{disposed=true;window.clearTimeout(timer);window.removeEventListener('pageshow',fresh)}
  },[])
- if(login)return <Email/>
+ if(login||prompt)return <Email/>
  if(!kind)return <main className="operator">{error||'Opening Bright Billing…'} {error&&<button onClick={()=>location.reload()}>Retry</button>}</main>
  if(platform)return <Platform api={request} logout={logout}/>
  return <PlanContext.Provider value={{plan,api:request,update:setPlan,testing:kind==='test'}}>

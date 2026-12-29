@@ -1,3 +1,4 @@
+import {ActivityPanel,type Activity} from './activity'
 import {useState,useEffect,useRef,type FormEvent} from 'react'
 import {LayoutDashboard,Building2,Wallet,ReceiptText,LogOut,ShieldCheck,RefreshCw,Plus,Search,X,ArrowUpRight,ChevronRight,ChevronLeft,CalendarDays,CheckCircle2,Clock3} from 'lucide-react'
 
@@ -8,8 +9,8 @@ const states=['Paid','Unpaid','Unrecorded'] as const
 type Status=typeof states[number]
 type Company={access?:string,until?:string,actor:string,label:string,company:string|null,enabled:boolean,joined:string,logins:number,last_login:string|null}
 type Entry={actor:string,month:string,status:Status,amount:number,revision:number}
-type Payment={id:string,actor:string,amount:number,months:number,submitted:string,utr:string,status:string,until?:string}
-type Desk={payments?:Payment[],month:string,companies:Company[],records:Entry[]}
+type Payment={id:string,actor:string,amount:number,months:number,submitted:string,reviewed?:string,utr:string,status:string,until?:string}
+type Desk={activity?:Activity,payments?:Payment[],month:string,companies:Company[],records:Entry[]}
 type Row=Company&{entry:Entry}
 type Props={api:(body:object)=>Promise<any>,logout:()=>void}
 const currency=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:0,maximumFractionDigits:2})
@@ -107,7 +108,7 @@ export function Platform({api,logout}:Props){
    {name:'Unpaid',value:due,detail:'Expired subscriptions',icon:Clock3,click:()=>go('Subscriptions','Unpaid')}
  ]
  return <div className="platformDesk">{rail}<main>
-  <div className="deskHead"><div><small>Bright Billing / Platform</small><h1>{overview?'Admin desk':view}</h1></div>
+  <div className="deskHead"><div><small>Elloling / Platform</small><h1>{overview?'Platform overview':view}</h1></div>
     <div className="tools">
      <div className="deskPeriod"><button className="bare" disabled={month<=start} aria-label="Previous month" onClick={()=>{select(offset(month,-1));turn(0);say('')}}><ChevronLeft/></button>
       <CalendarDays/>{monthName(month)}<button className="bare" disabled={month>=data.month} aria-label="Next month" onClick={()=>{select(offset(month,1));turn(0);say('')}}><ChevronRight/></button></div>
@@ -116,6 +117,8 @@ export function Platform({api,logout}:Props){
     </div>
   </div>
   {error&&!edit&&!review&&<div role="alert">{error}</div>}{notice&&<div className="success" role="status">{notice}</div>}
+  {overview&&data.activity&&<ActivityPanel activity={data.activity} companies={data.companies}/>}
+  <h2 className="billingPeriod">Bright Billing · {monthName(month)}</h2>
   <section className="deskStats" aria-label="Monthly overview">{cards.map(({name,value,detail,icon:Icon,click})=>
     <button key={name} onClick={click}><span><Icon/>{name}<ArrowUpRight/></span><strong>{value}</strong><small>{detail}</small></button>)}</section>
   {(overview||view==='Subscriptions')&&(queue.length>0||view==='Subscriptions')&&<section className="deskBox plusReview">
@@ -172,9 +175,9 @@ export function Platform({api,logout}:Props){
       <small>Verify the merchant’s identity first. Use at least 12 characters. This creates an empty shop with merchant access only.</small>
     </>:<>
       <div><h2>{title(edit)}</h2><p>{edit.label}</p></div>
-      <div className="deskFacts"><small>Joined</small>{stamp(edit.joined,true)}<small>Last login</small>{edit.last_login?stamp(edit.last_login,true):'Never'}<small>Sign-ins</small>{edit.logins}<small>Account</small>{edit.enabled?'Enabled':'Disabled'}</div>
+      <div className="deskFacts"><small>Joined</small>{stamp(edit.joined,true)}<small>Last login</small>{edit.last_login?stamp(edit.last_login,true):'Never'}<small>Sign-ins</small>{edit.logins}<small>Products added</small>{data.activity?.catalog.find(x=>x.actor===edit.actor)?.products??'—'}<small>Account</small>{edit.enabled?'Enabled':'Disabled'}</div>
       <h2>{edit.access} {edit.until&&'· '+stamp(edit.until,true)}</h2>
-      {(data.payments||[]).filter(p=>p.actor===edit.actor).map(p=><div className="plusRecord" key={p.id}><span>{money(p.amount)} · {p.status}<small>UTR {p.utr}</small></span><small>{stamp(p.submitted)}</small></div>)}
+      {(data.payments||[]).filter(p=>p.actor===edit.actor).map(p=><div className="plusRecord" key={p.id}><span>{money(p.amount)} · {p.status}<small>UTR {p.utr} · {p.months} mo</small><small>{p.reviewed?'Reviewed '+stamp(p.reviewed,true):'Submitted '+stamp(p.submitted,true)}</small></span><small>{stamp(p.submitted)}</small></div>)}
     </>}
     {error&&<div role="alert">{error}</div>}
     <div className="deskActions"><button type="button" disabled={busy} onClick={()=>modal(null)}>{edit==='new'?'Cancel':'Close details'}</button>{edit==='new'&&<button className="primary" disabled={busy}>Create merchant</button>}</div>

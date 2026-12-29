@@ -26,6 +26,7 @@ test('Managed sessions are restricted to their role and never trust client IDs',
   return {access_token:'a.'+Buffer.from(JSON.stringify({sub:uid,session_id:'one',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url')+'.b'}
  }
  const db=async(method,p)=>{
+  if(method==='activity')return {catalog:[],teams:[]}
   if(method==='check')return {}
   if(method==='read'){assert.equal(p.p_owner,'user_BGEMAIL'+uid.replaceAll('-',''));return {state:{},version:0,history:[]}}
   if(p.op==='allowed')return {allowed:p.address===email&&kind==='operator'}
@@ -44,13 +45,17 @@ test('Managed sessions are restricted to their role and never trust client IDs',
  assert.equal((await invoke({action:'read',uid:'other'})).state.products.length,6)
  kind='operator'
  await assert.rejects(invoke(user),{status:401})
- const verified='a.'+Buffer.from(JSON.stringify({sub:uid,email,amr:[{method:'otp'}],aal:'aal2',session_id:'two',exp:Math.floor(Date.now()/1000)+600})).toString('base64url')+'.b'
+ const privateInvoke=body=>managed({db:'fake'},request(body),res,db,auth,{},true,addr=>addr===email)
+ const verified='a.'+Buffer.from(JSON.stringify({sub:uid,email,amr:[{method:'otp'}],aal:'aal2',iat:Math.floor(Date.now()/1000),session_id:'two',exp:Math.floor(Date.now()/1000)+600})).toString('base64url')+'.b'
  cookie='__Host-bgmanaged='+verified
  session=hash('access:'+verified)
- await assert.rejects(invoke({action:'read'}),{status:403})
- assert.deepEqual(await invoke(user),{created:true})
- await invoke({action:'logout'})
- await assert.rejects(invoke({action:'session'}),{status:401})
+ await assert.rejects(invoke({action:'read'}),{status:401})
+ await assert.rejects(privateInvoke(user),{status:401})
+ cookie='__Host-bgconsole='+verified
+ await assert.rejects(privateInvoke({action:'read'}),{status:403})
+ assert.deepEqual(await privateInvoke(user),{created:true})
+ await privateInvoke({action:'logout'})
+ await assert.rejects(privateInvoke({action:'session'}),{status:401})
 })
 
 test('An unrelated integration never supplies a paired key to the BillingSys database',()=>{
