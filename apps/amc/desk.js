@@ -2,7 +2,7 @@
 const statuses=['Ticket Created','Assigned','Diagnosis','Awaiting Approval','In Progress','Awaiting Spare Parts','Awaiting Customer Response','On Hold','Quality Check','Resolved','Closed','Reopened','Cancelled'];const cats=['HW – Hardware','SW – Software','NW – Networking','PR – Printer','DR – Data recovery','DM – Data migration','CL – Cloud','OS – OS installation','RM – Remote','PM – Preventive maintenance','IN – Installation','WA – Warranty'];const types=['IND','RET','SMB','STP','COR','MFG','AMC'];const priorities=['P1 – Critical','P2 – High','P3 – Medium','P4 – Low'];const modes=['On-site','Remote','Workshop','Pickup and delivery'];const bills=['Chargeable','AMC Covered','Warranty','Complimentary','Quotation Required'];
 let quick="",saving=false,feedback=""
 const sections={
- Open:active,
+ Open:t=>active(t),
  Unassigned:t=>active(t)&&!t.technician,
  Critical:t=>active(t)&&t.priority===priorities[0],
  Resolved:t=>t.status==="Resolved",
@@ -39,12 +39,13 @@ function shortStatus(t){
    }catch(e){
      feedback=e.status===409?"The ticket changed. Review the latest status.":"Update failed. Check your connection and try again."
    }
-   try{({tickets,roster,admin}=await request("desk"))}catch{feedback+=" Refresh the page to sync the queue."}
+   try{({tickets,roster,admin,team=[],domain="",record="",personal=false}=await request("desk"))}catch{feedback+=" Refresh the page to sync the queue."}
    saving=false
-   if(!selected&&["Dashboard","Tickets"].includes(page))render()
+   if(!selected&&["Dashboard","Tickets","My tickets"].includes(page))render()
  }
  return select
 }
+let personal=false,team=[],domain="",record=""
 let tickets=[],roster=[],admin=false,page="Dashboard",selected=null,statusFilter="",priorityFilter="",tech="";
 const active=t=>!["Resolved","Closed","Cancelled"].includes(t.status);
 const requester=t=>t.customer||t.email||t.phone||"Unknown"
@@ -76,12 +77,66 @@ function save(form,label,action,build,done){
  }
 }
 function navigate(p,view=""){quick=view;feedback="";page=p;selected=null;statusFilter=priorityFilter=tech=$("search").value="";render()}
-async function load(){({tickets,roster,admin}=await request("desk"));render()}
+const mailStatus=r=>r.notification==="accepted"?" · Assignment email accepted by Gmail.":r.notification==="pending"?" · Email pending. Share the Desk sign-in link.":r.notification?" · Email not confirmed. Contact the technician directly.":""
+function settings(v){
+ if(admin){
+  const f=el("form",undefined,"panel teamPanel")
+  f.append(el("h2","Workspace domain"))
+  if(domain)f.append(el("p","Company email addresses must end in @"+domain+". Gmail addresses require individual approval."))
+  else{
+   const input=field("Company domain","domain",null,"",true)
+   input.querySelector("input").placeholder="company.in"
+   f.append(el("p","Add a TXT record at your DNS provider. Use _brightdesk as the host and the value below. Then enter the domain without www or https. Once verified it cannot be changed here."),
+    el("code",record),input,el("p","DNS changes can take time. If verification fails, check the record and try again later.","guide"))
+   save(f,"Verify domain","domain",b=>({domain:b.domain.trim().toLowerCase()}),()=>{feedback="Company domain verified."})
+  }
+  v.append(f)
+ }
+ const a=el("a","Account settings");a.href="/employees.html";v.append(a)
+}
+function teamForm(v){
+ const f=el("form",undefined,"panel teamPanel"),grid=el("div",undefined,"staffFields")
+ const email=field("Work email","email",null,"",true),phone=field("Phone","phone",null,"",true)
+ grid.append(field("Technician name","name",null,"",true),phone,email)
+ const approval=el("label",undefined,"approval"),checkbox=el("input")
+ checkbox.type="checkbox";approval.hidden=true;approval.append(checkbox,el("span","I approve this Gmail address for our workspace."))
+ const err=el("p",undefined,"formError");err.setAttribute("role","alert")
+ const address=email.querySelector("input")
+ address.oninput=()=>{approval.hidden=!address.value.trim().toLowerCase().endsWith("@gmail.com");checkbox.checked=false;err.textContent=""}
+ f.append(el("h2","Add a technician"),el("p",domain?"Use @"+domain+" or approve a Gmail address.":"Verify your domain in Settings to use company addresses. You can approve individual Gmail addresses now."),grid,approval,err)
+ save(f,"Add technician","technician",b=>({...b,email:b.email.trim(),gmail_approved:checkbox.checked}),()=>{feedback="Technician added. Share the login link and ask them to accept your invitation."})
+ const submit=f.onsubmit
+ f.onsubmit=e=>{
+   e.preventDefault()
+   const suffix=address.value.trim().toLowerCase().split("@")[1]
+   if(!validPhone(phone.querySelector("input").value)){err.textContent="Enter 10 digits or include the country code.";return}
+   if(suffix==="gmail.com"?!checkbox.checked:!domain||domain!==suffix){
+     err.textContent=suffix==="gmail.com"?"Confirm Gmail approval to continue.":"Enter a matching company address or an approved Gmail address.";return
+   }
+   err.textContent=""
+   return submit(e)
+ }
+ const link=location.origin+"/desk/login"
+ const copy=button("Copy login link",async()=>{try{await navigator.clipboard.writeText(link);copy.textContent="Link copied"}catch{err.textContent=link}})
+ f.append(copy,el("p","Technicians sign in with the same address, verify their authenticator and select your team. Assignment emails link to this page.","guide"))
+ v.append(f)
+ for(const t of team){
+   const row=el("div",undefined,"person")
+   row.append(el("strong",t.name),el("span",[t.email,t.phone].filter(Boolean).join(" · ")),el("span",t.joined?"Joined":"Invited","tag "+(t.joined?"mint":"violet")),
+    button(tickets.filter(x=>active(x)&&x.technician===t.name).length+" open",()=>{navigate("Tickets","Open");tech=t.name;render()}))
+   v.append(row)
+ }
+}
+async function load(){({tickets,roster,admin,team=[],domain="",record="",personal=false}=await request("desk"));render()}
 function render(){
- const v=$("view");v.replaceChildren();$("nav").replaceChildren(...["Dashboard","Tickets","Customers","Technicians","Reports","Settings"].map(p=>button(p,()=>navigate(p),p===page?"active":"")));
+ const v=$("view");v.replaceChildren()
+ $("new").hidden=personal
+ const menu=personal?["My tickets"]:["Dashboard","Tickets","Customers","Technicians","Reports","Settings"]
+ if(personal)page="My tickets"
+ $("nav").replaceChildren(...menu.map(p=>button(p,()=>navigate(p),p===page?"active":"")));
  const notice=el("div",feedback,"deskNotice");notice.id="deskNotice";notice.setAttribute("role","status");v.append(notice);
  const current=tickets.find(t=>t.id===selected);if(current)return detail(current);
- v.append(el("h1",page),el("p","Service management · "+tickets.length+" tickets","sub"));
+ v.append(el("h1",page),el("p",(personal?"Assigned to you · ":"Service management · ")+tickets.length+" tickets","sub"));
  if(page==="Dashboard"||page==="Reports"){
   const cards=el("div",undefined,"cards");
   for(const [label,predicate] of Object.entries(sections)){
@@ -91,10 +146,10 @@ function render(){
   v.append(cards)
  }
  if(page==="Reports"){for(const s of statuses)v.append(el("p",s+" · "+tickets.filter(t=>t.status===s).length));return}
- if(page==="Settings"){const a=el("a","Account settings");a.href="/employees.html";v.append(a);return}
+ if(page==="Settings")return settings(v)
  if(page==="Customers"){for(const name of new Set(tickets.map(requester)))v.append(el("p",name+" · "+tickets.filter(t=>requester(t)===name).length+" tickets"));return}
  if(page==="Technicians"){
-  if(admin){const f=el("form",undefined,"panel");f.append(field("Technician name","name",null,"",true));save(f,"Add technician","technician",b=>b);v.append(f)}
+  if(admin)return teamForm(v)
   for(const name of roster)v.append(button(name+" · "+tickets.filter(t=>active(t)&&t.technician===name).length+" open",()=>{page="Tickets";tech=name;render()}));
   if(!roster.length)v.append(el("p","No technicians assigned."));return
  }
@@ -104,12 +159,12 @@ function render(){
  const tools=el("div",undefined,"toolbar");
  function filter(title,list,val,fn){const s=el("select");s.setAttribute("aria-label",title);s.append(new Option(title,""));for(const x of list)s.append(new Option(x,x));s.value=val;s.onchange=()=>{fn(s.value);render()};tools.append(s)}
  filter("All tickets",Object.keys(sections),quick,x=>{quick=x;statusFilter=priorityFilter=tech=""})
- filter("All statuses",statuses,statusFilter,x=>statusFilter=x);filter("All priorities",priorities,priorityFilter,x=>priorityFilter=x);filter("All technicians",roster,tech,x=>tech=x);
+ filter("All statuses",statuses,statusFilter,x=>statusFilter=x);filter("All priorities",priorities,priorityFilter,x=>priorityFilter=x);if(!personal)filter("All technicians",roster,tech,x=>tech=x);
  const q=$("search").value.toLowerCase();
  const rows=tickets.filter(t=>(!quick||sections[quick](t))&&(!statusFilter||t.status===statusFilter)&&(!priorityFilter||priorityFilter===t.priority)&&(!tech||tech===t.technician)&&[t.number,t.subject,t.customer,t.phone,t.email,t.technician].join(" ").toLowerCase().includes(q));
  tools.append(button("Clear",()=>navigate(page)),button("Export CSV",()=>exportTickets(rows)));v.append(tools);
  v.append(el("p",rows.length+" matching · Select a subject for details or change a status in the queue.","guide"));
- if(!rows.length){v.append(el("p",tickets.length?"No matching tickets. Clear filters to see all requests.":"Choose New ticket to log your first service request.","panel"));return}
+ if(!rows.length){v.append(el("p",tickets.length?"No matching tickets. Clear filters to see all requests.":personal?"No tickets are assigned to you yet.":"Choose New ticket to log your first service request.","panel"));return}
  const wrap=el("div",undefined,"scroll"),table=el("table"),tr=el("tr");
  for(const h of ["Ticket","Customer","Status","Priority","Technician"])tr.append(el("th",h));table.append(tr);
  for(const t of rows){
@@ -134,12 +189,18 @@ function detail(t){
  p.append(badge(t.status),badge(t.priority),el("h3","Issue","s0"),el("p",t.description,"s3"),el("h3","Private activity","s0"));
  if(!t.notes.length)p.append(el("p","No staff updates yet. Add an internal note to record the next step.","guide"))
  for(const n of t.notes.slice().reverse())p.append(el("div",new Date(n.at).toLocaleString("en-IN")+" · "+n.text,"note"));
+ if(personal){
+   f.append(field("Status","status",statuses,t.status),field("Internal note","note"))
+   f.elements.namedItem("note").placeholder="Record the diagnosis or fix"
+   save(f,"Save progress","progress",b=>({...b,id:t.id,from:t.status}),()=>{feedback="Progress saved for "+t.number})
+   c.append(p,f);return
+ }
  f.append(field("Status","status",statuses,t.status),field("Priority","priority",priorities,t.priority),field("Technician","technician",["",...roster],t.technician),field("Billing type","billing",bills,t.billing),field("Invoice reference","invoice",null,t.invoice),field("Estimated cost (₹)","cost",null,String(t.cost)),field("Internal note","note"));
  const picker=f.elements.namedItem("status")
  picker.onchange=()=>{picker.className=tone(picker.value)}
  picker.onchange()
  f.elements.namedItem("note").placeholder="What did you check, fix or hand over?"
- save(f,"Save changes","update",b=>({...b,cost:Number(b.cost),id:t.id,status:b.technician&&b.status===statuses[0]?"Assigned":!b.technician&&b.status==="Assigned"?statuses[0]:b.status}),()=>{feedback="Changes saved for "+t.number});c.append(p,f)
+ save(f,"Save changes","update",b=>({...b,cost:Number(b.cost),id:t.id,status:b.technician&&b.status===statuses[0]?"Assigned":!b.technician&&b.status==="Assigned"?statuses[0]:b.status}),r=>{feedback="Changes saved for "+t.number+mailStatus(r)});c.append(p,f)
 }
 $("new").onclick=()=>{
  const m=$("modal"),f=el("form"),g=el("div",undefined,"grid");
@@ -167,7 +228,7 @@ $("new").onclick=()=>{
  err.setAttribute("role","alert")
  f.append(contacts,subject,priority,field("Assign technician","technician",["",...roster]),field("Description (optional)","description"),extra,err,button("Cancel",()=>m.close()))
  save(f,"Create ticket","ticket",b=>({...b,description:b.description.trim()||b.subject}),result=>{
-   m.close();navigate("Tickets");feedback="Ticket "+result.number+" created."
+   m.close();navigate("Tickets");feedback="Ticket "+result.number+" created."+mailStatus(result)
  })
  const submit=f.onsubmit
  f.onsubmit=e=>{
@@ -195,6 +256,7 @@ async function openDesk(){
    const remaining=Date.parse(plan.until)-Date.parse(plan.serverTime)
    if(remaining>0&&remaining<2147483000)setTimeout(()=>location.replace("/desk/login"),remaining+100)
  }
+ document.querySelector("header span").textContent=session.organization
  await load()
  $("mode").textContent=plan.state==="enterprise"?"Enterprise":plan.state==="trial"?
    "Trial until "+new Date(plan.until).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"Asia/Kolkata"}):"Subscription"

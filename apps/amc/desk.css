@@ -59,3 +59,14 @@ td small{color:#625f78}.subject{border:0;background:transparent;display:block;te
 #modal textarea{min-height:62px}.extra{margin:0 0 18px}.extra summary{color:#403788;font-weight:600;cursor:pointer;padding:10px 0}
 #modal form>button:last-of-type{float:right}.formError:not(:empty){color:#a41a39;padding:10px 0}
 @media(max-width:680px){.contactInputs,.staffFields{grid-template-columns:1fr}.priorityOptions{grid-template-columns:repeat(2,minmax(0,1fr))}.contactInputs{gap:9px}#modal{padding:18px}}
+
+[hidden]{display:none!important}
+.teamPanel h2{color:#211f37;font-size:19px}
+.teamPanel{max-width:910px;margin-bottom:18px;line-height:1.5}
+.teamPanel code{display:block;padding:14px;border-radius:10px;background:#eeedff;color:#373481;overflow-wrap:anywhere}
+.teamPanel button{margin:6px 8px 6px 0}
+.approval{display:flex;align-items:center;gap:9px;margin:16px 0;color:#473892;font-weight:600}
+.approval input{width:18px;height:18px;accent-color:#5246bf}
+.person{display:grid;align-items:center;grid-template-columns:1fr 2fr auto auto;gap:12px;background:white;border-radius:12px;border:1px solid #deddea;padding:15px;margin:10px 0;overflow-wrap:anywhere;max-width:910px}
+header span:first-child{max-width:220px;overflow-wrap:anywhere}
+@media(max-width:760px){.person{grid-template-columns:minmax(0,1fr) auto}.person span:nth-child(2){grid-row:2}.staffFields{grid-template-columns:1fr}}

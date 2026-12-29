@@ -170,3 +170,15 @@ test("Quick updates require an active workspace, previous status, MFA, CSRF and 
  assert.equal((await send('status',fields,hdr)).statusCode,409)
  assert.equal(patches,2)
 })
+
+test('Desk PKCE binds sign in to the browser and a fixed callback',async()=>{
+ const r=await send('desk-google')
+ assert.equal(r.statusCode,200)
+ const url=new URL(r.body.url)
+ assert.equal(url.searchParams.get('redirect_to'),'https://local.test/desk/login')
+ assert.equal(url.searchParams.get('code_challenge_method'),'s256')
+ assert.match(r.headers['Set-Cookie'][0],/HttpOnly; Secure; SameSite=Lax/)
+ assert.equal((await send('desk-exchange',{code:'abc'})).statusCode,400)
+ assert.equal((await send('desk-link',{email:'bad'})).statusCode,400)
+ assert.equal((await send('desk-google',{redirect_to:'https://example.org'})).statusCode,400)
+})
