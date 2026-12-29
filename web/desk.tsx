@@ -89,7 +89,8 @@ export function Portal({api,Check}:CheckProps){
 const states=['Open','Pending','Resolved','Closed'],levels=['Low','Medium','High','Urgent']
 const categories=['Hardware','Software','Network','Consumables','Accounts','Service','General']
 const colors:Record<string,string>={Open:'#2363da',Pending:'#9958c5',Resolved:'#07826a',Closed:'#637387',Low:'#15867f',Medium:'#3675ce',High:'#c86b13',Urgent:'#cf354f'}
-const initial=()=>({subject:'',requester:'',description:'',status:'Open',priority:'Low',category:'General',type:'Incident',agent:'',group:'',department:'',source:'Phone',urgency:'Low',impact:'Low',tags:'',resolution:'',watch:false,due:new Date(Date.now()+86400000).toISOString(),tasks:[] as {name:string,done:boolean}[]})
+const priorityText:Record<string,string>={Urgent:'P1 · Critical',High:'P2 · High',Medium:'P3 · Medium',Low:'P4 · Low'}
+const initial=()=>({subject:'',requester:'',description:'',status:'Open',priority:'Medium',category:'General',type:'Incident',agent:'',group:'',department:'',source:'Phone',urgency:'Low',impact:'Low',tags:'',resolution:'',watch:false,due:new Date(Date.now()+86400000).toISOString(),tasks:[] as {name:string,done:boolean}[]})
 type Details=ReturnType<typeof initial>
 type History={by?:string,at:string,note?:string,status:string,agent:string,priority:string,resolution?:string}
 type Item={id:number,revision:number,created:string,modified:string,details:Details,history:History[]}
@@ -98,7 +99,7 @@ type Model={staff:Member[],manager:boolean,staffName?:string,workspace:Workspace
 const stamp=(value:string)=>new Date(value).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})
 const finished=(d:Details)=>states.slice(2).includes(d.status)
 const late=(d:Details)=>!finished(d)&&Date.parse(d.due)<Date.now()
-function Badge({value}:{value:string}){return <span className="pill" data-tone={value}><i/>{value}</span>}
+function Badge({value}:{value:string}){return <span className="pill" data-tone={value}><i/>{priorityText[value]||value}</span>}
 function sample():Model{
  const now=Date.now()
  return {plus:false,manager:true,staff:[{id:'demo',name:'Priya',email:'priya@example.invalid',state:'Active'}],workspace:{details:{first:'Demo',last:'Agent',company:'Sample workspace',industry:'IT services & AMC',phone:'',size:'1–50',focus:['IT operations']},logo:null,key:'',published:false},
@@ -124,11 +125,11 @@ function Editor({agents,item,save,cancel,busy}:{agents:string[],item?:Item,save:
  const patch=(p:Partial<Details>)=>set({...d,...p})
  const local=new Date(Date.parse(d.due)-new Date(d.due).getTimezoneOffset()*60000).toISOString().slice(0,16)
  const field=(k:Exclude<keyof Details,'tasks'|'watch'>,label:string,options?:string[])=><label>{label}{options?
- <select value={d[k]} onChange={e=>patch({[k]:e.target.value})}>{options.map(x=><option key={x}>{x}</option>)}</select>:
- <input list={k==='agent'?'desk-agents':undefined} type={k==='requester'?'email':'text'} maxLength={k==='subject'?160:120} required={k==='subject'||k==='requester'} value={d[k]} onChange={e=>patch({[k]:e.target.value})}/>}</label>
+ <select value={d[k]} onChange={e=>patch({[k]:e.target.value})}>{options.map(x=><option key={x} value={x}>{k==='priority'?priorityText[x]:x}</option>)}</select>:
+ <input list={k==='agent'?'desk-agents':undefined} type="text" placeholder={k==='requester'?'Enter a name, phone number or email':undefined} maxLength={k==='subject'?160:120} required={k==='subject'||k==='requester'} value={d[k]} onChange={e=>patch({[k]:e.target.value})}/>}</label>
  return <form className="caseGrid" onSubmit={e=>{e.preventDefault();save(d,note)}}>
  <div className="panel"><div className="line"><h2>{item?'#INC-'+item.id:'New ticket'}</h2><button type="button" onClick={()=>patch({watch:!d.watch})}><Star size={16} fill={d.watch?'#eeb42a':'none'}/>{d.watch?'Watching':'Watch'}</button></div>
- {field('requester','Requester email')}{field('subject','Subject')}
+ {field('requester','Customer name, phone or email')}{field('subject','Subject')}
  <label>Description<textarea required maxLength={4000} value={d.description} onChange={e=>patch({description:e.target.value})}/></label>
  <h3>Tasks</h3>{d.tasks.map((t,i)=><label key={i} className="inline"><input type="checkbox" checked={t.done} onChange={()=>patch({tasks:d.tasks.map((v,j)=>i===j?{...v,done:!v.done}:v)})}/>{t.name}</label>)}
  <div className="line"><input aria-label="New task" placeholder="Add a task" value={task} maxLength={200} onChange={e=>write(e.target.value)}/><button type="button" disabled={!task.trim()||d.tasks.length>=60} onClick={()=>{patch({tasks:[...d.tasks,{name:task.trim(),done:false}]});write('')}}>Add</button></div>
@@ -137,9 +138,9 @@ function Editor({agents,item,save,cancel,busy}:{agents:string[],item?:Item,save:
  {item&&<><h3>Activity</h3>{item.history.slice().reverse().map((h,i)=><div className="log" key={i}><small>{stamp(h.at)}{h.by&&" · "+h.by}</small> · {h.status} · {h.priority} · {h.agent||'Unassigned'}<p>{h.note||h.resolution}</p></div>)}<small>Created {stamp(item.created)}</small></>}</div>
  <aside className="panel"><h3>Properties</h3>
  <div className="deskShortcuts">{['Open','Pending','Resolved','Closed'].map(status=><button type="button" key={status} aria-pressed={status===d.status} onClick={()=>patch({status})}><Badge value={status}/></button>)}</div>
- <p className="deskHint">{finished(d)?'Add a resolution note and save to finish.':'Choose a status, set a priority and assign an agent. Save to update the queue.'}</p><div className="pair">{field('status','Status',states)}{field('priority','Priority',levels)}{field('impact','Impact',levels)}{field('urgency','Urgency',levels)}</div>
+ <p className="deskHint">{finished(d)?'Add a resolution note and save to finish.':'Choose a status, set a priority and assign an agent. Save to update the queue.'}</p><div className="pair">{field('status','Status',states)}{field('priority','Priority',[...levels].reverse())}{field('impact','Impact',levels)}{field('urgency','Urgency',levels)}</div>
  {field('type','Type',['Incident','Service request','Problem','Change','Major incident','Release'])}{field('source','Source',['Phone','Email','Portal','Walk-in','Chat'])}{field('category','Category',categories)}
- <datalist id="desk-agents">{agents.map(a=><option value={a} key={a}/>)}</datalist>{field('agent','Assigned agent')}{field('group','Group')}{field('department','Department')}{field('tags','Tags')}
+ <datalist id="desk-agents">{agents.map(a=><option value={a} key={a}/>)}</datalist>{field('agent','Assigned technician')}{field('group','Group')}{field('department','Department')}{field('tags','Tags')}
  <label>Resolution due<input required type="datetime-local" value={local} onChange={e=>{if(e.target.value)patch({due:new Date(e.target.value).toISOString()})}}/></label>
  {finished(d)&&d.tasks.some(t=>!t.done)&&<p role="alert">Finish all tasks before closing.</p>}
  <div className="line"><button type="button" onClick={cancel}>Cancel</button><button disabled={busy||finished(d)&&d.tasks.some(t=>!t.done)} className="solid">{item?'Update':'Create ticket'}</button></div></aside></form>
@@ -250,7 +251,7 @@ export function Desk({api,email,logout,demo,plan,workspace}:Props){
  <div className="inside">{demo&&<p className="noticeDesk">Use fictional data only. Refresh to clear changes. <a href="/brightdesk">Back to Desk</a></p>}
  {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
  {editor!==undefined?<Editor agents={Array.from(new Set(data.staff.filter(m=>m.state==='Active').map(m=>m.name)))} key={editor?.id||'new'} item={editor||undefined} busy={busy} cancel={()=>go('Tickets')} save={(details,note)=>save(editor?{op:'edit',id:editor.id,revision:editor.revision,details,note}:{op:'create',details})}/>:<>
- <div className="line"><h1>{view}</h1>{['Board','Tickets'].includes(view)?<select aria-label="Filter" value={filter} onChange={e=>choose(e.target.value)}>{Array.from(new Set(['All',...Object.keys(tests),...states,...levels,...categories])).map(x=><option key={x}>{x}</option>)}</select>:<span>{demo?'Demo':manager?data.plus?'Desk Subscription':'Desk trial':'Staff'}</span>}</div>
+ <div className="line"><h1>{view}</h1>{['Board','Tickets'].includes(view)?<select aria-label="Filter" value={filter} onChange={e=>choose(e.target.value)}>{Array.from(new Set(['All',...Object.keys(tests),...states,...levels,...categories])).map(x=><option value={x} key={x}>{priorityText[x]||x}</option>)}</select>:<span>{demo?'Demo':manager?data.plus?'Desk Subscription':'Desk trial':'Staff'}</span>}</div>
  {['Dashboard','Reports'].includes(view)&&<>
  <div className="metrics">{Object.entries(tests).map(([label,pred])=><button key={label} onClick={()=>filterBy(label)}>{label}<strong>{tickets.filter(pred).length}</strong></button>)}</div>
  <div className="charts"><Chart title="Tickets by status" field="status" items={tickets} options={states} filter={filterBy}/><Chart title="Tickets by category" field="category" items={tickets} options={categories} filter={filterBy}/><Chart title="Unresolved by priority" field="priority" items={tickets.filter(t=>!finished(t.details))} options={levels} filter={filterBy}/></div>

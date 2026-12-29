@@ -820,3 +820,9 @@ section.plusSummary{background:#f9f9fc;color:#424657;border-color:#e3e4ea}
 .authPanel .planContact{display:inline-flex;font-weight:600;font-size:13px;margin-top:6px}
 .authPanel .contactDesk{display:grid;gap:12px;margin-bottom:18px;font-weight:600}
 .authPanel .contactDesk a{overflow-wrap:anywhere}
+
+.authPanel .googleAuth strong{font-size:19px;color:#255acd}
+.deskOr{text-align:center;color:#575965;margin:15px 0;font-size:13px}
+.authPanel label.deskConsent{display:flex;gap:9px;align-items:flex-start;font-weight:400;line-height:1.5}
+.authPanel .deskConsent input{width:17px;height:17px;flex-shrink:0;margin:2px 0}
+.authPanel .primary:has(+.authSwitch){white-space:normal;overflow-wrap:anywhere;min-height:44px;height:auto;padding:12px}
