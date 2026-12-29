@@ -1,5 +1,50 @@
 "use strict";
 const statuses=['Ticket Created','Assigned','Diagnosis','Awaiting Approval','In Progress','Awaiting Spare Parts','Awaiting Customer Response','On Hold','Quality Check','Resolved','Closed','Reopened','Cancelled'];const cats=['HW – Hardware','SW – Software','NW – Networking','PR – Printer','DR – Data recovery','DM – Data migration','CL – Cloud','OS – OS installation','RM – Remote','PM – Preventive maintenance','IN – Installation','WA – Warranty'];const types=['IND','RET','SMB','STP','COR','MFG','AMC'];const priorities=['P1 – Critical','P2 – High','P3 – Medium','P4 – Low'];const modes=['On-site','Remote','Workshop','Pickup and delivery'];const bills=['Chargeable','AMC Covered','Warranty','Complimentary','Quotation Required'];
+let quick="",saving=false,feedback=""
+const sections={
+ Open:active,
+ Unassigned:t=>active(t)&&!t.technician,
+ Critical:t=>active(t)&&t.priority===priorities[0],
+ Resolved:t=>t.status==="Resolved",
+ Closed:t=>t.status==="Closed"
+}
+const tone=value=>value.startsWith("P1")||value==="Reopened"?"rose":
+ ["Assigned","Diagnosis","Ticket Created"].includes(value)||value.startsWith("P3")?"violet":
+ ["Resolved","Closed"].includes(value)||value.startsWith("P4")?"mint":
+ value==="Cancelled"?"gray":"amber"
+const badge=value=>el("span",value,"tag "+tone(value))
+function shortStatus(t){
+ const select=el("select",undefined,"statePicker "+tone(t.status))
+ select.setAttribute("aria-label","Status for "+t.number)
+ for(const status of statuses){
+   const option=new Option(status,status)
+   if(status==="Assigned"&&!t.technician)option.disabled=true
+   select.append(option)
+ }
+ select.value=t.status
+ select.disabled=saving
+ select.onchange=async()=>{
+   const status=select.value
+   select.value=t.status
+   if(saving||status===t.status)return
+   if(["Cancelled","Closed"].includes(status)&&!confirm("Set "+t.number+" to "+status+"?"))return
+   saving=true
+   const notice=$("deskNotice")
+   notice.textContent="Updating "+t.number+"…"
+   select.disabled=true
+   try{
+     await request("status",{id:t.id,from:t.status,status})
+     t.status=status
+     feedback=t.number+" · "+status
+   }catch(e){
+     feedback=e.status===409?"The ticket changed. Review the latest status.":"Update failed. Check your connection and try again."
+   }
+   try{({tickets,roster,admin}=await request("desk"))}catch{feedback+=" Refresh the page to sync the queue."}
+   saving=false
+   if(!selected&&["Dashboard","Tickets"].includes(page))render()
+ }
+ return select
+}
 let tickets=[],roster=[],admin=false,page="Dashboard",selected=null,statusFilter="",priorityFilter="",tech="";
 const active=t=>!["Resolved","Closed","Cancelled"].includes(t.status);
 const button=(text,fn,cls)=>{const b=el("button",text,cls);b.type="button";b.onclick=fn;return b};
@@ -20,16 +65,18 @@ function save(form,label,action,build,done){
   finally{b.disabled=false}
  }
 }
-function navigate(p){page=p;selected=null;statusFilter=priorityFilter=tech=$("search").value="";render()}
+function navigate(p,view=""){quick=view;feedback="";page=p;selected=null;statusFilter=priorityFilter=tech=$("search").value="";render()}
 async function load(){({tickets,roster,admin}=await request("desk"));render()}
 function render(){
  const v=$("view");v.replaceChildren();$("nav").replaceChildren(...["Dashboard","Tickets","Customers","Technicians","Reports","Settings"].map(p=>button(p,()=>navigate(p),p===page?"active":"")));
+ const notice=el("div",feedback,"deskNotice");notice.id="deskNotice";notice.setAttribute("role","status");v.append(notice);
  const current=tickets.find(t=>t.id===selected);if(current)return detail(current);
  v.append(el("h1",page),el("p","Service management · "+tickets.length+" tickets","sub"));
  if(page==="Dashboard"||page==="Reports"){
   const cards=el("div",undefined,"cards");
-  for(const [label,n] of [["Open",tickets.filter(active).length],["Unassigned",tickets.filter(t=>active(t)&&!t.technician).length],["Critical",tickets.filter(t=>active(t)&&t.priority===priorities[0]).length],["Resolved",tickets.filter(t=>t.status==="Resolved").length]]){
-   const c=el("div",label,"card");c.append(el("strong",n));cards.append(c)
+  for(const [label,predicate] of Object.entries(sections)){
+   const c=button(label,()=>navigate("Tickets",label),"card")
+   c.append(el("strong",tickets.filter(predicate).length));cards.append(c)
   }
   v.append(cards)
  }
@@ -41,16 +88,29 @@ function render(){
   for(const name of roster)v.append(button(name+" · "+tickets.filter(t=>active(t)&&t.technician===name).length+" open",()=>{page="Tickets";tech=name;render()}));
   if(!roster.length)v.append(el("p","No technicians assigned."));return
  }
+ const head=el("div",undefined,"queueHead")
+ head.append(el("h2","Service queue"),el("span",tickets.filter(t=>["Resolved","Closed"].includes(t.status)).length+" of "+tickets.length+" resolved or closed"))
+ v.append(head)
  const tools=el("div",undefined,"toolbar");
  function filter(title,list,val,fn){const s=el("select");s.setAttribute("aria-label",title);s.append(new Option(title,""));for(const x of list)s.append(new Option(x,x));s.value=val;s.onchange=()=>{fn(s.value);render()};tools.append(s)}
+ filter("All tickets",Object.keys(sections),quick,x=>{quick=x;statusFilter=priorityFilter=tech=""})
  filter("All statuses",statuses,statusFilter,x=>statusFilter=x);filter("All priorities",priorities,priorityFilter,x=>priorityFilter=x);filter("All technicians",roster,tech,x=>tech=x);
  const q=$("search").value.toLowerCase();
- const rows=tickets.filter(t=>(!statusFilter||t.status===statusFilter)&&(!priorityFilter||priorityFilter===t.priority)&&(!tech||tech===t.technician)&&[t.number,t.subject,t.customer].join(" ").toLowerCase().includes(q));
- tools.append(button("Export CSV",()=>exportTickets(rows)));v.append(tools);
- if(!rows.length){v.append(el("p","No matching tickets.","panel"));return}
+ const rows=tickets.filter(t=>(!quick||sections[quick](t))&&(!statusFilter||t.status===statusFilter)&&(!priorityFilter||priorityFilter===t.priority)&&(!tech||tech===t.technician)&&[t.number,t.subject,t.customer,t.phone,t.technician].join(" ").toLowerCase().includes(q));
+ tools.append(button("Clear",()=>navigate(page)),button("Export CSV",()=>exportTickets(rows)));v.append(tools);
+ v.append(el("p",rows.length+" matching · Select a subject for details or change a status in the queue.","guide"));
+ if(!rows.length){v.append(el("p",tickets.length?"No matching tickets. Clear filters to see all requests.":"Choose New ticket to log your first service request.","panel"));return}
  const wrap=el("div",undefined,"scroll"),table=el("table"),tr=el("tr");
  for(const h of ["Ticket","Customer","Status","Priority","Technician"])tr.append(el("th",h));table.append(tr);
- for(const t of rows){const r=el("tr"),td=el("td");td.append(button(t.number+" · "+t.subject,()=>{selected=t.id;render()}));r.append(td);for(const x of [t.customer,t.status,t.priority,t.technician||"Unassigned"])r.append(el("td",x));table.append(r)}
+ for(const t of rows){
+   const row=el("tr"),summary=el("td")
+   summary.append(el("small",t.number+" · "+new Date(t.created_at).toLocaleDateString("en-IN")),button(t.subject,()=>{selected=t.id;feedback="";render()},"subject"))
+   row.append(summary)
+   for(const [label,value] of [["Customer",el("span",t.customer)],["Status",shortStatus(t)],["Priority",badge(t.priority)],["Technician",el("span",t.technician||"Unassigned")]]){
+     const cell=el("td");cell.dataset.label=label;cell.append(value);row.append(cell)
+   }
+   table.append(row)
+ }
  wrap.append(table);v.append(wrap)
 }
 function exportTickets(rows){
@@ -61,10 +121,15 @@ function exportTickets(rows){
 function detail(t){
  const c=el("div",undefined,"layout"),p=el("div",undefined,"panel"),f=el("form",undefined,"panel");
  $("view").append(button("← Back",()=>{selected=null;render()}),el("h1",t.subject),el("p",t.number+" · "+t.customer+" · "+t.phone+" · "+t.category,"sub"),c);
- p.append(el("h3","Issue"),el("p",t.description,"s3"),el("h3","Activity","s0"));
- for(const n of t.notes)p.append(el("div",new Date(n.at).toLocaleString("en-IN")+" · "+n.text,"note"));
+ p.append(badge(t.status),badge(t.priority),el("h3","Issue","s0"),el("p",t.description,"s3"),el("h3","Private activity","s0"));
+ if(!t.notes.length)p.append(el("p","No staff updates yet. Add an internal note to record the next step.","guide"))
+ for(const n of t.notes.slice().reverse())p.append(el("div",new Date(n.at).toLocaleString("en-IN")+" · "+n.text,"note"));
  f.append(field("Status","status",statuses,t.status),field("Priority","priority",priorities,t.priority),field("Technician","technician",["",...roster],t.technician),field("Billing type","billing",bills,t.billing),field("Invoice reference","invoice",null,t.invoice),field("Estimated cost (₹)","cost",null,String(t.cost)),field("Internal note","note"));
- save(f,"Save changes","update",b=>({...b,cost:Number(b.cost),id:t.id,status:b.technician&&b.status===statuses[0]?"Assigned":!b.technician&&b.status==="Assigned"?statuses[0]:b.status}));c.append(p,f)
+ const picker=f.elements.namedItem("status")
+ picker.onchange=()=>{picker.className=tone(picker.value)}
+ picker.onchange()
+ f.elements.namedItem("note").placeholder="What did you check, fix or hand over?"
+ save(f,"Save changes","update",b=>({...b,cost:Number(b.cost),id:t.id,status:b.technician&&b.status===statuses[0]?"Assigned":!b.technician&&b.status==="Assigned"?statuses[0]:b.status}),()=>{feedback="Changes saved for "+t.number});c.append(p,f)
 }
 $("new").onclick=()=>{
  const m=$("modal"),f=el("form"),g=el("div",undefined,"grid");
@@ -72,7 +137,7 @@ $("new").onclick=()=>{
  f.append(g,field("Description","description",null,"",true),button("Cancel",()=>m.close()));
  save(f,"Create ticket","ticket",b=>b,()=>{m.close();navigate("Tickets")});m.replaceChildren(el("h1","New service ticket"),f);m.showModal()
 };
-$("search").oninput=()=>{page="Tickets";selected=null;render()};
+$("search").oninput=()=>{feedback="";page="Tickets";selected=null;render()};
 $("account").onclick=async()=>{try{await request("logout")}finally{location.replace("/desk/login")}};
 async function openDesk(){
  const session=await request("session")

@@ -98,7 +98,7 @@ type Model={staff:Member[],manager:boolean,staffName?:string,workspace:Workspace
 const stamp=(value:string)=>new Date(value).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})
 const finished=(d:Details)=>states.slice(2).includes(d.status)
 const late=(d:Details)=>!finished(d)&&Date.parse(d.due)<Date.now()
-function Badge({value}:{value:string}){return <span className="pill" style={{color:colors[value]||'#ce3044'}}><i/>{value}</span>}
+function Badge({value}:{value:string}){return <span className="pill" data-tone={value}><i/>{value}</span>}
 function sample():Model{
  const now=Date.now()
  return {plus:false,manager:true,staff:[{id:'demo',name:'Priya',email:'priya@example.invalid',state:'Active'}],workspace:{details:{first:'Demo',last:'Agent',company:'Sample workspace',industry:'IT services & AMC',phone:'',size:'1–50',focus:['IT operations']},logo:null,key:'',published:false},
@@ -109,10 +109,13 @@ function sample():Model{
 }
 function Chart({title,options,items,field,filter}:{title:string,options:string[],items:Item[],field:'status'|'priority'|'category',filter:(v:string)=>void}){
  const counts=options.map(x=>items.filter(t=>t.details[field]===x).length)
- let sum=0
- const stops=counts.map((n,i)=>{const from=sum;sum+=n/(items.length||1)*100;return colors[options[i]]+' '+from+'% '+sum+'%'}).join(',')
+ let arc=0
  return <section className="panel"><h3>{title}</h3><div className="graph">
- {field!=='category'&&<div className="ring" style={{background:items.length?'conic-gradient('+stops+')':'#e8edf3'}}><b>{items.length}<small>Tickets</small></b></div>}
+ {field!=='category'&&<div className="ring"><svg aria-hidden="true" viewBox="0 0 100 100"><circle cx={50} cy={50} r={43} fill="none" stroke="#edf0f8" strokeWidth={13}/>{counts.map((n,i)=>{
+   const start=arc,part=100*n/(items.length||1)
+   arc+=part
+   return n?<circle key={options[i]} cx={50} cy={50} r={43} fill="none" stroke={colors[options[i]]} strokeWidth={13} pathLength={100} strokeDasharray={part+' '+(100-part)} strokeDashoffset={-start} transform="rotate(-90 50 50)"/>:null
+ })}</svg><b>{items.length}<small>Tickets</small></b></div>}
  <div>{options.map((x,i)=><button className="legend" key={x} onClick={()=>filter(x)}>
  {field==='category'?<><span>{x}</span><progress value={counts[i]} max={Math.max(...counts,1)}/></>:<Badge value={x}/>}<b>{counts[i]}</b></button>)}</div></div></section>
 }
@@ -132,7 +135,9 @@ function Editor({agents,item,save,cancel,busy}:{agents:string[],item?:Item,save:
  {item&&<label>Private note<textarea value={note} onChange={e=>comment(e.target.value)} maxLength={2000}/></label>}
  <label>Resolution note {finished(d)&&'· Required'}<textarea placeholder="What fixed the issue?" maxLength={3000} required={finished(d)} value={d.resolution} onChange={e=>patch({resolution:e.target.value})}/></label>
  {item&&<><h3>Activity</h3>{item.history.slice().reverse().map((h,i)=><div className="log" key={i}><small>{stamp(h.at)}{h.by&&" · "+h.by}</small> · {h.status} · {h.priority} · {h.agent||'Unassigned'}<p>{h.note||h.resolution}</p></div>)}<small>Created {stamp(item.created)}</small></>}</div>
- <aside className="panel"><h3>Properties</h3><div className="pair">{field('status','Status',states)}{field('priority','Priority',levels)}{field('impact','Impact',levels)}{field('urgency','Urgency',levels)}</div>
+ <aside className="panel"><h3>Properties</h3>
+ <div className="deskShortcuts">{['Open','Pending','Resolved','Closed'].map(status=><button type="button" key={status} aria-pressed={status===d.status} onClick={()=>patch({status})}><Badge value={status}/></button>)}</div>
+ <p className="deskHint">{finished(d)?'Add a resolution note and save to finish.':'Choose a status, set a priority and assign an agent. Save to update the queue.'}</p><div className="pair">{field('status','Status',states)}{field('priority','Priority',levels)}{field('impact','Impact',levels)}{field('urgency','Urgency',levels)}</div>
  {field('type','Type',['Incident','Service request','Problem','Change','Major incident','Release'])}{field('source','Source',['Phone','Email','Portal','Walk-in','Chat'])}{field('category','Category',categories)}
  <datalist id="desk-agents">{agents.map(a=><option value={a} key={a}/>)}</datalist>{field('agent','Assigned agent')}{field('group','Group')}{field('department','Department')}{field('tags','Tags')}
  <label>Resolution due<input required type="datetime-local" value={local} onChange={e=>{if(e.target.value)patch({due:new Date(e.target.value).toISOString()})}}/></label>

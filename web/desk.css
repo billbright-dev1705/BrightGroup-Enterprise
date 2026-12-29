@@ -128,3 +128,20 @@
 .entry .retryProvider{display:inline;padding:2px 4px;border:0;background:transparent;font:inherit;font-weight:600;min-height:0;color:#174ea5;text-decoration:underline}
 .entry .authDivider{margin-block:14px}
 .entry .oauthChoice button:focus-visible{outline:3px solid #275ada;outline-offset:2px}
+
+.deskApp{background:#f5f5fc}.deskApp .ring{position:relative;background:white}
+.deskApp .ring svg{position:absolute;inset:0;width:100%;height:100%}.deskApp .ring b{position:relative}
+.helpDesk .pill{width:fit-content;max-width:100%;border-radius:24px;padding:6px 10px;line-height:1.25;background:#eff1f6;color:#444d60}
+.pill:is([data-tone=Open],[data-tone=Medium]){background:#eeedff;color:#423f9d}
+.pill:is([data-tone=High],[data-tone=Pending]){background:#fff0cf;color:#8c4802}
+.pill:is([data-tone=Resolved],[data-tone=Low]){background:#dbf8e9;color:#10613d}
+.pill[data-tone=Urgent]{background:#ffe3ea;color:#ac1239}
+.deskShortcuts{display:flex;flex-wrap:wrap;gap:7px}
+.helpDesk .deskShortcuts button{padding:2px;border:1px solid transparent;background:white;border-radius:22px}
+.helpDesk .deskShortcuts button[aria-pressed=true]{border-color:#5049a0}
+.deskApp .deskHint{font-size:13px;line-height:1.5;color:#515b70;margin-block:12px}
+.deskApp .metrics button:nth-child(4n+1){background:#ececff;color:#393678}
+.deskApp .metrics button:nth-child(4n+2){background:#fff3db;color:#824609}
+.deskApp .metrics button:nth-child(4n+3){background:#def8ed;color:#125c44}
+.deskApp .metrics button:nth-child(4n){background:#ffe5ed;color:#931a41}
+.deskApp .metrics button:hover{border-color:currentColor}
