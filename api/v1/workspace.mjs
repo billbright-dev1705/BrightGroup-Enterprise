@@ -1,3 +1,4 @@
+import {deskContact} from '../../lib/desk-contact.mjs'
 import {verifyBot} from '../../lib/bot.mjs'
 import {validate} from '../../lib/contracts.mjs'
 import {randomUUID} from 'node:crypto'
@@ -19,7 +20,7 @@ const check = ok => {if(!ok)fail(400)};
 const str = (s,n) => typeof s==="string" && s.trim().length>0 && s.length<=n && !/[\0\u000b]/.test(s);
 const shape = (b,fields) => check(b && typeof b==="object" && !Array.isArray(b) && Object.keys(b).sort().join("|")===fields.split(" ").sort().join("|") && !Object.keys(b).some(k=>k.includes("|")));
 const statuses=['Ticket Created','Assigned','Diagnosis','Awaiting Approval','In Progress','Awaiting Spare Parts','Awaiting Customer Response','On Hold','Quality Check','Resolved','Closed','Reopened','Cancelled'];const cats=['HW – Hardware','SW – Software','NW – Networking','PR – Printer','DR – Data recovery','DM – Data migration','CL – Cloud','OS – OS installation','RM – Remote','PM – Preventive maintenance','IN – Installation','WA – Warranty'];const types=['IND','RET','SMB','STP','COR','MFG','AMC'];const priorities=['P1 – Critical','P2 – High','P3 – Medium','P4 – Low'];const modes=['On-site','Remote','Workshop','Pickup and delivery'];const bills=['Chargeable','AMC Covered','Warranty','Complimentary','Quotation Required'];
-const ticketFields="id,number,subject,customer,customer_type,phone,category,mode,priority,technician,billing,description,status,invoice,cost,created_at,ticket_internal_notes(entries)";
+const ticketFields="id,number,subject,customer,customer_type,phone,email,category,mode,priority,technician,billing,description,status,invoice,cost,created_at,ticket_internal_notes(entries)";
 const receiptFields="number,created_at,lines,payment_method,total_paise";
 const itemFields="id,sku,name,price_paise,stock";
 function messaging(org){
@@ -227,9 +228,11 @@ export default async function handler(req,res){
     }
     if(action==="ticket"){
       await attempts("ticket",ip,user.id);
-      shape(b,"subject customer customer_type phone category mode priority technician billing description");
-      check(str(b.subject,180)&&str(b.customer,120)&&str(b.description,3000)&&typeof b.phone==="string"&&/^\d{10}$/.test(b.phone)&&types.includes(b.customer_type)&&cats.includes(b.category)&&modes.includes(b.mode)&&priorities.includes(b.priority)&&bills.includes(b.billing)&&typeof b.technician==="string"&&b.technician.length<=120);
-      await call(rest+"tickets?select=number","POST",{...b,status:b.technician?"Assigned":"Ticket Created",notes:[]});return ok({ok:true});
+      const contact=deskContact({customer:b.customer,phone:b.phone,email:b.email});
+      shape({...b,...contact},"subject customer customer_type phone email category mode priority technician billing description");
+      check(str(b.subject,180)&&str(b.description,3000)&&types.includes(b.customer_type)&&cats.includes(b.category)&&modes.includes(b.mode)&&priorities.includes(b.priority)&&bills.includes(b.billing)&&typeof b.technician==="string"&&b.technician.length<=120);
+      const [created]=await call(rest+"tickets?select=id,number","POST",{...b,...contact,status:b.technician?"Assigned":"Ticket Created",notes:[]});
+      record=created.id;return ok({ok:true,number:created.number});
     }
     if(action==="status"){
       shape(b,"id from status")
