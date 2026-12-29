@@ -18,7 +18,7 @@ await page.route('**/*',async r=>{
  if(p==='/api/billingsys'){
    const data=req.postDataJSON()
    if(operator&&data.channel==='email'){
-     if(data.action==='session')return r.fulfill({json:{kind:'operator'}})
+     if(data.action==='session')return r.fulfill({json:{kind:'operator',serverTime:Date.now(),expiresAt:Date.now()+900000}})
      if(data.action==='register'){
        assert.equal(data.email,'example@example.invalid')
        assert.equal(data.kind,undefined)
@@ -27,13 +27,14 @@ await page.route('**/*',async r=>{
      }
      if(data.action==='overview')return r.fulfill({json:{month:new Date(Date.now()+19800000).toISOString().slice(0,7),records:[],companies:created?[{actor:'one',company:'Example',enabled:true,label:'example@example.invalid',kind:'merchant',joined:new Date().toISOString(),last_login:null,logins:0}]:[]}})
    }
+   if(p==='/api/billingsys'&&req.headers()['x-platform-entry']&&!operator)return r.fulfill({json:{kind:'merchant'}})
    if(data.action==='providers')return r.fulfill({json:{google:true}})
    if(data.action==='signup')return r.fulfill({json:{sent:true}})
    if(['login','session','exchange'].includes(data.action))return r.fulfill({json:{kind:'merchant'}})
    return r.fulfill({json:{state:initial(),version:0,history:[]}})
  }
  if(p==='/_vercel/insights/script.js')return r.fulfill({contentType:'application/javascript',body:''})
- if(p.startsWith('/admin')||p.startsWith('/billingsys'))return r.fulfill({headers:shell.headers,body:shell.body})
+ if(p.startsWith('/admin')||p.startsWith('/billingsys'))return r.fulfill({headers:shell.headers,body:p==='/billingsys/fixture'?shell.body.replace('id="merchant"','id="merchant" data-console="1"'):shell.body})
  return r.fulfill({path:'public'+p})
 })
 const go=async p=>page.goto('https://local.test'+p)
@@ -137,9 +138,9 @@ await width(1440)
 page.once('dialog',d=>d.accept())
 await click('Clear cart')
 await go('/billingsys/email');await page.getByLabel('Email address').waitFor()
-await go('/billingsys/owner');await btn('Send sign-in link').waitFor()
+await go('/billingsys/fixture');await btn('Send sign-in link').waitFor()
 operator=true
-await go('/admin/platform')
+await go('/billingsys/fixture')
 await click('Create user');await fill('email','example@example.invalid');await fill('password','OnlyTestFixtures!')
 await click('Create merchant');await page.getByText('example@example.invalid',{exact:true}).waitFor()
 assert.equal(created,true)

@@ -1,3 +1,4 @@
+import {consoleOrigin,ownerAddress,entryFor,correctEntry,consoleRequest} from '../lib/console-route.mjs'
 import {widget,verifyBot} from '../lib/bot.mjs'
 import {validate} from '../lib/contracts.mjs'
 import {randomUUID,createHash,randomBytes} from 'node:crypto'
@@ -12,7 +13,7 @@ export {config}
 const unauthorized=()=>fail(403,'You are not authorized.')
 const deny=()=>fail(401,'Log in again to continue.')
 const conflict=()=>fail(409,'The shop changed. Reload and review the latest records before continuing.')
-function shell(res,req){
+function shell(res,req,privatePage=false){
   const login=!/^\/(?:admin|pos)(?:[/?]|$)/.test(req.url||'')
   const guard=login?widget('billing'):''
   res.setHeader('Referrer-Policy','no-referrer')
@@ -21,7 +22,7 @@ function shell(res,req){
   res.setHeader('Content-Security-Policy',guard?csp.replace("script-src 'self'","script-src 'self' https://challenges.cloudflare.com").replace("frame-src 'none'","frame-src https://challenges.cloudflare.com"):csp)
   res.setHeader('Content-Type','text/html; charset=utf-8')
   res.end(`<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bright Billing · Elloling</title><link rel="icon" href="/assets/elloling-el.svg"><link rel="stylesheet" href="/merchant.css">${guard}</head>
-<body><div id="merchant">Opening Bright Billing…</div><script src="/merchant.js" defer></script></body></html>`)
+<body><div id="merchant"${privatePage?' data-console="1"':''}>Opening Bright Billing…</div><script src="/merchant.js" defer></script></body></html>`)
 }
 export async function run(body,owner,call,testing=false){
   const {action,version,request,command,before}=body
@@ -52,24 +53,33 @@ export async function run(body,owner,call,testing=false){
 export default async function handler(req,res){
   res.setHeader('Cache-Control','private, no-store')
   const c=config(process.env)
-  if(req.method==='GET')return shell(res,req)
+  if(req.method==='GET'){
+    const entry=entryFor(req)
+    if(entry&&!correctEntry(entry,req.headers?.host)){
+      res.statusCode=404
+      res.setHeader('X-Robots-Tag','noindex, nofollow')
+      return res.end('Not found')
+    }
+    return shell(res,req,!!entry)
+  }
   const id=randomUUID(),event={}
   res.setHeader('X-Request-ID',id)
   res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'; base-uri 'none'")
   const log=status=>audit('billing',id,req.body?.action,status,event.actor,event.target)
   try{
-    if(req.method!=='POST'||req.headers.origin!==c.origin||(req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin')||req.headers['content-type']?.split(';')[0]!=='application/json')fail(403,'Invalid origin or method.')
+    const privatePage=consoleRequest(req)
+    if(req.method!=='POST'||req.headers.origin!==(privatePage?consoleOrigin:c.origin)||(req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin')||req.headers['content-type']?.split(';')[0]!=='application/json')fail(403,'Invalid origin or method.')
     throttle('billing:'+clientIP(req),900)
     if(!req.body||Array.isArray(req.body)||typeof req.body.action!=='string'||typeof req.body!=='object'||Buffer.byteLength(JSON.stringify(req.body))>(req.body?.command?.action==='settings'?65000:32000))fail(400,'Invalid submission.')
     validate('billing',req.body)
     if(!c.matchesDb)fail(503,'Database integration does not match the configured workspace.')
     if(!c.ready||req.body.channel!=='email')fail(503,'Please reload the merchant sign-in page.')
-    const csrf=protect(req,c.db)
+    const csrf=protect(req,c.db,privatePage)
     if(['providers','google','exchange','owner','factor','link','signup','login'].includes(req.body.action))
       throttle('auth:'+clientIP(req),80)
     if(['google','link','signup','login'].includes(req.body.action))
-      await verifyBot(req.headers['x-human-check'],c.origin,'billing')
-    const result=await managed(c,req,res,(method,data)=>rpc(c,method,data),authRequest,event)
+      await verifyBot(req.headers['x-human-check'],privatePage?consoleOrigin:c.origin,'billing')
+    const result=await managed(c,req,res,(method,data)=>rpc(c,method,data),authRequest,event,privatePage)
     if(req.body.action==='session')result.csrf=csrf
     if(!['providers','session','read','write','plan'].includes(req.body.action))log(200)
     return res.status(200).json(result)
@@ -80,7 +90,6 @@ export default async function handler(req,res){
   }
 }
 
-const cookieName='__Host-bgmanaged'
 const authUrl=new URL('/auth/v1/',project)
 async function authRequest(c,path,body,token,admin=false){
  const key=admin?c.db:c.authKey
@@ -108,7 +117,8 @@ async function authRequest(c,path,body,token,admin=false){
  }
  return response.json()
 }
-export async function managed(c,req,res,call,auth=authRequest,event={}){
+export async function managed(c,req,res,call,auth=authRequest,event={},privatePage=false,ownerCheck=ownerAddress){
+ const cookieName=privatePage?'__Host-bgconsole':'__Host-bgmanaged'
  const {action,email,password}=req.body
  const address=typeof email==='string'?email.trim().toLowerCase():''
  const validPassword=typeof password==='string'&&password.length>=12&&Buffer.byteLength(password)<=72
@@ -123,7 +133,7 @@ export async function managed(c,req,res,call,auth=authRequest,event={}){
  const limit=(scope,account)=>limitLogin(call,c.db,scope,clientIP(req),account)
  function challenge(){
    const verifier=randomBytes(48).toString('base64url')
-   res.setHeader('Set-Cookie',verifierName+'='+verifier+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=3600')
+   res.setHeader('Set-Cookie',verifierName+'='+verifier+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+(action==='link'?900:3600))
    return {code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'s256'}
  }
  if(action==='providers'||action==='google'){
@@ -136,7 +146,13 @@ export async function managed(c,req,res,call,auth=authRequest,event={}){
    return {url:url.href}
  }
  if(action==='login'||action==='link'||action==='signup'){
-   if(action==='link'&&(!validEmail||!await eligible()))unauthorized()
+   if(action==='link'){
+     if(!privatePage||!ownerCheck(address)){
+       await limit('billing:entry',null)
+       unauthorized()
+     }
+     if(!validEmail||!await eligible())unauthorized()
+   }
    if(!validEmail)fail(400,'Enter a valid email address.')
    await limit('billing:'+action,address)
    if(action==='signup'){
@@ -150,7 +166,7 @@ export async function managed(c,req,res,call,auth=authRequest,event={}){
      return {sent:true}
    }
    if(action==='link'){
-     await auth(c,'otp?redirect_to='+encodeURIComponent(c.origin+'/billingsys/owner'),{email:address,create_user:false,...challenge()})
+     await auth(c,'otp?redirect_to='+encodeURIComponent(consoleOrigin+req.headers['x-platform-entry']),{email:address,create_user:false,...challenge()})
      return {sent:true}
    }
  }
@@ -163,7 +179,7 @@ export async function managed(c,req,res,call,auth=authRequest,event={}){
      const code=req.body.code
      const verifier=(req.headers.cookie||'').split(/;\s*/).find(s=>s.startsWith(verifierName+'='))?.slice(verifierName.length+1)
      if(typeof code!=='string'||!/^[a-zA-Z0-9_-]{10,256}$/.test(code)||!verifier||!/^[a-zA-Z0-9_-]{64}$/.test(verifier))
-       fail(400,'Use the same browser where you started, or log in with your verified email and password.')
+       fail(400,'Open the newest link in the browser where you started.')
      token=(await auth(c,'token?grant_type=pkce',{auth_code:code,code_verifier:verifier})).access_token
    }else{
      if(typeof password!=='string'||!password||password.length>256)fail(400,'Enter your password.')
@@ -175,7 +191,7 @@ export async function managed(c,req,res,call,auth=authRequest,event={}){
    event.actor=user.id
    let claims=claimsFor(user,token)
    if(owner){
-     if(!await eligible(user.email.toLowerCase()))unauthorized()
+     if(!privatePage||!ownerCheck(user.email)||!await eligible(user.email.toLowerCase()))unauthorized()
      if(!step){
        const pending=await beginStep(c,user,token,auth)
        res.setHeader('Set-Cookie',[clearVerifier,pending.cookie])
@@ -192,7 +208,7 @@ export async function managed(c,req,res,call,auth=authRequest,event={}){
    if(member&&(member.uid!==user.id||(owner?member.kind!=='operator':!['merchant','test'].includes(member.kind))))deny()
    if(owner&&!member)unauthorized()
    if(!member)fail(403,'This account does not have access to this workspace.')
-   setCookie(token,Math.min(3600,Math.max(0,claims.exp-Math.floor(Date.now()/1000))))
+   setCookie(token,Math.min(owner?900:3600,Math.max(0,claims.exp-Math.floor(Date.now()/1000))))
    if(action==='exchange'||owner)res.setHeader('Set-Cookie',[res.getHeader('Set-Cookie'),owner?clearStep:clearVerifier])
    return {kind:member.kind}
  }
@@ -203,7 +219,7 @@ export async function managed(c,req,res,call,auth=authRequest,event={}){
  }
  if(!stored)deny()
  const member=await lookup('session',stored)
- if(!member)deny()
+ if(!member||privatePage!==(member.kind==='operator'))deny()
  const user=await auth(c,'user',null,stored)
  if(user.id!==member.uid)deny()
  if(member.kind!=='operator'&&(!user.email_confirmed_at||!user.email))deny()
@@ -211,18 +227,22 @@ export async function managed(c,req,res,call,auth=authRequest,event={}){
  throttle('member:'+user.id,600)
  if(member.kind==='merchant'&&(action==='submit'||action==='open'))await limit('billing:'+action,user.id)
  if(['approve','reject'].includes(action))event.target=req.body.id
- if(member.kind==='operator'&&(!user.email_confirmed_at||!user.email||!await eligible(user.email.toLowerCase())))unauthorized()
- if(member.kind==='operator')requireOperator(user,stored)
+ if(member.kind==='operator'&&(!ownerCheck(user.email)||!user.email_confirmed_at||!user.email||!await eligible(user.email.toLowerCase())))unauthorized()
+ const operator=member.kind==='operator'?requireOperator(user,stored):null
+ if(operator&&(!Number.isFinite(operator.iat)||Date.now()/1000-operator.iat>=900))deny()
  const plans=(op)=>planRequest(call,hash('access:'+stored),op,req.body)
- if(action==='session')return {serverTime:Date.now(),kind:member.kind,...(member.kind==='merchant'?{plan:await plans('plan')} : {}),...(member.kind==='operator'?{}:{email:user.email,name:typeof user.user_metadata?.full_name==='string'?user.user_metadata.full_name.slice(0,80):''})}
+ if(action==='session')return {serverTime:Date.now(),...(operator?{expiresAt:Math.min(operator.exp,operator.iat+900)*1000}:{}),kind:member.kind,...(member.kind==='merchant'?{plan:await plans('plan')} : {}),...(member.kind==='operator'?{}:{email:user.email,name:typeof user.user_metadata?.full_name==='string'?user.user_metadata.full_name.slice(0,80):''})}
  if(member.kind==='operator'){
+   const key_hash=hash('access:'+stored)
+   const activity=await call('activity',{key_hash,auth_session:operator.session_id})
+   if(!activity?.teams||!activity?.catalog)deny()
    if(['approve','reject'].includes(action)){
      const payments=await plans(action)
-     return combine(await call('desk',{key_hash:hash('access:'+stored)}),payments)
+     return {...combine(await call('desk',{key_hash}),payments),activity}
    }
    if(action==='overview'){
      const [desk,queue]=await Promise.all([call('desk',{key_hash:hash('access:'+stored)}),plans('review')])
-     return combine(desk,queue)
+     return {...combine(desk,queue),activity}
    }
    if(action!=='register')fail(403,'Only account administration is available here.')
    if(!validEmail||await eligible()||!validPassword)

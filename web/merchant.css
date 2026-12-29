@@ -826,3 +826,16 @@ section.plusSummary{background:#f9f9fc;color:#424657;border-color:#e3e4ea}
 .authPanel label.deskConsent{display:flex;gap:9px;align-items:flex-start;font-weight:400;line-height:1.5}
 .authPanel .deskConsent input{width:17px;height:17px;flex-shrink:0;margin:2px 0}
 .authPanel .primary:has(+.authSwitch){white-space:normal;overflow-wrap:anywhere;min-height:44px;height:auto;padding:12px}
+
+.platformActivity{margin:0 0 26px}.activityStrip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.activityStrip article{display:grid;gap:5px;padding:16px;border-radius:15px;background:#e6f0ff;color:#173f80;overflow-wrap:anywhere}
+.activityStrip article:nth-child(2){background:#e0f6ee;color:#065948}.activityStrip article:nth-child(3){background:#eee9ff;color:#513599}.activityStrip article:nth-child(4){background:#ffeedc;color:#874010}
+.activityStrip svg{width:21px;margin-bottom:6px}.activityStrip span{font-size:13px;font-weight:600}.activityStrip strong{font-size:28px;letter-spacing:-.03em}
+.platformActivity .activityStrip small{color:inherit}.platformDesk .activityTeams{padding:18px}
+.activityTeams .spread,.teamSearch{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.teamSearch{min-width:0}
+.activityTeams .teamSearch :is(select,input){width:auto;max-width:100%;border:1px solid #d9dbe4;border-radius:9px;padding:9px;background:white;font:inherit;color:inherit}
+.activityRow{display:grid;grid-template-columns:minmax(0,1.6fr) 100px 1fr .9fr 1.4fr;gap:12px;align-items:center;padding:16px 0;border-top:1px solid #e9eaf2;margin-top:12px;overflow-wrap:anywhere;font-size:13px}
+.activityRow small{display:block;margin-top:4px}.activityRow .deskBadge{justify-self:start}.activityHint{margin:10px 0 0;font-size:12px;line-height:1.6;color:#596076}
+.platformDesk .billingPeriod{font-size:17px;margin:0 0 13px}
+@media(max-width:1000px){.activityStrip{grid-template-columns:1fr 1fr}.activityRow{grid-template-columns:1fr 1fr}.activityRow span:last-child{grid-column:1/-1}.activityRow .deskBadge{justify-self:end}}
+@media(max-width:510px){.activityStrip{gap:8px}.activityStrip article{padding:12px}.activityStrip strong{font-size:23px}.activityStrip span{font-size:12px}.activityTeams .teamSearch :is(input,select){width:100%;min-width:0}.activityTeams .teamSearch{width:100%}}

@@ -135,16 +135,12 @@
       "destination": "/api/billingsys"
     },
     {
-      "source": "/admin/platform",
-      "destination": "/api/billingsys"
-    },
-    {
       "source": "/billingsys/email",
       "destination": "/api/billingsys"
     },
     {
-      "source": "/billingsys/owner",
-      "destination": "/api/billingsys"
+      "source": "/billingsys/:entry([a-z0-9-]+)",
+      "destination": "/api/billingsys?consoleEntry=:entry"
     }
   ],
   "redirects": [
