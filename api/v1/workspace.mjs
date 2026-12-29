@@ -79,11 +79,11 @@ export default async function handler(req,res){
     if(process.env.VERCEL_ENV==="production"&&!key.startsWith("sb_publishable_"))fail(503);
     const b=raw.data;check(b && typeof b==="object" && !Array.isArray(b));
     const ip=clientIP(req);
-    const allowed=["login","logout","session","verify","password","directory","create","open-desk","desk","technician","ticket","update","counter","item","sale"];
+    const allowed=["login","logout","session","verify","password","directory","create","open-desk","desk","technician","ticket","update","status","counter","item","sale"];
     if(!allowed.includes(raw.action))fail(404);
     action=raw.action;
     if(["session","logout","directory","counter","desk","open-desk"].includes(action))shape(b,"");
-    throttle(ip+":"+action,({login:20,verify:12,password:5,create:15,ticket:40,update:100,sale:150})[action]||350);
+    throttle(ip+":"+action,({login:20,verify:12,password:5,create:15,ticket:40,status:60,update:100,sale:150})[action]||350);
     const cookies=Object.fromEntries((h.cookie||"").split(/; */).filter(x=>x.startsWith("__Host-bg")).map(x=>x.split("=")));
     let token=cookies["__Host-bga"], refresh=cookies["__Host-bgr"];
     if(refresh||token){
@@ -230,6 +230,17 @@ export default async function handler(req,res){
       shape(b,"subject customer customer_type phone category mode priority technician billing description");
       check(str(b.subject,180)&&str(b.customer,120)&&str(b.description,3000)&&typeof b.phone==="string"&&/^\d{10}$/.test(b.phone)&&types.includes(b.customer_type)&&cats.includes(b.category)&&modes.includes(b.mode)&&priorities.includes(b.priority)&&bills.includes(b.billing)&&typeof b.technician==="string"&&b.technician.length<=120);
       await call(rest+"tickets?select=number","POST",{...b,status:b.technician?"Assigned":"Ticket Created",notes:[]});return ok({ok:true});
+    }
+    if(action==="status"){
+      shape(b,"id from status")
+      check(typeof b.id==="string"&&uuid.test(b.id)&&statuses.includes(b.from)&&statuses.includes(b.status)&&b.from!==b.status)
+      record=b.id
+      const path=rest+"tickets?id=eq."+b.id+scope+"&status=eq."+encodeURIComponent(b.from)+(b.status==="Assigned"?"&technician=not.eq.":"")
+      const changed=await call(path+"&select=id","PATCH",{
+        status:b.status,notes:[{text:p.username+" · "+b.from+" → "+b.status}]
+      })
+      if(changed.length!==1)fail(409)
+      return ok({ok:true})
     }
     shape(b,"id status priority technician billing invoice cost note");
     check(typeof b.id==="string"&&uuid.test(b.id)&&statuses.includes(b.status)&&priorities.includes(b.priority)&&bills.includes(b.billing)&&typeof b.technician==="string"&&b.technician.length<=120&&typeof b.invoice==="string"&&b.invoice.length<=80&&typeof b.cost==="number"&&b.cost>=0&&b.cost<=99999999&&typeof b.note==="string"&&b.note.length<=1000);

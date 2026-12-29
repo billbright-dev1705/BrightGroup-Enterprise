@@ -348,3 +348,29 @@ body:has(.enterpriseDialog[open]){overflow:hidden}
 @media(max-width:480px){.enterpriseDialog .teamFields{display:block}.deskPrice .enterpriseOpen{gap:9px;font-size:15px;padding:10px 16px}}
 
 .enterpriseDialog .enquiryHint{font-size:13px;line-height:1.4;margin:0 0 8px;overflow-wrap:anywhere}
+
+.serviceGuide{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding-bottom:clamp(48px,8vw,110px)}
+.serviceGuide>div{border:1px solid #e5e3ec;padding:clamp(20px,2.5vw,35px);border-radius:20px;background:#faf9ff}
+.serviceGuide>div:nth-child(2){background:#fffaf0}.serviceGuide>div:nth-child(3){background:#f0fcf6}
+.serviceGuide span{display:inline-flex;border-radius:99px;padding:6px 14px;font-size:14px;font-weight:700}
+.serviceGuide h3{font-size:clamp(20px,1.8vw,25px);letter-spacing:-.035em;margin:22px 0 8px}
+.serviceGuide p,.enterpriseBlock p{color:#4a495d;line-height:1.55}
+.enterpriseBlock{background:linear-gradient(118deg,#f5f2ff,#ededff 52%,#dff5f4);padding:clamp(55px,8vw,120px) 0;color:#201d35}
+.enterpriseGrid{display:grid;grid-template-columns:1.1fr 1fr;gap:7%;align-items:center}
+.enterpriseBlock .label{color:#4d4598;font-size:13px;font-weight:700;letter-spacing:.08em}
+.enterpriseBlock h2:not(#enterprise-heading){font-size:clamp(36px,4.2vw,64px);line-height:1.04;letter-spacing:-.055em;margin:22px 0}
+.enterpriseBlock .enterpriseOpen{background:#302867;color:white;margin:26px 0 12px;padding:14px 20px}
+.enterpriseBlock .enterpriseOpen:hover{background:#4b41a4}
+.enterpriseBlock small{display:block;max-width:390px;color:#575472}.enterpriseBlock small a{text-decoration:underline}
+.enterpriseAgenda{background:#fff;border-radius:24px;overflow:hidden;box-shadow:0 16px 44px #29275914}
+.enterpriseAgenda h3{font-size:21px;background:#241f38;color:white;padding:24px 7%}
+.enterpriseAgenda>div{display:flex;gap:16px;padding:24px 0;margin-inline:7%;border-bottom:1px solid #edeaf3}
+.enterpriseAgenda>div:last-child{border:0}.enterpriseAgenda strong{font-size:18px}
+.enterpriseAgenda svg{width:40px;height:40px;padding:9px;background:#efedff;border-radius:12px;color:#5043ae}
+.enterpriseAgenda>div:nth-child(3) svg{background:#fff0d5;color:#965206}
+.enterpriseAgenda>div:nth-child(4) svg{background:#d6f9eb;color:#076b4a}
+.enterpriseAgenda p{font-size:15px;margin:6px 0 0}
+.enterpriseBlock .enterpriseDialog p[role=alert]{color:#982621}
+@media(max-width:800px){.serviceGuide,.enterpriseGrid{grid-template-columns:1fr;gap:18px}.enterpriseGrid{gap:34px}.enterpriseBlock .enterpriseOpen{font-size:15px;gap:8px}.enterpriseAgenda>div{gap:11px}}
+@container(max-width:420px){.queue .screenTop{font-size:14px;height:50px}.queue .screenTop span,.ticket small,.queueEnd{font-size:12px}.ticket strong{font-size:14px}.ticket .status{font-size:12px;min-height:38px;max-width:45%}.ticket,.queueEnd{padding-block:15px}}
+.enterpriseBlock .btn.enterpriseOpen:hover{color:white;background:#4b41a4}

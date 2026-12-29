@@ -140,3 +140,33 @@ test("Desk notes belong to the current staff ticket and stay inside the caller o
    assert.equal((await send("desk",{organization_id:"other"},hdr)).statusCode,400)
  }
 })
+
+test("Quick updates require an active workspace, previous status, MFA, CSRF and ticket scope",async t=>{
+ const token="stub."+Buffer.from(JSON.stringify({aal:"aal2"})).toString("base64url")+".fixture"
+ const hdr={cookie:"__Host-bga="+token,"x-workspace-csrf":hash("workspace-csrf:"+token)}
+ const fields={id:"10000000-0000-4000-8000-000000000007",from:"In Progress",status:"Resolved"}
+ let state="locked",patches=0
+ t.mock.method(globalThis,"fetch",async(url,params)=>{
+  const u=new URL(url)
+  assert.equal(params.headers.Authorization,"Bearer "+token)
+  if(u.pathname.endsWith('/user'))return Response.json({id:'fixture',factors:[{factor_type:'totp',status:'verified'}]})
+  if(u.pathname.endsWith('/employee_profiles'))return Response.json([{username:'agent',active:true,role:'employee'}])
+  if(u.pathname.endsWith('/organizations'))return Response.json([{id:'teamA',active:true}])
+  if(u.pathname.endsWith('/elloling_desk_status'))return Response.json({state})
+  assert.equal(u.pathname,'/rest/v1/tickets')
+  assert.equal(params.method,'PATCH')
+  assert.equal(u.searchParams.get('organization_id'),'eq.teamA')
+  assert.equal(u.searchParams.get('id'),'eq.'+fields.id)
+  assert.equal(u.searchParams.get('status'),'eq.In Progress')
+  assert.deepEqual(JSON.parse(params.body),{status:'Resolved',notes:[{text:'agent · In Progress → Resolved'}]})
+  return Response.json(++patches===1?[{id:fields.id}]:[])
+ })
+ assert.equal((await send('status',fields,hdr)).statusCode,402)
+ state='enterprise'
+ assert.equal((await send('status',fields,{cookie:hdr.cookie})).statusCode,403)
+ assert.equal((await send('status',{...fields,organization_id:'teamB'},hdr)).statusCode,400)
+ assert.equal((await send('status',{...fields,status:'bogus'},hdr)).statusCode,400)
+ assert.equal((await send('status',fields,hdr)).statusCode,200)
+ assert.equal((await send('status',fields,hdr)).statusCode,409)
+ assert.equal(patches,2)
+})

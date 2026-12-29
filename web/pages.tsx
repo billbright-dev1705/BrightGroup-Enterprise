@@ -150,7 +150,7 @@ function Product({billing}:{billing:boolean}){
     <section className={'productHero '+(billing?'mint':'lavender')}><div className="wrap split">
       <div><div className="label">{billing?<ReceiptText/>:<Headset/>} {billing?'Bright Billing POS':'Bright Desk'}</div>
       <h1>{billing?<>Keep the line<br/>moving.</>:<>Every ticket.<br/>One inbox.</>}</h1>
-      <p>{billing?'POS billing software for Indian shops. Find products by name or SKU, track stock and print a non-GST receipt in one checkout.':'Assign service tickets, follow each repair and give customers a clear answer when they call.'}</p>
+      <p>{billing?'POS billing software for Indian shops. Find products by name or SKU, track stock and print a non-GST receipt in one checkout.':'Log a request, assign a technician and track the repair to completion. Try changing a status in the sample queue.'}</p>
       <div className="actions"><a className="btn" href={billing?'/billingsys/create':'/desk/login'}>{billing?'Start free trial':'Desk login'} <ArrowUpRight/></a>
       {billing&&<a className="textLink" href="/pos">Open POS <ArrowUpRight/></a>}
       <a className="textLink" href={billing?'/admin/preview':'/desk/preview'}>{billing?'Try the demo':'Try the ticket demo'} <ArrowRight/></a></div></div>
@@ -158,6 +158,11 @@ function Product({billing}:{billing:boolean}){
     </div></section>
     <section id="features" className="wrap block"><h2>{billing?'From scan to receipt.':'From first call to fix.'}</h2>
     <div className="features">{features.map(([Icon,title,detail])=><article key={title}><Icon size={32}/><h3>{title}</h3><p>{detail}</p></article>)}</div></section>
+    {!billing&&<section className="serviceGuide wrap" aria-label="Ticket workflow">
+      <div><span className="s0">Assigned</span><h3>Who owns the repair?</h3><p>Choose a technician so the next shift knows who to ask.</p></div>
+      <div><span className="s1">In progress</span><h3>What’s holding it up?</h3><p>Record the diagnosis and flag parts or approvals you’re waiting for.</p></div>
+      <div><span className="s2">Resolved</span><h3>What fixed the issue?</h3><p>Leave a private note about the fix. Close the ticket when the customer confirms.</p></div>
+    </section>}
     {billing&&<section className="paper block" id="interactive-counter"><div className="wrap"><h2>Try a sale.</h2><p>Pick a few items and preview the receipt. No account or payment needed.</p><Counter compact/></div></section>}
   </>
 }
@@ -166,17 +171,31 @@ function Pricing({billing=false}:{billing?:boolean}){
     <div><h2>Try Plus free for 7 days.</h2><p>Start with a verified email. No card required and no automatic renewal.</p><a href="/billingsys/create" className="btn lime">Start free trial <ArrowRight/></a></div>
     <div><h3>₹399 a month</h3><p>Pay ₹1,794 for six months and save ₹600. That’s ₹299 per month. Pay by UPI in Settings after signup.</p><a className="textLink" href="/billingsys/email">Log in <ArrowUpRight/></a></div>
   </div></section>
-  return <section className="pricing choices deskPrice" id="pricing"><div className="wrap">
+  return <><section className="pricing choices deskPrice" id="pricing"><div className="wrap">
     <div><h2>Desk Subscription</h2><h3>₹399 a month</h3>
       <p>Your team gets 7 days free from the first workspace visit. Unpaid workspaces lock when the trial ends. Billing is sold separately.</p>
       <a className="btn lime" href="mailto:contact@elloling.com?subject=Bright%20Desk%20subscription">Request a trial <ArrowUpRight/></a>
       <div><a className="textLink" href="/desk/login">Staff login <ArrowRight/></a></div></div>
-    <div><h2>Desk Enterprise</h2><h3>Contact Elloling</h3>
+    <div><h2>Desk Enterprise</h2><h3>Custom quote</h3>
       <p>Talk to us about your team, setup and pricing. Enterprise workspaces are exempt from the 7-day trial lock.</p>
-      <Enterprise/>
+      <a href="#enterprise" className="btn lime enterpriseOpen">Explore Enterprise <ArrowRight/></a>
       <a className="textLink" href="tel:+917305792178">7305792178 <ArrowUpRight/></a><br/>
       <a className="textLink" href="mailto:contact@elloling.com">contact@elloling.com <ArrowUpRight/></a></div>
   </div></section>
+  <section id="enterprise" className="enterpriseBlock"><div className="wrap enterpriseGrid">
+   <div><div className="label"><Headset size={20}/> BRIGHT DESK ENTERPRISE</div>
+    <h2>Plan your support desk with Elloling.</h2>
+    <p>Tell us how many people you support and where work gets stuck. We’ll discuss your workflow, team roles and setup before preparing a quote.</p>
+    <Enterprise/>
+    <small>For enquiries covering 1–9,000 people. For larger teams, call <a href="tel:+917305792178">7305792178</a>.</small>
+   </div>
+   <div className="enterpriseAgenda">
+    <h3>What we’ll cover</h3>
+    <div><Users/><div><strong>People and permissions</strong><p>Decide who assigns work, manages technicians and handles private notes.</p></div></div>
+    <div><TicketCheck/><div><strong>Ticket priorities</strong><p>Agree on how to flag urgent requests and track work that’s waiting on a customer.</p></div></div>
+    <div><ListChecks/><div><strong>Rollout and pricing</strong><p>Review your first team, onboarding needs and a separate Desk quote. Enterprise has no seven-day trial lock.</p></div></div>
+   </div>
+  </div></section></>
 }
 function PlanChoice(){
   return <section className="pricing choices" id="pricing"><div className="wrap">
