@@ -171,16 +171,10 @@ test("Quick updates require an active workspace, previous status, MFA, CSRF and 
  assert.equal(patches,2)
 })
 
-test('Desk PKCE binds sign in to the browser and a fixed callback',async()=>{
- const r=await send('desk-google')
- assert.equal(r.statusCode,200)
- const url=new URL(r.body.url)
- assert.equal(url.searchParams.get('redirect_to'),'https://local.test/desk/login')
- assert.equal(url.searchParams.get('code_challenge_method'),'s256')
- assert.match(r.headers['Set-Cookie'][0],/HttpOnly; Secure; SameSite=Lax/)
- assert.equal((await send('desk-exchange',{code:'abc'})).statusCode,400)
- assert.equal((await send('desk-link',{email:'bad'})).statusCode,400)
- assert.equal((await send('desk-google',{redirect_to:'https://example.org'})).statusCode,400)
+test('Desk rejects OAuth and validates code setup before contacting Auth',async()=>{
+ for(const action of ['desk-google','desk-exchange','desk-link'])assert.equal((await send(action)).statusCode,404)
+ assert.equal((await send('desk-code',{email:'bad'})).statusCode,400)
+ assert.equal((await send('desk-confirm',{email:'user@example.org',code:'123456',password:'weak'})).statusCode,400)
 })
 
 test('admin approvals are explicit, and technicians cannot assign or create work',async t=>{
@@ -193,10 +187,10 @@ test('admin approvals are explicit, and technicians cannot assign or create work
    if(path.endsWith('/employee_profiles'))return Response.json([{active:true,role}])
    if(path.endsWith('/organizations'))return Response.json([{id:'team',active:true,desk_domain:'example.org'}])
    if(path.endsWith('/elloling_desk_status'))return Response.json({state:'enterprise'})
-   if(path.endsWith('/technicians')){saved.push(JSON.parse(init.body));return Response.json([])}
+   if(path.endsWith('/elloling_desk_invite')){saved.push(JSON.parse(init.body));return Response.json([])}
    throw Error('unexpected call')
  })
- const input={name:'Ari',phone:'1234567890',email:'ari@gmail.com',gmail_approved:false}
+ const input={starter:'OnlyForTest!123',name:'Ari',phone:'1234567890',email:'ari@gmail.com',gmail_approved:false}
  const add=more=>send('technician',{...input,...more},hdr)
  assert.equal((await add({})).statusCode,400)
  assert.equal((await add({email:'ari@wrong.org',gmail_approved:true})).statusCode,400)
@@ -204,6 +198,51 @@ test('admin approvals are explicit, and technicians cannot assign or create work
  assert.equal((await add({gmail_approved:true})).statusCode,200)
  assert.equal((await add({email:'ari@example.org'})).statusCode,200)
  role='technician'
- for(const action of ['technician','ticket','update','domain'])assert.equal((await send(action,{},hdr)).statusCode,403)
+ for(const action of ['technician','ticket','update','domain','save-ticket','require-mfa'])assert.equal((await send(action,{},hdr)).statusCode,403)
  assert.equal(saved.length,2)
+})
+
+test('Desk admin edit preserves workspace and version; stale and nonadmin edits fail',async t=>{
+ const token='test.'+Buffer.from(JSON.stringify({aal:'aal1',amr:[{method:'password'}]})).toString('base64url')+'.test'
+ const headers={cookie:'__Host-bga='+token,'x-workspace-csrf':hash('workspace-csrf:'+token)}
+ const id='33333333-4444-4333-8444-555555555555'
+ const data={id,revision:2,subject:'Updated issue',customer:'Example',email:'',phone:'',customer_type:'IND',category:'HW – Hardware',priority:'P1 – Critical',mode:'On-site',billing:'Chargeable',technician:'',description:'Details',status:'In Progress',invoice:'',cost:0,note:'Changed',desk_details:{type:'Incident',due:'2027-02-01T12:00:00.000Z',source:'Phone',group:'',department:'',tags:'',impact:'Low',urgency:'High',resolution:'',tasks:[],watch:false}}
+ let role='admin',patches=0,seen=''
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+   const path=new URL(url).pathname
+   if(path==='/auth/v1/user')return Response.json({id:'user1',email_confirmed_at:'today'})
+   if(path.endsWith('/employee_profiles'))return Response.json([{active:true,role,full_name:'Desk user'}])
+   if(path.endsWith('/elloling_desk_policy'))return Response.json(true)
+   if(path.endsWith('/organizations'))return Response.json([{id:'team',active:true,desk_only:true}])
+   if(path.endsWith('/elloling_desk_status'))return Response.json({state:'trial'})
+   if(path.endsWith('/tickets')){
+    seen=url
+    if(init.method==='PATCH')patches++
+    return Response.json(patches&&init.method==='GET'?[]:[{id,number:'Example',assignment_id:null}])
+   }
+   throw Error('unexpected')
+ })
+ const save=()=>send('save-ticket',data,headers)
+ assert.equal((await save()).statusCode,200)
+ assert.match(seen,/organization_id=eq.team&revision=eq.2/)
+ assert.equal((await save()).statusCode,409)
+ role='technician'
+ assert.equal((await save()).statusCode,403)
+ assert.equal(patches,1)
+ assert.equal((await send('session',{}, {...headers,'x-desk-workspace':'another-team'})).statusCode,403)
+})
+test('Signup codes confirm email but never create a staff cookie',async t=>{
+ const email='fictional@example.org',requests=[]
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+   requests.push(new URL(url))
+   if(url.includes('/verify'))return Response.json({access_token:'temporary',user:{email,email_confirmed_at:'today'}})
+   return Response.json({})
+ })
+ const signup=await send('desk-register',{email,password:'OnlyForTest!1234'})
+ assert.equal(signup.statusCode,200)
+ assert.equal(requests[0].searchParams.get('redirect_to'),'https://local.test/desk/login')
+ const verified=await send('desk-confirm',{email,mode:'signup',code:'12345678'})
+ assert.equal(verified.statusCode,200)
+ assert.equal(verified.headers['Set-Cookie'],undefined)
+ assert.deepEqual(requests.map(u=>u.pathname),['/auth/v1/signup','/auth/v1/verify','/auth/v1/logout'])
 })
