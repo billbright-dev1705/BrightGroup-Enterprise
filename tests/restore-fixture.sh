@@ -3,7 +3,7 @@ set -euo pipefail
 # Never connect the synthetic restore test to production.
 test "${PGHOST:-}" != "" || test -n "${PGPORT:-}"
 createdb fixture_source
-psql -X -v ON_ERROR_STOP=1 -d fixture_source -f tests/desk-subscription.sql -f tests/staff-security.sql -f tests/desk-teams.sql -f tests/platform-activity.sql
+psql -X -v ON_ERROR_STOP=1 -d fixture_source -f tests/desk-subscription.sql -f tests/staff-security.sql -f tests/desk-teams.sql -f tests/platform-activity.sql -f tests/gateway.sql
 createdb fixture_restore
 pg_dump -Fc fixture_source | pg_restore --exit-on-error -d fixture_restore
 for database in fixture_source fixture_restore; do

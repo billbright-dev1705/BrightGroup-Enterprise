@@ -11,7 +11,7 @@ export function Access({desk=false,trial=false,children}:{desk?:boolean,trial?:b
    <section className="authPanel">
      {children}
      {trial&&<div className="trialNotice"><Clock3 aria-hidden="true"/><div><strong>7-day free trial</strong>
-       <small>{desk?'Desk Subscription locks after 7 days if unpaid. ₹399/month. Enterprise is exempt.':'Unpaid trial workspaces lock after 7 days. Billing Plus is ₹399/month.'}</small>
+       <small>{desk?'Desk Subscription locks after 7 days if unpaid. ₹499/month. Enterprise is exempt.':'Unpaid trial workspaces lock after 7 days. Billing Plus is ₹399/month.'}</small>
        {desk&&<a className="planContact" href="/brightdesk#pricing">Plans and Enterprise contact</a>}
      </div></div>}
    </section>

@@ -12,7 +12,7 @@ export {guides}
 const articles = Object.fromEntries(guides.map(g=>[g.slug,['articles/'+g.slug+'.html',g.title,g.description]])) as Record<typeof guides[number]['slug'],string[]>
 export const pages = {
   ...articles,
-  faq:['faq.html','Bright Billing and Desk FAQ','Learn how the seven-day trials, paid plans, receipts, staff logins and UPI verification work.'],
+  faq:['faq.html','Bright Billing and Desk FAQ','Learn how the seven-day trials, paid plans, receipts, staff logins and Razorpay checkout work.'],
   contact:['contact.html','Contact Elloling for sales and support','Contact Elloling by phone, email or WhatsApp to request a Bright Billing or Desk demo, arrange support or discuss Enterprise.'],
   privacy:['privacy.html','Elloling privacy notice','Learn how Elloling handles account, business, payment and enquiry data and how to make a privacy request.'],
   security:['security.html','Report a security incident to Elloling','How to report a security issue affecting Bright Billing or Bright Desk and how the team responds.'],
@@ -151,7 +151,7 @@ function Product({billing}:{billing:boolean}){
       <div><div className="label">{billing?<ReceiptText/>:<Headset/>} {billing?'Bright Billing POS':'Bright Desk'}</div>
       <h1>{billing?<>Keep the line<br/>moving.</>:<>Every ticket.<br/>One inbox.</>}</h1>
       <p>{billing?'POS billing software for Indian shops. Find products by name or SKU, track stock and print a non-GST receipt in one checkout.':'Log a request, assign a technician and track the repair to completion. Try changing a status in the sample queue.'}</p>
-      <div className="actions"><a className="btn" href={billing?'/billingsys/create':'/desk/login'}>{billing?'Start free trial':'Desk login'} <ArrowUpRight/></a>
+      <div className="actions"><a className="btn" href={billing?'/billingsys/create':'/desk/login'}>{billing?'Create account':'Desk login'} <ArrowUpRight/></a>
       {billing&&<a className="textLink" href="/pos">Open POS <ArrowUpRight/></a>}
       <a className="textLink" href={billing?'/admin/preview':'/desk/preview'}>{billing?'Try the demo':'Try the ticket demo'} <ArrowRight/></a></div></div>
       <div className="showcase">{billing?<Register/>:<Queue/>}</div>
@@ -167,50 +167,37 @@ function Product({billing}:{billing:boolean}){
   </>
 }
 function Pricing({billing=false}:{billing?:boolean}){
-  if(billing)return <section className="pricing" id="pricing"><div className="wrap">
-    <div><h2>Try Plus free for 7 days.</h2><p>Start with a verified email. No card required and no automatic renewal.</p><a href="/billingsys/create" className="btn lime">Start free trial <ArrowRight/></a></div>
-    <div><h3>₹399 a month</h3><p>Pay ₹1,794 for six months and save ₹600. That’s ₹299 per month. Pay by UPI in Settings after signup.</p><a className="textLink" href="/billingsys/email">Log in <ArrowUpRight/></a></div>
-  </div></section>
+  if(billing)return <><section className="pricing" id="pricing"><div className="wrap">
+    <div><h2>Bright Billing Plus</h2><p>Your first seven days are free. Sign up with a verified email or Google.</p><a href="/billingsys/create" className="btn lime">Create account <ArrowRight/></a></div>
+    <div><h3>₹399 a month</h3><p>Pay for one month at a time through Razorpay. No automatic renewal.</p><a className="textLink" href="#enterprise">Request an Enterprise sales call <ArrowRight/></a><a className="textLink" href="/billingsys/email">Log in <ArrowUpRight/></a></div>
+  </div></section><Enterprise billing/></>
   return <><section className="pricing choices deskPrice" id="pricing"><div className="wrap">
-    <div><h2>Desk Subscription</h2><h3>₹399 a month</h3>
+    <div><h2>Desk Subscription</h2><h3>₹499 a month</h3>
       <p>Your team gets 7 days free from the first workspace visit. Unpaid workspaces lock when the trial ends. Billing is sold separately.</p>
-      <a className="btn lime" href="/desk/login?create=1">Start free trial <ArrowUpRight/></a>
+      <a className="btn lime" href="/desk/login?create=1">Create account <ArrowUpRight/></a>
       <div><a className="textLink" href="/desk/login">Staff login <ArrowRight/></a></div></div>
     <div><h2>Desk Enterprise</h2><h3>Custom quote</h3>
       <p>Talk to us about your team, setup and pricing. Enterprise workspaces are exempt from the 7-day trial lock.</p>
-      <a href="#enterprise" className="btn lime enterpriseOpen">Explore Enterprise <ArrowRight/></a>
+      <a href="#enterprise" className="btn lime enterpriseOpen">Request a sales call <ArrowRight/></a>
       <a className="textLink" href="tel:+917305792178">7305792178 <ArrowUpRight/></a><br/>
       <a className="textLink" href="mailto:contact@elloling.com">contact@elloling.com <ArrowUpRight/></a></div>
   </div></section>
-  <section id="enterprise" className="enterpriseBlock"><div className="wrap enterpriseGrid">
-   <div><div className="label"><Headset size={20}/> BRIGHT DESK ENTERPRISE</div>
-    <h2>Plan your support desk with Elloling.</h2>
-    <p>Tell us how many people you support and where work gets stuck. We’ll discuss your workflow, team roles and setup before preparing a quote.</p>
-    <Enterprise/>
-    <small>For enquiries covering 1–9,000 people. For larger teams, call <a href="tel:+917305792178">7305792178</a>.</small>
-   </div>
-   <div className="enterpriseAgenda">
-    <h3>What we’ll cover</h3>
-    <div><Users/><div><strong>People and permissions</strong><p>Decide who assigns work, manages technicians and handles private notes.</p></div></div>
-    <div><TicketCheck/><div><strong>Ticket priorities</strong><p>Agree on how to flag urgent requests and track work that’s waiting on a customer.</p></div></div>
-    <div><ListChecks/><div><strong>Rollout and pricing</strong><p>Review your first team, onboarding needs and a separate Desk quote. Enterprise has no seven-day trial lock.</p></div></div>
-   </div>
-  </div></section></>
+  <Enterprise/></>
 }
 function PlanChoice(){
   return <section className="pricing choices" id="pricing"><div className="wrap">
-    <div><h2>Bright Billing Plus</h2><h3>₹399 a month</h3><p>Start with a 7-day trial. Pay ₹1,794 for six months and save ₹600.</p><a className="textLink" href="/brightbilling#pricing">Billing plans <ArrowRight/></a></div>
-    <div><h2>Bright Desk</h2><h3>₹399 a month</h3><p>Subscription includes a 7-day trial. For Enterprise, contact Elloling for pricing and setup.</p><a className="textLink" href="/brightdesk#pricing">Compare Desk plans <ArrowRight/></a></div>
+    <div><h2>Bright Billing Plus</h2><h3>₹399 a month</h3><p>Start with a 7-day trial. Pay for one month at a time through Razorpay. No automatic renewal.</p><a className="textLink" href="/brightbilling#pricing">Billing plans <ArrowRight/></a></div>
+    <div><h2>Bright Desk</h2><h3>₹499 a month</h3><p>Subscription includes a 7-day trial. For Enterprise, contact Elloling for pricing and setup.</p><a className="textLink" href="/brightdesk#pricing">Compare Desk plans <ArrowRight/></a></div>
   </div></section>
 }
 
 function Help(){
   return <article className="wrap block policy"><h1>Workspace help</h1><h2>Account access</h2>
-  <p>Create a Bright Billing account with a verified email or Google. For Desk, sign in with Google or an email link and your authenticator. Company administrators can create a workspace. Technicians need an invitation. <a href="/brightdesk#pricing">Desk Subscription</a> costs ₹399 monthly. Its 7-day trial starts on the team's first visit and locks if unpaid. Enterprise is exempt. Call <a href="tel:+917305792178">7305792178</a> or email <a href="mailto:contact@elloling.com">contact@elloling.com</a> for setup or renewal. Administrators need an authenticator app to sign in. Never share your password, UPI PIN, card details or verification codes with support.</p>
+  <p>Create a Bright Billing account with a verified email or Google. For Desk, sign in with Google or an email link and your authenticator. Company administrators can create a workspace. Technicians need an invitation. <a href="/brightdesk#pricing">Desk Subscription</a> costs ₹499 monthly. Its 7-day trial starts on the team's first visit and locks if unpaid. Enterprise is exempt. Call <a href="tel:+917305792178">7305792178</a> or email <a href="mailto:contact@elloling.com">contact@elloling.com</a> for setup or renewal. Administrators need an authenticator app to sign in. Never share your password, UPI PIN, card details or verification codes with support.</p>
   <a className="textLink" href={login}>Staff login <ArrowRight/></a>
   <h2 id="privacy">Privacy</h2><p>We use Vercel Web Analytics for page visits. Managed accounts use Supabase Auth. Elloling records account creation and sign-in activity for administration. Public samples run in your browser. Use fictional information only. Merchant sign-in uses Supabase Auth with email verification or Google. Temporary address digests limit sign-in and signup attempts. Shop owners control their catalogue, customer records and receipts. The admin preview uses temporary sample data. Staff accounts, service tickets, sales records and security events are processed using Supabase and Vercel to operate the workspace. Authorized staff in your organization can access shared records. Keep medical details and payment credentials out of tickets and receipts.</p>
   <p>For access, correction, deletion, withdrawal of consent or a suspicious message, contact your administrator or <a href={'mailto:'+email}>{email}</a>. Include only your organization and reference number. Records needed for accounting or security may have to be retained.</p>
-  <h2 id="terms">Pilot terms, cancellations and refunds</h2><p>Technician access is invitation-only. Merchant accounts are separate from staff access. Use this pilot with test data while your organization verifies its workflow. A sample receipt is not proof of payment or a tax invoice. Online payments are disabled. Recording a payment or return does not move funds. For a retail refund or cancellation, contact the shop that issued your receipt. For workspace access or cancellation requests, contact Elloling before transferring any funds.</p></article>
+  <h2 id="terms">Pilot terms, cancellations and refunds</h2><p>Technician access is invitation-only. Merchant accounts are separate from staff access. Use this pilot with test data while your organization verifies its workflow. A sample receipt is not proof of payment or a tax invoice. Recording a retail payment or return does not move funds. For a retail refund or cancellation, contact the shop that issued your receipt. Subscription payments through Razorpay cover one month without automatic renewal. For subscription cancellations, refund requests or access issues, email contact@elloling.com with your workspace and payment ID. Never share a PIN or card number.</p></article>
 }
 export function Page({page}:{page:PageId}){
   const article=guides.find(g=>g.slug===page)

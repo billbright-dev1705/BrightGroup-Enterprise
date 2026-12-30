@@ -10,7 +10,7 @@ export const guides = [
       'If most customers walk in, try Bright Billing at the counter. Search by name or SKU, change the quantity, apply a discount and record how the customer paid. You can do that without building an online storefront.'],
       ['Run the same sale in both demos','Use two ₹90 notebooks and one ₹120 tote. A ₹30 discount brings the ₹300 basket to ₹270 before any additional charges. Ask a second staff member to change the quantity, undo the change and find the final total. Watch where they hesitate.',
       'Now ask for a receipt and look up the order. Bright Billing makes non-GST receipts. If a GST tax invoice, an ecommerce checkout or a particular payment integration is essential, verify that requirement before changing systems.'],
-      ['Price the whole counter','Bright Billing Plus costs ₹399 for one month. Six monthly payments would total ₹2,394. The six-month option costs ₹1,794 upfront, a saving of ₹600. Try it for seven days before committing.',
+      ['Price the whole counter','Bright Billing Plus costs ₹399 for one month. Renew from your account through Razorpay only when you need another month.',
       'For each option, include the plan, extra locations, compatible equipment and any payment processing costs in your comparison. Keep your existing records accessible while you test a small sample of products.']
     ],
     checklist:['List the channels where orders arrive.','Check the receipt format your shop needs.','Ring up the same basket in each demo.','Compare six months of plan and equipment costs.']

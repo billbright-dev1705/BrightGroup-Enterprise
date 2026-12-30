@@ -43,9 +43,9 @@ export async function marketing(pages,guides){
     const data=[publisher]
     if(key==='home')data.push({'@type':'WebSite',name:'Elloling',url,publisher})
     if(key==='billing')data.push({'@type':'SoftwareApplication',name:'Bright Billing',url,applicationCategory:'BusinessApplication',
-      operatingSystem:'Web browser',description,publisher,offers:[{name:'Plus monthly',price:'399'},{name:'Plus six months',price:'1794'}].map(item=>({
+      operatingSystem:'Web browser',description,publisher,offers:[{name:'Plus monthly',price:'399'}].map(item=>({
         '@type':'Offer',...item,priceCurrency:'INR',url:url+'#pricing'}))})
-    if(key==='desk')data.push({'@type':'SoftwareApplication',name:'Bright Desk',url,applicationCategory:'BusinessApplication',operatingSystem:'Web browser',description,publisher,offers:{'@type':'Offer',name:'Desk Subscription monthly',price:'399',priceCurrency:'INR',url:url+'#pricing'}})
+    if(key==='desk')data.push({'@type':'SoftwareApplication',name:'Bright Desk',url,applicationCategory:'BusinessApplication',operatingSystem:'Web browser',description,publisher,offers:{'@type':'Offer',name:'Desk Subscription monthly',price:'499',priceCurrency:'INR',url:url+'#pricing'}})
     if(key==='contact')data.push({'@type':'ContactPage',url,mainEntity:{...publisher,email:'contact@elloling.com',telephone:'+917305792178'}})
     if(key==='blog')data.push({'@type':'Blog',url,name:'The Elloling blog',publisher,blogPost:guides.map(g=>({'@type':'BlogPosting',url:origin+paths.get(g.slug),headline:g.title}))})
     if(guide){

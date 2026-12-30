@@ -374,3 +374,28 @@ body:has(.enterpriseDialog[open]){overflow:hidden}
 @media(max-width:800px){.serviceGuide,.enterpriseGrid{grid-template-columns:1fr;gap:18px}.enterpriseGrid{gap:34px}.enterpriseBlock .enterpriseOpen{font-size:15px;gap:8px}.enterpriseAgenda>div{gap:11px}}
 @container(max-width:420px){.queue .screenTop{font-size:14px;height:50px}.queue .screenTop span,.ticket small,.queueEnd{font-size:12px}.ticket strong{font-size:14px}.ticket .status{font-size:12px;min-height:38px;max-width:45%}.ticket,.queueEnd{padding-block:15px}}
 .enterpriseBlock .btn.enterpriseOpen:hover{color:white;background:#4b41a4}
+
+.callback{background:linear-gradient(154deg,#fff 8%,#e7fbf7 87%);color:#08294c;scroll-margin-top:78px;padding:clamp(46px,7vw,98px) 0}
+.callback .callbackGrid{display:grid;grid-template-columns:1fr 1.14fr;gap:clamp(30px,5vw,84px);align-items:center}
+.callback .salesIntro strong{font-size:15px;color:#086c66}
+.callback .salesIntro h2{font-size:clamp(34px,3.7vw,56px);line-height:1.05;letter-spacing:-.045em;margin:18px 0 22px}
+.callback p,.callback li{line-height:1.55;font-size:17px;color:#34465d}
+.callback ul{list-style:none;padding:0;margin:28px 0}
+.callback li,.callback .salesIntro a,.callback .salesConsent{display:flex;align-items:flex-start;gap:11px;margin:14px 0}
+.callback li svg{color:#006b66;background:#cff4eb;border-radius:50%;padding:3px;flex:none;margin-top:3px}
+.callback a{color:#1256b3;text-decoration:underline;text-underline-offset:3px}
+.callback .salesIntro a{align-items:center;font-weight:600;width:fit-content}
+.callbackCard{background:white;border-radius:20px;padding:clamp(20px,3vw,42px);box-shadow:0 14px 52px #14354d16,0 2px 7px #14354d13;min-width:0}
+.callbackCard h3{font-size:26px;line-height:1.18;letter-spacing:-.03em;margin:0 0 10px}
+.callbackCard p{font-size:15px;margin:0 0 20px}
+.salesFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.callback label{display:block;margin:0;font-size:14px;font-weight:600;line-height:1.45;color:#233b56}
+.callback .salesFields input{display:block;width:100%;min-width:0;margin:5px 0 0;border:1px solid #99a9b8;border-radius:7px;background:white;color:#132b49;padding:11px 10px;font:inherit;font-weight:400;font-size:16px;min-height:46px}
+.callback .salesConsent{font-weight:400;margin:22px 0}
+.callback .salesConsent input{width:17px;height:17px;margin:2px 0 0;flex:none}
+.callback button{display:flex;align-items:center;justify-content:center;gap:10px;background:#095edb;color:white;border:0;border-radius:32px;font:inherit;font-weight:700;min-height:54px;width:100%;cursor:pointer}
+.callback button:hover{background:#064dae}
+.callback :focus-visible{outline:3px solid #1280ed;outline-offset:2px}
+.callback [role=alert]{color:#a12634}
+@media(max-width:930px){.callback .callbackGrid{grid-template-columns:minmax(0,1fr);max-width:650px}}
+@media(max-width:540px){.salesFields{grid-template-columns:minmax(0,1fr)}}

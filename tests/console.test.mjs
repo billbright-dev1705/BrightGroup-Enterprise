@@ -34,7 +34,7 @@ test('private sessions use independent CSRF tokens',()=>{
  const req={body:{action:'session'},headers}
  const merchant=protect(req,'fixture'),owner=protect(req,'fixture',true)
  assert.notEqual(owner,merchant)
- req.body.action='approve'
+ req.body.action='register'
  headers['x-billing-csrf']=merchant
  assert.throws(()=>protect(req,'fixture',true),{status:403})
  headers['x-billing-csrf']=owner
