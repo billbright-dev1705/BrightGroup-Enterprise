@@ -2,6 +2,7 @@ import {consoleOrigin,ownerAddress,entryFor,correctEntry,consoleRequest} from '.
 import {widget,verifyBot} from '../lib/bot.mjs'
 import {validate} from '../lib/contracts.mjs'
 import {randomUUID,createHash,randomBytes} from 'node:crypto'
+import {checkout} from '../lib/razorpay.mjs'
 import {planRequest,protect,combine} from '../lib/plans.mjs'
 import {initial,sampleStore,apply,InputError} from '../lib/retail.mjs'
 
@@ -225,21 +226,16 @@ export async function managed(c,req,res,call,auth=authRequest,event={},privatePa
  if(member.kind!=='operator'&&(!user.email_confirmed_at||!user.email))deny()
  event.actor=user.id
  throttle('member:'+user.id,600)
- if(member.kind==='merchant'&&(action==='submit'||action==='open'))await limit('billing:'+action,user.id)
- if(['approve','reject'].includes(action))event.target=req.body.id
+ if(member.kind==='merchant'&&action==='checkout')await limit('billing:'+action,user.id)
  if(member.kind==='operator'&&(!ownerCheck(user.email)||!user.email_confirmed_at||!user.email||!await eligible(user.email.toLowerCase())))unauthorized()
  const operator=member.kind==='operator'?requireOperator(user,stored):null
  if(operator&&(!Number.isFinite(operator.iat)||Date.now()/1000-operator.iat>=900))deny()
- const plans=(op)=>planRequest(call,hash('access:'+stored),op,req.body)
+ const plans=(op)=>planRequest(call,hash('access:'+stored),op)
  if(action==='session')return {serverTime:Date.now(),...(operator?{expiresAt:Math.min(operator.exp,operator.iat+900)*1000}:{}),kind:member.kind,...(member.kind==='merchant'?{plan:await plans('plan')} : {}),...(member.kind==='operator'?{}:{email:user.email,name:typeof user.user_metadata?.full_name==='string'?user.user_metadata.full_name.slice(0,80):''})}
  if(member.kind==='operator'){
    const key_hash=hash('access:'+stored)
    const activity=await call('activity',{key_hash,auth_session:operator.session_id})
    if(!activity?.teams||!activity?.catalog)deny()
-   if(['approve','reject'].includes(action)){
-     const payments=await plans(action)
-     return {...combine(await call('desk',{key_hash}),payments),activity}
-   }
    if(action==='overview'){
      const [desk,queue]=await Promise.all([call('desk',{key_hash:hash('access:'+stored)}),plans('review')])
      return {...combine(desk,queue),activity}
@@ -254,7 +250,8 @@ export async function managed(c,req,res,call,auth=authRequest,event={},privatePa
    if(!registered)fail(503,'The account needs review before use.')
    return {created:true}
  }
- if(member.kind==='merchant'&&['open','submit','cancel','plan'].includes(action))return plans(action)
+ if(member.kind==='merchant'&&action==='plan')return plans('plan')
+ if(member.kind==='merchant'&&action==='checkout')return checkout(call,'billing',user.id,user.id)
  if(!['merchant','test'].includes(member.kind)||!['read','write'].includes(action))fail(403,'Permission denied.')
  if(member.kind==='merchant'&&(await plans('access')).active!==true)fail(402,'Choose Plus to continue.')
  const owner={p_owner:'user_BGEMAIL'+member.uid.replaceAll('-',''),p_phone:hash('managed:'+member.uid)}

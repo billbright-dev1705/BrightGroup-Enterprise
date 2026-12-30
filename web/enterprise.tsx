@@ -1,64 +1,59 @@
-import {useEffect,useRef,useState,type FormEvent} from 'react'
-import {ArrowUpRight,ArrowRight,X,CircleCheck,Users} from 'lucide-react'
+import {useState,type FormEvent} from 'react'
+import {ArrowRight,Check,CircleCheck,Phone} from 'lucide-react'
 
-export function Enterprise(){
- const dialog=useRef<HTMLDialogElement>(null)
- const [status,set]=useState<'idle'|'busy'|'sent'|'invalid'|'limit'|'error'>('idle')
- const [online,ready]=useState(false)
- useEffect(()=>{ready(!!document.querySelector('meta[name="enterprise-relay"]'))},[])
+export function Enterprise({billing=false}:{billing?:boolean}){
+ const product=billing?'Bright Billing':'Bright Desk'
+ const [status,set]=useState('idle')
  const busy=status==='busy'
  async function submit(event:FormEvent<HTMLFormElement>){
    event.preventDefault()
    if(busy)return
-   const form=event.currentTarget
-   const data=new FormData(form)
-   const body={name:String(data.get('name')).trim(),phone:String(data.get('phone')).trim(),
-    email:String(data.get('email')).trim(),people:Number(data.get('people')),website:data.get('website'),consent:data.has('consent')}
-   if(!/^[\p{L}\p{M} .’'-]{2,100}$/u.test(body.name)||!/^\+?\d{7,15}$/.test(body.phone.replace(/[ ()-]/g,''))){
-     set('invalid');return
-   }
-   if(!online){
-     const lines=['I would like a Bright Desk Enterprise quote.','','Full name • '+body.name,'Company email • '+body.email,
-       'Phone • '+body.phone,'Team size • '+body.people,'','Please contact me about this enquiry.']
-     set('idle')
-     location.href='mailto:contact@elloling.com?subject=Bright%20Desk%20Enterprise%20enquiry&body='+encodeURIComponent(lines.join('\r\n'))
-     return
-   }
+   const form=event.currentTarget, fields=new FormData(form)
+   const value=(k:string)=>String(fields.get(k)||'').trim()
+   const body={name:value('first')+' '+value('last'),company:value('company'),job:value('job'),
+    region:value('region'),product,email:value('email'),phone:value('phone'),
+    people:Number(value('people')),website:value('website'),consent:fields.has('consent')}
    set('busy')
    try{
      const response=await fetch('/api/enquiry',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},
-       body:JSON.stringify(body),signal:AbortSignal.timeout(12000)})
-     if(response.ok&&(await response.json()).ok===true){form.reset();set('sent')}
+       body:JSON.stringify(body),signal:AbortSignal.timeout(22000)})
+     const data=await response.json()
+     if(response.ok&&data.ok===true){form.reset();set(data.confirmed?'sent':'received')}
      else set(response.status===400?'invalid':response.status===429?'limit':'error')
    }catch{set('error')}
  }
- return <>
-  <button type="button" aria-haspopup="dialog" className="btn lime enterpriseOpen" onClick={()=>dialog.current?.showModal()}>
-    Enquire about Enterprise <ArrowUpRight/>
-  </button>
-  <dialog ref={dialog} aria-labelledby="enterprise-heading" className="enterpriseDialog"
-    onClose={()=>{if(status==='sent')set('idle')}}>
-   <button type="button" aria-label="Close enquiry" className="closeEnquiry" onClick={()=>dialog.current?.close()}><X size={20}/></button>
-   <div className="enterpriseLabel"><Users size={18}/> Bright Desk Enterprise</div>
-   <h2 id="enterprise-heading">{status==='sent'?'Enquiry received':'Tell us about your team'}</h2>
-   {status==='sent'?<div role="status"><p><CircleCheck size={19}/> Thank you. Elloling will contact you about setup and pricing.</p>
-     <button className="btn" onClick={()=>dialog.current?.close()}>Done</button></div>:
-    <form method="post" onSubmit={submit}>
-     <p>We’ll use these details to discuss your requirements and prepare a quote.</p>
-     <label>Full name<input name="name" autoComplete="name" required minLength={2} maxLength={100} placeholder="Your name"/></label>
-     <label>Company email<input name="email" type="email" autoComplete="email" required maxLength={254} placeholder="you@company.com"/></label>
-     <div className="teamFields">
-      <label>Contact number<input name="phone" type="tel" autoComplete="tel" required minLength={7} maxLength={24} placeholder="+91 98765 43210"/></label>
-      <label>People in your team<input name="people" type="number" inputMode="numeric" min={1} max={9000} required step={1} placeholder="1 to 9,000"/></label>
-     </div>
-     <input type="text" hidden aria-hidden="true" tabIndex={-1} name="website" autoComplete="off"/>
-     <label className="agreeEnquiry"><input type="checkbox" name="consent" required/><span>I agree to Elloling contacting me about this enquiry. <a href="/privacy" target="_blank" rel="noopener">Privacy notice</a></span></label>
-     {status==='invalid'&&<p role="alert">Check your name, company email, phone number (7–15 digits) and team size (1–9,000).</p>}
-     {status==='limit'&&<p role="alert">Too many attempts. Please wait a few minutes or call 7305792178.</p>}
-     {status==='error'&&<p role="alert">We couldn’t confirm delivery. Call <a href="tel:+917305792178">7305792178</a> or email <a href="mailto:contact@elloling.com">contact@elloling.com</a>.</p>}
-     {!online&&<p className="enquiryHint">Your email app will open with a draft for contact@elloling.com. Review it and press Send there.</p>}
-     <button className="btn" disabled={busy}>{busy?'Sending…':online?'Send enquiry':'Open email draft'}<ArrowRight size={18}/></button>
-    </form>}
-  </dialog>
- </>
+ const benefits=billing?['Plan your stores, registers and staff access','Walk through inventory, checkout and receipts','Discuss training and rollout costs']:
+ ['Set priorities and route tickets to technicians','Choose who can see customer information','Discuss onboarding, team size and pricing']
+ return <section id="enterprise" className="callback"><div className="wrap callbackGrid">
+  <div className="salesIntro"><strong>{product} Enterprise</strong>
+   <h2>Speak with a customer relations officer.</h2>
+   <p>Tell us about your business. Our sales team will call you during business hours to discuss your setup and a custom quote.</p>
+   <ul>{benefits.map(line=><li key={line}><Check size={20}/>{line}</li>)}</ul>
+   <a href="tel:+917305792178"><Phone size={17}/> +91 73057 92178</a>
+   <a href="mailto:contact@elloling.com">contact@elloling.com</a>
+  </div>
+  <div className="callbackCard">
+  {['sent','received'].includes(status)?<div role="status"><CircleCheck size={36}/><h3>We received your request.</h3>
+   <p>Our agent will call you during business hours.</p><p>{status==='sent'?'Check your inbox for a confirmation email.':'Email confirmation is unavailable. You don’t need to submit again.'}</p></div>:
+  <form onSubmit={submit} method="post">
+   <h3>Request a sales call</h3><p>For {product} Enterprise teams of up to 9,000 people.</p>
+   <div className="salesFields">
+    <label>First name<input name="first" autoComplete="given-name" maxLength={49} required/></label>
+    <label>Last name<input name="last" autoComplete="family-name" maxLength={49} required/></label>
+    <label>Job title<input name="job" autoComplete="organization-title" maxLength={80} required/></label>
+    <label>Company<input name="company" autoComplete="organization" maxLength={120} required/></label>
+    <label>Team size<input name="people" type="number" min="1" max="9000" placeholder="1–9,000" required/></label>
+    <label>Country or region<input name="region" autoComplete="country-name" defaultValue="India" maxLength={65} required/></label>
+    <label>Company email<input type="email" name="email" autoComplete="email" required maxLength={254}/></label>
+    <label>Phone number<input type="tel" name="phone" autoComplete="tel" placeholder="+91 00000 00000" maxLength={24} required/></label>
+   </div>
+   <input hidden tabIndex={-1} name="website" autoComplete="off"/>
+   <label className="salesConsent"><input required type="checkbox" name="consent"/><span>I agree to a call and email from Elloling about this request. <a href="/privacy" target="_blank" rel="noopener">Privacy notice</a></span></label>
+   {status==='invalid'&&<p role="alert">Check both names, company details, phone number and team size.</p>}
+   {status==='limit'&&<p role="alert">Please wait a few minutes before trying again.</p>}
+   {status==='error'&&<p role="alert">We couldn’t confirm delivery. Call +91 73057 92178 for assistance.</p>}
+   <button type="submit" disabled={busy}>{busy?'Sending…':'Request a call'} <ArrowRight size={18}/></button>
+  </form>}
+  </div>
+ </div></section>
 }

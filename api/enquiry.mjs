@@ -1,7 +1,10 @@
+import {confirmCallback} from '../lib/sales-mail.mjs'
 import {z} from 'zod'
 import {clientIP,throttle} from '../lib/security.mjs'
 
+const detail=max=>z.string().trim().min(1).max(max).regex(/^[^<>\p{Cc}]+$/u)
 const enquiry=z.strictObject({
+ company:detail(120),job:detail(80),region:detail(65),product:z.enum(['Bright Billing','Bright Desk']),
  name:z.string().trim().min(2).max(100).regex(/^[\p{L}\p{M} .’'-]+$/u),
  phone:z.string().trim().max(24).regex(/^\+?[0-9 ()-]+$/).transform(v=>v.replace(/[ ()-]/g,'')).pipe(z.string().regex(/^\+?\d{7,15}$/)),
  email:z.email().max(254),
@@ -23,17 +26,19 @@ export default async function handler(req,res){
  if(!parsed.success)return reply(400)
  const form=process.env.ENTERPRISE_FORMSPREE_ID?.trim()
  if(!form||!/^\w{6,32}$/.test(form))return reply(503)
- const {name,phone,email,people}=parsed.data
+ const {name,phone,email,people,company,job,region,product}=parsed.data
  try{
    throttle('desk-enquiry:'+clientIP(req),5)
    throttle('desk-contact:'+email.toLowerCase(),2)
    const result=await fetch('https://formspree.io/f/'+form,{
     method:'POST',headers:{Accept:'application/json','Content-Type':'application/json'},
-    body:JSON.stringify({name,phone,email,people,product:'Bright Desk Enterprise',consent:'Reply to this enquiry'}),
+    body:JSON.stringify({name,phone,email,people,company,job,region,product:product+' Enterprise',consent:'Request a sales callback and confirmation email'}),
     redirect:'error',signal:AbortSignal.timeout(8000)
    })
    if(!result.ok)return reply(result.status===429?429:502)
    const data=await result.json()
-   return reply(data.ok===true?200:502)
+   if(data.ok!==true)return reply(502)
+   const confirmed=await confirmCallback(email,product)
+   return res.status(200).json({ok:true,confirmed})
  }catch(e){return reply(e?.status===429?429:503)}
 }

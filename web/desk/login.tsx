@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client'
 import {ArrowRight} from 'lucide-react'
 import {Access,Password} from '../access'
 
-type Session={url?:string,setup?:boolean,domain?:string,invitations?:{id:string,name:string}[],deskState?:string,desk?:boolean,mfa?:boolean,factor?:string,secret?:string,restart?:boolean}
+type Session={role?:string,checkout?:boolean,url?:string,setup?:boolean,domain?:string,invitations?:{id:string,name:string}[],deskState?:string,desk?:boolean,mfa?:boolean,factor?:string,secret?:string,restart?:boolean}
 // The existing same-origin staff client owns the CSRF token and handles cookies.
 declare function request(action:string,data?:Record<string,string>):Promise<Session>
 
@@ -35,7 +35,7 @@ function Login(){
  }
  useEffect(()=>{
    const params=new URLSearchParams(location.search),code=params.get('code')
-   if(code||params.has('error'))history.replaceState(null,'','/desk/login')
+   if(code||params.has('error')||params.has('razorpay_payment_link_id'))history.replaceState(null,'','/desk/login')
    if(params.has('error'))warn('Sign-in was cancelled or expired. Please try again.')
    ;(code?request('desk-exchange',{code}):request('session')).then(display).catch(e=>{
      if(code)return warn('Use the newest link in the browser you started from, or request another link.')
@@ -90,14 +90,20 @@ function Login(){
     <p>{step.domain==='gmail.com'?'Verify your company domain in Settings. Until then, only individually approved Gmail technicians can join.':'Your team will use @'+step.domain+'. You can also approve individual Gmail addresses.'}</p>
     <label>Company name<input name="company" autoComplete="organization" maxLength={100} minLength={2} required/></label>
     <label className="deskConsent"><input type="checkbox" name="consent" value="yes" required/><span>I can manage this workspace and accept the <a href="/help.html#terms" target="_blank">terms</a> and <a href="/privacy" target="_blank">privacy notice</a>.</span></label>
-    <button className="primary" disabled={busy}>Start 7-day trial <ArrowRight size={17}/></button>
+    <button className="primary" disabled={busy}>Create workspace <ArrowRight size={17}/></button>
    </form>:<button className="link" disabled={busy} onClick={()=>setCreate(true)}>Company admin? Create a workspace</button>}
    {error&&<div role="alert">{error}</div>}
    <div className="authSwitch"><button className="link" disabled={busy} onClick={cancel}>Use a different email</button></div>
  </Access>
  if(step.deskState==='locked')return <Access desk>
    <h1>Bright Desk is locked</h1>
-   <p>Your team’s trial or subscription has ended. Contact Elloling to renew Desk Subscription for ₹399 per month. Once your payment is verified, your team can return to the same workspace.</p>
+   <p>Your trial or subscription has ended. Bright Desk costs ₹499 for one month. Your existing tickets stay in the same workspace.</p>
+   {step.role!=='admin'?<p>Ask your workspace administrator to renew.</p>:step.checkout?
+    <button className="primary" disabled={busy} onClick={async()=>{
+     wait(true);warn('')
+     try{const result=await request('desk-checkout');if(!result.url)throw Error();location.assign(result.url)}
+     catch{warn('Checkout is unavailable. Please try again shortly.')}finally{wait(false)}
+    }}>Pay ₹499 with Razorpay</button>:<p>Online payments are temporarily paused. Contact Elloling for help with access.</p>}
    <div className="contactDesk"><a href="mailto:contact@elloling.com?subject=Bright%20Desk%20renewal">contact@elloling.com</a>
      <a href="tel:+917305792178">7305792178</a></div>
    <button className="primary" onClick={()=>location.reload()}>Check access again</button>

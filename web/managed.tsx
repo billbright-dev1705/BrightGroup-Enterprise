@@ -25,6 +25,7 @@ function signedIn(){
 }
 const code=owner||location.pathname===emailUrl?params.get('code'):null
 const failed=(owner||merchantLogin)&&(location.hash.includes('access_token=')||location.hash.includes('error=')||params.has('error'))
+if(!owner&&!merchantLogin&&params.has('razorpay_payment_link_id'))history.replaceState(null,'',location.pathname)
 if((owner||merchantLogin)&&(location.search||location.hash))history.replaceState(null,'',location.pathname+(params.get('next')==='pos'?'?next=pos':''))
 const errorText=(e:unknown)=>e instanceof Error?e.message:'Please try again.'
 let csrf=''
@@ -110,7 +111,7 @@ function Email(){
  </Access>
  return <Access trial={!owner&&!sent&&!signup}>{owner&&<div className="deskSecure"><ShieldCheck/>Private access</div>}
   <h1>{sent?'Check your inbox':owner?'Platform admin':signup?'Create your account':params.get('next')==='pos'?'Log in to POS':'Log in to Bright Billing'}</h1>
-  <p>{owner?(sent?'Open the sign-in link in this browser, then use your authenticator.':'Request a one-time link and open it in this browser within 15 minutes. Have your authenticator ready.'):sent?'Open the verification link in the same browser to finish signing up. If you already have an account, log in instead.':signup?'Start your 7-day free trial. Plus is ₹399 monthly or ₹1,794 for six months. No automatic charges. Unpaid trials lock after 7 days and are deleted 10 days later unless a payment is under review.':params.get('next')==='pos'?'Use your Bright Billing account to open the register.':'Access your products, orders and sales.'}</p>
+  <p>{owner?(sent?'Open the sign-in link in this browser, then use your authenticator.':'Request a one-time link and open it in this browser within 15 minutes. Have your authenticator ready.'):sent?'Open the verification link in the same browser to finish signing up. If you already have an account, log in instead.':signup?'Your first seven days are free. Plus is ₹399 per month. No automatic charges. Unpaid trials lock after 7 days and are deleted 10 days later unless a payment is under review.':params.get('next')==='pos'?'Use your Bright Billing account to open the register.':'Access your products, orders and sales.'}</p>
   {!sent&&<div data-security-check="billing"/>}
   {google&&!sent&&<><button className="googleAuth" disabled={busy} onClick={openGoogle}>
     <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.09Z"/><path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.16v2.84A11 11 0 0 0 12 23Z"/><path fill="#fbbc05" d="M5.84 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.16a11 11 0 0 0 0 9.9Z"/><path fill="#ea4335" d="M12 5.36c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.54 10.54 0 0 0 12 1a11 11 0 0 0-9.84 6.05l3.68 2.84C6.71 7.29 9.14 5.36 12 5.36Z"/></svg>

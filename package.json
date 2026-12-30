@@ -12,7 +12,6 @@
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "zod": "4.6.7",
-    "qrcode-generator": "1.4.4",
     "lucide-react": "1.45.0"
   },
   "devDependencies": {

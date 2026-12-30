@@ -13,7 +13,7 @@ const sectors=[...new Set([...industries.map(([n])=>n),'Software & Internet','IT
 export function Intro({desk,signup}:{desk:boolean,signup:boolean}){
  const points=desk?['See overdue and urgent issues first','Assign work and track every resolution','Review the status of each repair']:['Look up products and check stock','Take payments and issue receipts','Track daily sales across your stores']
  return <div className="entryIntro"><a href={desk?'/brightdesk':'/brightbilling'}><img width="34" height="34" alt="Elloling" src="/assets/elloling-el.svg"/>{productName(desk)}</a>
- <h2>{signup?'Start your seven-day trial':desk?'Every issue in one place.':'Your shop at a glance.'}</h2>
+ <h2>{signup?'Set up your workspace':desk?'Every issue in one place.':'Your shop at a glance.'}</h2>
  {points.map(x=><p key={x}><CheckCircle2 size={17}/>{x}</p>)}
  <div className="miniDesk"><b>{desk?'Service overview':'Sales overview'}</b><small>Sample workspace</small>
  {(desk?['Printer offline','Install new workstation','Update completed']:['Order #1027','Order #1026','Order #1025']).map((name,i)=><div key={name}><i/>{name}<em>{(desk?['Urgent','Open','Resolved']:['Pending','Paid','Paid'])[i]}</em></div>)}</div>
@@ -60,13 +60,13 @@ export function Setup({api,desk,email,done,start,profile}:{api:API,desk:boolean,
  <strong>{productName(desk)} · {step} of 2</strong><h1>{step===1?'Set up your workspace':'Tell us about your team'}</h1>
  <p>{email}</p>
  <div hidden={step!==1}><div className="pair">{([['first','First name'],['last','Last name'],['company','Company name'],['phone','Phone (optional)']] as const).map(([key,label])=><label key={key}>{label}<input name={key} defaultValue={profile?.[key]} type={key==='phone'?'tel':'text'} pattern={key==='phone'?'[ +()0-9\\-]{0,24}':undefined} maxLength={key==='phone'?24:100} required={key!=='phone'}/></label>)}</div>
- {start&&<p>Finishing setup starts a 7-day trial. The monthly plan costs ₹399. Unpaid trials lock after seven days. {desk?'Enterprise is exempt.':'Eligible accounts are deleted ten days later unless payment is under review.'}</p>}</div>
+ {start&&<p>Finishing setup starts a 7-day trial. The monthly plan costs {desk?'₹499':'₹399'}. Unpaid trials lock after seven days. {desk?'Enterprise is exempt.':'Eligible accounts are deleted ten days later unless payment is under review.'}</p>}</div>
  <fieldset disabled={step!==2} hidden={step!==2}><legend>What will you use {productName(desk)} for?</legend>
  <div className="choices">{options.map(x=><label key={x}><input type="checkbox" name="focus" value={x} defaultChecked={profile?.focus.includes(x)}/>{x}</label>)}</div>
  <h3>How many employees do you have?</h3>
  <div className="sizes">{['1–50','51–250','251–500','501–1000','1001–5000','5000+'].map(x=><label key={x}><input required type="radio" name="size" value={x} defaultChecked={profile?.size===x}/>{x}</label>)}</div>
  <label>Which industry do you work in?<select name="industry" defaultValue={profile?.industry||''} required><option value="">Select industry</option>{sectors.map(x=><option key={x}>{x}</option>)}</select></label></fieldset>
- <p role="alert">{error}</p><div className="line">{step===2&&<button type="button" onClick={()=>next(1)}>Back</button>}<button className="solid" disabled={busy}>{step===1?'Continue':start?'Start free trial':'Save workspace'} <ArrowRight size={16}/></button></div></form></main>
+ <p role="alert">{error}</p><div className="line">{step===2&&<button type="button" onClick={()=>next(1)}>Back</button>}<button className="solid" disabled={busy}>{step===1?'Continue':start?'Create workspace':'Save workspace'} <ArrowRight size={16}/></button></div></form></main>
 }
 export function Portal({api,Check}:CheckProps){
  const site=new URLSearchParams(location.search).get('site')
@@ -145,22 +145,10 @@ function Editor({agents,item,save,cancel,busy}:{agents:string[],item?:Item,save:
  {finished(d)&&d.tasks.some(t=>!t.done)&&<p role="alert">Finish all tasks before closing.</p>}
  <div className="line"><button type="button" onClick={cancel}>Cancel</button><button disabled={busy||finished(d)&&d.tasks.some(t=>!t.done)} className="solid">{item?'Update':'Create ticket'}</button></div></aside></form>
 }
-function Subscribe({api,current}:{api:API,current:any}){
- const [plan,set]=useState(current),[error,warn]=useState(''),[busy,wait]=useState(false)
- const order=plan?.orders?.find((o:any)=>['Open','Pending'].includes(o.status))
- async function run(body:object){
-  wait(true);warn('')
-  try{set(await api(body))}catch(e){warn(message(e))}finally{wait(false)}
- }
- return <section className="panel"><h2>Desk Subscription · ₹399 per month</h2><p>Includes your logo and website support form. Billed separately from Bright Billing.</p>
- {plan?.until&&<p>Paid through {stamp(plan.until)}</p>}
- {plan?.trialEnd&&<p>Trial ends {stamp(plan.trialEnd)}</p>}
- {order?.status==='Pending'?<p>Awaiting bank verification. Reload after approval.</p>:order?<form onSubmit={e=>{const f=values(e);void run({action:'submit',id:order.id,utr:f.get('utr')})}}>
- {plan.qr&&<img width="194" src={plan.qr} alt="Scan to pay ₹399 by UPI"/>}<p>{plan.account?.payee} · {plan.account?.vpa}</p>
- <a href={plan.intent}>Open UPI app</a><label>12-digit payment reference<input required name="utr" pattern="[0-9]{12}" inputMode="numeric"/></label>
- <div className="line"><button type="button" disabled={busy} onClick={()=>run({action:'cancel',id:order.id})}>Cancel unpaid order</button><button disabled={busy} className="solid">Submit for review</button></div></form>:
- <button className="solid" disabled={busy} onClick={()=>run({action:'open',months:1})}>Pay ₹399 by UPI</button>}
- <p role="alert">{error}</p></section>
+function Subscribe({current}:{api:API,current:any}){
+ return <section className="panel"><h2>Bright Desk · ₹499 per month</h2>
+ {current?.until&&<p>Paid through {stamp(current.until)}</p>}
+ <a href="/desk/login">Open your workspace to manage your subscription</a></section>
 }
 function Branding({ws,save,busy}:{ws:Workspace,save:(data:object)=>void,busy:boolean}){
  const [logo,set]=useState(ws.logo),[error,warn]=useState(''),[published,publish]=useState(ws.published)

@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import handler from '../api/enquiry.mjs'
 test('Enterprise contact limits, consent, strict input and delivery confirmation',async t=>{
- const fields={name:'Sample Company',email:'demo@example.test',phone:'+91 00000 00000',people:9000,consent:true,website:''}
+ const fields={company:'Example',job:'Manager',product:'Bright Desk',region:'India',name:'Sample Company',email:'demo@example.test',phone:'+91 00000 00000',people:9000,consent:true,website:''}
  const old={ENTERPRISE_FORMSPREE_ID:process.env.ENTERPRISE_FORMSPREE_ID,VERCEL_ENV:process.env.VERCEL_ENV}
  process.env.VERCEL_ENV='production'
  delete process.env.ENTERPRISE_FORMSPREE_ID
@@ -21,7 +21,7 @@ test('Enterprise contact limits, consent, strict input and delivery confirmation
  }
  assert.equal(await send(),503)
  process.env.ENTERPRISE_FORMSPREE_ID='fixtureonly'
- for(const bad of [{people:9001},{people:0},{people:1.5},{phone:'bad'},{email:'invalid'},{name:'<b>'},{consent:false},{website:'bot'},{to:'other@example.test'}])
+ for(const bad of [{product:"Other"},{company:""},{region:"a\nb"},{job:"<b>"},{people:9001},{people:0},{people:1.5},{phone:'bad'},{email:'invalid'},{name:'<b>'},{consent:false},{website:'bot'},{to:'other@example.test'}])
    assert.equal(await send(bad),400)
  assert.equal(await send({},'https://other.example.test'),403)
  assert.equal(calls,0)

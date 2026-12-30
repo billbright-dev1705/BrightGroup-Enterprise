@@ -1,3 +1,4 @@
+import {checkout,enabled} from '../../lib/razorpay.mjs'
 import {domainRecord,verifyDomain} from '../../lib/desk-domain.mjs'
 import {notifyAssignment} from '../../lib/desk-mail.mjs'
 import {z} from 'zod'
@@ -83,10 +84,10 @@ export default async function handler(req,res){
     if(process.env.VERCEL_ENV==="production"&&!key.startsWith("sb_publishable_"))fail(503);
     const b=raw.data;check(b && typeof b==="object" && !Array.isArray(b));
     const ip=clientIP(req);
-    const allowed=["desk-google","desk-link","desk-exchange","workspace","domain","progress","login","logout","session","verify","password","directory","create","open-desk","desk","technician","ticket","update","status","counter","item","sale"];
+    const allowed=["desk-google","desk-link","desk-exchange","workspace","domain","progress","login","logout","session","verify","password","directory","create","desk-checkout","open-desk","desk","technician","ticket","update","status","counter","item","sale"];
     if(!allowed.includes(raw.action))fail(404);
     action=raw.action;
-    if(["session","logout","directory","counter","desk","open-desk"].includes(action))shape(b,"");
+    if(["session","logout","directory","counter","desk","desk-checkout","open-desk"].includes(action))shape(b,"");
     throttle(ip+":"+action,({"desk-link":10,"desk-google":20,"desk-exchange":30,domain:8,technician:15,workspace:10,progress:60,login:20,verify:12,password:5,create:15,ticket:40,status:60,update:100,sale:150})[action]||350);
     const cookies=Object.fromEntries((h.cookie||"").split(/; */).filter(x=>x.startsWith("__Host-bg")).map(x=>x.split("=")));
     let token=cookies["__Host-bga"], refresh=cookies["__Host-bgr"];
@@ -190,10 +191,16 @@ export default async function handler(req,res){
       if(!["unavailable","ready","trial","paid","enterprise","locked"].includes(result?.state))fail(503);
       return result;
     }
+    if(action==="desk-checkout"){
+      if(!admin||!["locked","trial","paid"].includes((await access()).state))fail(403)
+      throttle("desk-checkout:"+user.id,10)
+      const c=database(process.env)
+      return ok(await checkout((name,args)=>rpc(c,name,args),"desk",user.id,org.id))
+    }
     if(["login","session","verify","desk-exchange","workspace"].includes(action)){
       const plan=await access();
       return ok({...p,organization:org.name,email:user.email,expiry:claims().exp,
-        desk:["ready","trial","paid","enterprise"].includes(plan.state),deskState:plan.state,
+        desk:["ready","trial","paid","enterprise"].includes(plan.state),deskState:plan.state,checkout:admin&&enabled(),
         billing:!org.desk_only&&["admin","employee","accounts"].includes(p.role)});
     }
     if(action==="password"){

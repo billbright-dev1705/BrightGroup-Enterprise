@@ -83,9 +83,27 @@ function save(form,label,action,build,done){
 }
 function navigate(p,view=""){quick=view;feedback="";page=p;selected=null;statusFilter=priorityFilter=tech=$("search").value="";render()}
 const mailStatus=r=>r.notification==="accepted"?" · Assignment email accepted by Gmail.":r.notification==="pending"?" · Email pending. Share the Desk sign-in link.":r.notification?" · Email not confirmed. Contact the technician directly.":""
+let subscription,canPay=false
 function settings(v){
  if(admin){
   const f=el("form",undefined,"panel teamPanel")
+  if(subscription?.state!=="enterprise"){
+   const panel=el("section",undefined,"panel teamPanel")
+   panel.append(el("h2","Bright Desk · ₹499 per month"),el("p","One month per payment. Remaining time carries over. No automatic renewal."))
+   if(subscription?.until)panel.append(el("p","Access through "+new Date(subscription.until).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})))
+   const note=el("p",canPay?"Refresh after payment to check your access.":"Online payments are temporarily paused. Contact Elloling for help with access.")
+   if(canPay){
+    const pay=el("button","Pay ₹499 with Razorpay")
+    pay.type="button"
+    pay.onclick=async()=>{
+     pay.disabled=true
+     try{const result=await request("desk-checkout");if(!result.url)throw Error();location.assign(result.url)}
+     catch{note.textContent="Checkout unavailable. Please try again shortly.";pay.disabled=false}
+    }
+    panel.append(pay)
+   }
+   panel.append(note);v.append(panel)
+  }
   f.append(el("h2","Workspace domain"))
   if(domain)f.append(el("p","Company email addresses must end in @"+domain+". Gmail addresses require individual approval."))
   else{
@@ -259,6 +277,7 @@ async function openDesk(){
  const session=await request("session")
  if(!session.desk){location.replace("/desk/login");return}
  const plan=await request("open-desk")
+ subscription=plan;canPay=session.checkout===true
  if(plan.until){
    const remaining=Date.parse(plan.until)-Date.parse(plan.serverTime)
    if(remaining>0&&remaining<2147483000)setTimeout(()=>location.replace("/desk/login"),remaining+100)

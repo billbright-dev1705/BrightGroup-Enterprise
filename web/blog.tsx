@@ -29,7 +29,7 @@ function GuideLinks({items}:{items:readonly Guide[]}){
 function Trial(){
   return <aside className="trialPanel"><div><h2>Try Bright Billing free for 7 days.</h2>
     <p>Run a sale with your own products. No card required. Plus costs ₹399 a month after your trial.</p></div>
-    <div><a className="btn lime" href="/billingsys/create">Start free trial <ArrowRight/></a>
+    <div><a className="btn lime" href="/billingsys/create">Create account <ArrowRight/></a>
     <a className="textLink" href="/admin/preview">Try the demo <ArrowRight/></a></div>
   </aside>
 }

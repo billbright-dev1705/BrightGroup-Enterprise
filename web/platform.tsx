@@ -9,7 +9,7 @@ const states=['Paid','Unpaid','Unrecorded'] as const
 type Status=typeof states[number]
 type Company={access?:string,until?:string,actor:string,label:string,company:string|null,enabled:boolean,joined:string,logins:number,last_login:string|null}
 type Entry={actor:string,month:string,status:Status,amount:number,revision:number}
-type Payment={id:string,actor:string,amount:number,months:number,submitted:string,reviewed?:string,utr:string,status:string,until?:string}
+type Payment={id:string,actor:string,amount:number,months:number,submitted:string,reviewed?:string,provider?:string,status:string,until?:string}
 type Desk={activity?:Activity,payments?:Payment[],month:string,companies:Company[],records:Entry[]}
 type Row=Company&{entry:Entry}
 type Props={api:(body:object)=>Promise<any>,logout:()=>void}
@@ -38,7 +38,6 @@ export function Platform({api,logout}:Props){
  const [data,set]=useState<Desk>(),[busy,wait]=useState(false),[error,warn]=useState(''),[notice,say]=useState('')
  const [view,show]=useState<Page>('Overview'),[month,select]=useState(''),[filter,choose]=useState<Status|'All'>('All')
  const [search,find]=useState(''),[page,turn]=useState(0),[edit,open]=useState<Row|'new'|null>(null)
- const [review,inspect]=useState<Payment|null>(null)
  const [signups,joinedOnly]=useState(false)
  function go(next:Page,choice:Status|'All'='All',joined=false){
    show(next);choose(choice);turn(0);find('');joinedOnly(joined);say('')
@@ -68,15 +67,6 @@ export function Platform({api,logout}:Props){
      }
    }catch(e){warn(message(e))}finally{wait(false)}
  }
- async function decide(action:'approve'|'reject',fields?:FormData){
-   if(!review||busy)return
-   if(action==='reject'&&!window.confirm('Reject this reference? The merchant will see a rejection and access will stay unchanged.'))return
-   wait(true);warn('')
-   try{
-     const result=await api({action,id:review.id,...(fields?{confirmed:fields.has('confirmed'),utr:fields.get('utr'),matched:Math.round(Number(fields.get('amount'))*100)}:{})})
-     set(result);inspect(null);turn(0);select(result.month);say(action==='approve'?'Bank credit verified. Plus access updated.':'Payment rejected. Access unchanged.')
-   }catch(e){warn(message(e))}finally{wait(false)}
- }
  const rail=<aside className="deskRail">
    <div className="deskBrand"><img src="/assets/elloling-el.svg" alt=""/>Elloling</div>
    <small>Platform admin</small>
@@ -84,7 +74,6 @@ export function Platform({api,logout}:Props){
    <div className="deskIdentity"><ShieldCheck/>Administrator</div><button onClick={logout}><LogOut/>Log out</button>
  </aside>
  if(!data||!month)return <div className="platformDesk">{rail}<main>{error?<><p role="alert">{error}</p><button onClick={load}>Retry</button></>:<p role="status">Loading companies…</p>}</main></div>
- const queue=(data.payments||[]).filter(p=>p.status==='Pending')
  const overview=view==='Overview',revenue=view==='Revenue'
  const inMonth=(c:Company)=>day(c.joined).startsWith(month)
  const entries=data.records.filter(r=>r.month===month)
@@ -116,29 +105,11 @@ export function Platform({api,logout}:Props){
      <button className="primary" disabled={busy} onClick={()=>modal('new')}><Plus/>Create user</button>
     </div>
   </div>
-  {error&&!edit&&!review&&<div role="alert">{error}</div>}{notice&&<div className="success" role="status">{notice}</div>}
+  {error&&!edit&&<div role="alert">{error}</div>}{notice&&<div className="success" role="status">{notice}</div>}
   {overview&&data.activity&&<ActivityPanel activity={data.activity} companies={data.companies}/>}
   <h2 className="billingPeriod">Bright Billing · {monthName(month)}</h2>
   <section className="deskStats" aria-label="Monthly overview">{cards.map(({name,value,detail,icon:Icon,click})=>
     <button key={name} onClick={click}><span><Icon/>{name}<ArrowUpRight/></span><strong>{value}</strong><small>{detail}</small></button>)}</section>
-  {(overview||view==='Subscriptions')&&(queue.length>0||view==='Subscriptions')&&<section className="deskBox plusReview">
-    <h2>UPI verification <small>{queue.length} pending</small></h2>
-    {!queue.length&&<p>No payments waiting for review.</p>}
-    {queue.map(p=><div className="plusRecord" key={p.id}><span><b>{data.companies.find(c=>c.actor===p.actor)?.label}</b><small>#{p.id.slice(0,8)} · {stamp(p.submitted,true)}</small></span>
-      <span>{money(p.amount)} · {p.months} mo</span><button onClick={()=>{warn('');say('');inspect(p)}}>Review</button></div>)}
-  </section>}
-  {review&&<Modal label="Verify bank credit" busy={busy} close={()=>{inspect(null);warn('')}}>
-   <form className="form" onSubmit={e=>{e.preventDefault();void decide('approve',new FormData(e.currentTarget))}}>
-     <p>{data.companies.find(c=>c.actor===review.actor)?.label}</p>
-     <div className="deskFacts"><small>Order</small>#{review.id.slice(0,8).toUpperCase()}<small>Plus</small>{review.months} mo · {money(review.amount)}<small>Claimed UTR</small>{review.utr}<small>Submitted</small>{stamp(review.submitted,true)}</div>
-     <p>Check the ICICI statement for this order, payer, reference and amount. An email or screenshot alone is insufficient.</p>
-     <label>Bank reference<input name="utr" inputMode="numeric" pattern="[0-9]{12}" required maxLength={12} autoComplete="off"/></label>
-     <label>Amount credited (₹)<input name="amount" type="number" min="0.01" step="0.01" required/></label>
-     <label className="check"><input type="checkbox" name="confirmed" required/>I matched the bank credit to this order.</label>
-     {error&&<div role="alert">{error}</div>}
-     <div className="deskActions"><button type="button" disabled={busy} onClick={()=>decide('reject')}>Reject</button><button className="primary" disabled={busy}>Approve & activate Plus</button></div>
-   </form>
-  </Modal>}
   {(overview||revenue)&&<div className="deskGraphs">
     <section className="deskBox"><div className="spread"><h2>{revenue?'Subscription revenue':'Company signups'}</h2><small>6 months</small></div>
      <div className="deskBars">{series.map((v,i)=><div key={months[i]} title={monthName(months[i])+' · '+(revenue?money(v):v)}>
@@ -166,7 +137,7 @@ export function Platform({api,logout}:Props){
      </button>)}</>}
     {!overview&&list.length>size&&<div className="spread deskPages"><button disabled={!page} onClick={()=>turn(page-1)}>Previous</button>Page {page+1} of {Math.ceil(list.length/size)}<button disabled={(page+1)*size>=list.length} onClick={()=>turn(page+1)}>Next</button></div>}
   </section>
-  <p className="deskNote">Revenue counts approved bank credits in the month verified. The current month includes active prepaid subscriptions. Dates use India time.</p>
+  <p className="deskNote">Revenue counts confirmed Billing payments by month. The current month includes active prepaid subscriptions. Dates use India time.</p>
   {edit&&<Modal label={edit==='new'?'New merchant':'Company details'} close={()=>modal(null)} busy={busy}>
     <form className="form" method="post" onSubmit={save}>
     {edit==='new'?<>
@@ -177,7 +148,7 @@ export function Platform({api,logout}:Props){
       <div><h2>{title(edit)}</h2><p>{edit.label}</p></div>
       <div className="deskFacts"><small>Joined</small>{stamp(edit.joined,true)}<small>Last login</small>{edit.last_login?stamp(edit.last_login,true):'Never'}<small>Sign-ins</small>{edit.logins}<small>Products added</small>{data.activity?.catalog.find(x=>x.actor===edit.actor)?.products??'—'}<small>Account</small>{edit.enabled?'Enabled':'Disabled'}</div>
       <h2>{edit.access} {edit.until&&'· '+stamp(edit.until,true)}</h2>
-      {(data.payments||[]).filter(p=>p.actor===edit.actor).map(p=><div className="plusRecord" key={p.id}><span>{money(p.amount)} · {p.status}<small>UTR {p.utr} · {p.months} mo</small><small>{p.reviewed?'Reviewed '+stamp(p.reviewed,true):'Submitted '+stamp(p.submitted,true)}</small></span><small>{stamp(p.submitted)}</small></div>)}
+      {(data.payments||[]).filter(p=>p.actor===edit.actor).map(p=><div className="plusRecord" key={p.id}><span>{money(p.amount)} · {p.status}<small>{p.provider||'Previous plan'} · {p.months} mo</small><small>{p.reviewed?'Reviewed '+stamp(p.reviewed,true):'Submitted '+stamp(p.submitted,true)}</small></span><small>{stamp(p.submitted)}</small></div>)}
     </>}
     {error&&<div role="alert">{error}</div>}
     <div className="deskActions"><button type="button" disabled={busy} onClick={()=>modal(null)}>{edit==='new'?'Cancel':'Close details'}</button>{edit==='new'&&<button className="primary" disabled={busy}>Create merchant</button>}</div>
