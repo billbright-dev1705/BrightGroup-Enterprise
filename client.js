@@ -3,10 +3,10 @@ try {sessionStorage.removeItem("bright.enterprise.session.v1")}catch{}
 let workspaceProof=""
 async function request(action,data={}){
  let security
- try{if(["login","desk-google","desk-link"].includes(action))security=window.verifySignIn?.()}
+ try{if(["login","desk-code","desk-register"].includes(action))security=window.verifySignIn?.()}
  catch(e){throw Object.assign(e,{humanCheck:true})}
  const response=await fetch("/api/v1/workspace",{method:"POST",cache:"no-store",credentials:"same-origin",
-   headers:{...security,"Content-Type":"application/json","X-Workspace":"1",...(workspaceProof?{"X-Workspace-CSRF":workspaceProof}:{})},body:JSON.stringify({action,data})});
+   headers:{...security,"Content-Type":"application/json","X-Workspace":"1",...(/^\/desk\/login/.test(location.pathname)&&new URLSearchParams(location.search).get("workspace")?{"X-Desk-Workspace":new URLSearchParams(location.search).get("workspace")}:{}),...(workspaceProof?{"X-Workspace-CSRF":workspaceProof}:{})},body:JSON.stringify({action,data})});
  if(!response.ok){
    const path=location.pathname;
    if(response.status===402 && /^(?:\/desk\/|\/apps\/amc\/)/.test(path))location.replace('/desk/login');

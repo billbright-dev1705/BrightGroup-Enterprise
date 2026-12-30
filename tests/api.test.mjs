@@ -171,16 +171,10 @@ test("Quick updates require an active workspace, previous status, MFA, CSRF and 
  assert.equal(patches,2)
 })
 
-test('Desk PKCE binds sign in to the browser and a fixed callback',async()=>{
- const r=await send('desk-google')
- assert.equal(r.statusCode,200)
- const url=new URL(r.body.url)
- assert.equal(url.searchParams.get('redirect_to'),'https://local.test/desk/login')
- assert.equal(url.searchParams.get('code_challenge_method'),'s256')
- assert.match(r.headers['Set-Cookie'][0],/HttpOnly; Secure; SameSite=Lax/)
- assert.equal((await send('desk-exchange',{code:'abc'})).statusCode,400)
- assert.equal((await send('desk-link',{email:'bad'})).statusCode,400)
- assert.equal((await send('desk-google',{redirect_to:'https://example.org'})).statusCode,400)
+test('Desk rejects OAuth and validates code setup before contacting Auth',async()=>{
+ for(const action of ['desk-google','desk-exchange','desk-link'])assert.equal((await send(action)).statusCode,404)
+ assert.equal((await send('desk-code',{email:'bad'})).statusCode,400)
+ assert.equal((await send('desk-confirm',{email:'user@example.org',code:'123456',password:'weak'})).statusCode,400)
 })
 
 test('admin approvals are explicit, and technicians cannot assign or create work',async t=>{
@@ -193,10 +187,10 @@ test('admin approvals are explicit, and technicians cannot assign or create work
    if(path.endsWith('/employee_profiles'))return Response.json([{active:true,role}])
    if(path.endsWith('/organizations'))return Response.json([{id:'team',active:true,desk_domain:'example.org'}])
    if(path.endsWith('/elloling_desk_status'))return Response.json({state:'enterprise'})
-   if(path.endsWith('/technicians')){saved.push(JSON.parse(init.body));return Response.json([])}
+   if(path.endsWith('/elloling_desk_invite')){saved.push(JSON.parse(init.body));return Response.json([])}
    throw Error('unexpected call')
  })
- const input={name:'Ari',phone:'1234567890',email:'ari@gmail.com',gmail_approved:false}
+ const input={starter:'OnlyForTest!123',name:'Ari',phone:'1234567890',email:'ari@gmail.com',gmail_approved:false}
  const add=more=>send('technician',{...input,...more},hdr)
  assert.equal((await add({})).statusCode,400)
  assert.equal((await add({email:'ari@wrong.org',gmail_approved:true})).statusCode,400)
@@ -204,6 +198,6 @@ test('admin approvals are explicit, and technicians cannot assign or create work
  assert.equal((await add({gmail_approved:true})).statusCode,200)
  assert.equal((await add({email:'ari@example.org'})).statusCode,200)
  role='technician'
- for(const action of ['technician','ticket','update','domain'])assert.equal((await send(action,{},hdr)).statusCode,403)
+ for(const action of ['technician','ticket','update','domain','save-ticket','require-mfa'])assert.equal((await send(action,{},hdr)).statusCode,403)
  assert.equal(saved.length,2)
 })

@@ -107,7 +107,7 @@ begin
    kind='technician';
  elsif company is null then
    return jsonb_build_object('setup',true,'invitations',coalesce((
-    select jsonb_agg(jsonb_build_object('id',t.id,'name',o.name)) from public.technicians t
+    select jsonb_agg(jsonb_build_object('id',t.id,'name',o.name,'workspace',o.id)) from public.technicians t
     join public.organizations o on t.organization_id=o.id and o.active and (expected is null or o.id=expected) where t.email=addr and t.user_id is null
    ),'[]'::jsonb),'domain',domain);
  else

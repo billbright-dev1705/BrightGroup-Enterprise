@@ -90,12 +90,24 @@ const states=['Open','Pending','Resolved','Closed'],levels=['Low','Medium','High
 const categories=['Hardware','Software','Network','Consumables','Accounts','Service','General']
 const colors:Record<string,string>={Open:'#2363da',Pending:'#9958c5',Resolved:'#07826a',Closed:'#637387',Low:'#15867f',Medium:'#3675ce',High:'#c86b13',Urgent:'#cf354f'}
 const priorityText:Record<string,string>={Urgent:'P1 · Critical',High:'P2 · High',Medium:'P3 · Medium',Low:'P4 · Low'}
-const initial=()=>({subject:'',requester:'',description:'',status:'Open',priority:'Medium',category:'General',type:'Incident',agent:'',group:'',department:'',source:'Phone',urgency:'Low',impact:'Low',tags:'',resolution:'',watch:false,due:new Date(Date.now()+86400000).toISOString(),tasks:[] as {name:string,done:boolean}[]})
-type Details=ReturnType<typeof initial>
+export const stages=['Ticket Created','Assigned','Diagnosis','Awaiting Approval','In Progress','Awaiting Spare Parts','Awaiting Customer Response','On Hold','Quality Check','Resolved','Closed','Reopened','Cancelled']
+const cats=['HW – Hardware','SW – Software','NW – Networking','PR – Printer','DR – Data recovery','DM – Data migration','CL – Cloud','OS – OS installation','RM – Remote','PM – Preventive maintenance','IN – Installation','WA – Warranty']
+const types=['IND','RET','SMB','STP','COR','MFG','AMC']
+export const priorities=['P1 – Critical','P2 – High','P3 – Medium','P4 – Low']
+const modes=['On-site','Remote','Workshop','Pickup and delivery']
+const bills=['Chargeable','AMC Covered','Warranty','Complimentary','Quotation Required'];
+export function bucket(stage:string){
+ if(stage==='Resolved')return 'Resolved'
+ if(stage==='Cancelled'||stage==='Closed')return 'Closed'
+ return stage.startsWith('Awaiting')||stage==='On Hold'?'Pending':'Open'
+}
+const stageFor:Record<string,string>={Open:'In Progress',Pending:'On Hold',Resolved:'Resolved',Closed:'Closed'}
+export const initial=()=>({customer:'',phone:'',email:'',customer_type:'IND',mode:'On-site',billing:'Chargeable',cost:'0',invoice:'',stage:'Ticket Created',subject:'',requester:'',description:'',status:'Open',priority:'Medium',category:'General',type:'Incident',agent:'',group:'',department:'',source:'Phone',urgency:'Low',impact:'Low',tags:'',resolution:'',watch:false,due:new Date(Date.now()+86400000).toISOString(),tasks:[] as {name:string,done:boolean}[]})
+export type Details=ReturnType<typeof initial>
 type History={by?:string,at:string,note?:string,status:string,agent:string,priority:string,resolution?:string}
-type Item={id:number,revision:number,created:string,modified:string,details:Details,history:History[]}
+export type Item={number?:string,id:number|string,revision:number,created:string,modified:string,details:Details,history:History[]}
 type Workspace={details:Profile,logo:string|null,key:string,published:boolean}
-type Model={staff:Member[],manager:boolean,staffName?:string,workspace:Workspace|null,tickets:Item[],plus:boolean}
+type Model={settingsPanel?:React.ReactNode,tools?:React.ReactNode,personal?:boolean,label?:string,staff:Member[],manager:boolean,staffName?:string,workspace:Workspace|null,tickets:Item[],plus:boolean}
 const stamp=(value:string)=>new Date(value).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})
 const finished=(d:Details)=>states.slice(2).includes(d.status)
 const late=(d:Details)=>!finished(d)&&Date.parse(d.due)<Date.now()
@@ -120,30 +132,43 @@ function Chart({title,options,items,field,filter}:{title:string,options:string[]
  <div>{options.map((x,i)=><button className="legend" key={x} onClick={()=>filter(x)}>
  {field==='category'?<><span>{x}</span><progress value={counts[i]} max={Math.max(...counts,1)}/></>:<Badge value={x}/>}<b>{counts[i]}</b></button>)}</div></div></section>
 }
-function Editor({agents,item,save,cancel,busy}:{agents:string[],item?:Item,save:(details:Details,note:string)=>void,cancel:()=>void,busy:boolean}){
- const [d,set]=useState(item?.details||initial()),[task,write]=useState(''),[note,comment]=useState('')
- const patch=(p:Partial<Details>)=>set({...d,...p})
+const numberOf=(item:Item)=>item.number||'#INC-'+item.id
+function Editor({agents,item,save,cancel,busy,live,progress}:{live:boolean,progress?:boolean,agents:string[],item?:Item,save:(details:Details,note:string)=>void,cancel:()=>void,busy:boolean}){
+ const [d,set]=useState(item?.details||{...initial(),category:live?cats[0]:'General'}),[task,write]=useState(''),[note,comment]=useState('')
+ const patch=(p:Partial<Details>)=>set({...d,...p,...(p.stage?{status:bucket(p.stage)}:p.status?{stage:stageFor[p.status]}:{})})
+ const contact=d.customer.trim()||d.email.trim()||d.phone.trim()
  const local=new Date(Date.parse(d.due)-new Date(d.due).getTimezoneOffset()*60000).toISOString().slice(0,16)
  const field=(k:Exclude<keyof Details,'tasks'|'watch'>,label:string,options?:string[])=><label>{label}{options?
- <select value={d[k]} onChange={e=>patch({[k]:e.target.value})}>{options.map(x=><option key={x} value={x}>{k==='priority'?priorityText[x]:x}</option>)}</select>:
+ <select value={d[k]} onChange={e=>patch({[k]:e.target.value})}>{options.map(x=><option key={x} value={x}>{k==='priority'?priorityText[x]:x||'Unassigned'}</option>)}</select>:
  <input list={k==='agent'?'desk-agents':undefined} type="text" placeholder={k==='requester'?'Enter a name, phone number or email':undefined} maxLength={k==='subject'?160:120} required={k==='subject'||k==='requester'} value={d[k]} onChange={e=>patch({[k]:e.target.value})}/>}</label>
+ if(progress&&item)return <form className="caseGrid" onSubmit={e=>{e.preventDefault();save(d,note)}}>
+  <section className="panel"><small>{numberOf(item)} · {d.requester}</small><h2>{d.subject}</h2>
+   <Badge value={d.priority}/> <Badge value={d.status}/><p>{d.description}</p><p>{d.email} {d.phone}</p><p>{d.category} · {d.mode} · {d.agent}</p>
+   <p>Due {stamp(d.due)}</p>{d.tasks.map((t,i)=><p key={i}>{t.done?'✓':'○'} {t.name}</p>)}<p>{d.resolution}</p>
+   <h3>Activity</h3>{item.history.slice().reverse().map((h,i)=><div className="log" key={i}><small>{stamp(h.at)}</small><p>{h.note}</p></div>)}</section>
+  <aside className="panel"><h3>Update progress</h3>{field('stage','Service stage',stages)}
+   <label>Private note<textarea value={note} onChange={e=>comment(e.target.value)} maxLength={1000}/></label>
+   <div className="line"><button type="button" onClick={cancel}>Back</button><button disabled={busy||item.details.stage===d.stage&&!note.trim()} className="solid">Save progress</button></div></aside></form>
  return <form className="caseGrid" onSubmit={e=>{e.preventDefault();save(d,note)}}>
- <div className="panel"><div className="line"><h2>{item?'#INC-'+item.id:'New ticket'}</h2><button type="button" onClick={()=>patch({watch:!d.watch})}><Star size={16} fill={d.watch?'#eeb42a':'none'}/>{d.watch?'Watching':'Watch'}</button></div>
- {field('requester','Customer name, phone or email')}{field('subject','Subject')}
- <label>Description<textarea required maxLength={4000} value={d.description} onChange={e=>patch({description:e.target.value})}/></label>
+ <div className="panel"><div className="line"><h2>{item?numberOf(item):'New ticket'}</h2><button type="button" onClick={()=>patch({watch:!d.watch})}><Star size={16} fill={d.watch?'#eeb42a':'none'}/>{d.watch?'Watching':'Watch'}</button></div>
+ {live?<><p className="deskHint">Enter a name, phone number or email to identify the customer.</p>
+ {field('customer','Customer name')}<div className="pair">{field('phone','Phone')}{field('email','Email')}</div></>:field('requester','Customer name, phone or email')}{field('subject','Subject')}
+ <label>Description<textarea required maxLength={live?3000:4000} value={d.description} onChange={e=>patch({description:e.target.value})}/></label>
  <h3>Tasks</h3>{d.tasks.map((t,i)=><label key={i} className="inline"><input type="checkbox" checked={t.done} onChange={()=>patch({tasks:d.tasks.map((v,j)=>i===j?{...v,done:!v.done}:v)})}/>{t.name}</label>)}
  <div className="line"><input aria-label="New task" placeholder="Add a task" value={task} maxLength={200} onChange={e=>write(e.target.value)}/><button type="button" disabled={!task.trim()||d.tasks.length>=60} onClick={()=>{patch({tasks:[...d.tasks,{name:task.trim(),done:false}]});write('')}}>Add</button></div>
- {item&&<label>Private note<textarea value={note} onChange={e=>comment(e.target.value)} maxLength={2000}/></label>}
+ {item&&<label>Private note<textarea value={note} onChange={e=>comment(e.target.value)} maxLength={1000}/></label>}
  <label>Resolution note {finished(d)&&'· Required'}<textarea placeholder="What fixed the issue?" maxLength={3000} required={finished(d)} value={d.resolution} onChange={e=>patch({resolution:e.target.value})}/></label>
- {item&&<><h3>Activity</h3>{item.history.slice().reverse().map((h,i)=><div className="log" key={i}><small>{stamp(h.at)}{h.by&&" · "+h.by}</small> · {h.status} · {h.priority} · {h.agent||'Unassigned'}<p>{h.note||h.resolution}</p></div>)}<small>Created {stamp(item.created)}</small></>}</div>
+ {item&&<><h3>Activity</h3>{item.history.slice().reverse().map((h,i)=><div className="log" key={i}><small>{stamp(h.at)}{h.by&&" · "+h.by}</small> {!live&&<>{h.status} · {h.priority} · {h.agent||'Unassigned'}</>}<p>{h.note||h.resolution}</p></div>)}<small>Created {stamp(item.created)}</small></>}</div>
  <aside className="panel"><h3>Properties</h3>
  <div className="deskShortcuts">{['Open','Pending','Resolved','Closed'].map(status=><button type="button" key={status} aria-pressed={status===d.status} onClick={()=>patch({status})}><Badge value={status}/></button>)}</div>
- <p className="deskHint">{finished(d)?'Add a resolution note and save to finish.':'Choose a status, set a priority and assign an agent. Save to update the queue.'}</p><div className="pair">{field('status','Status',states)}{field('priority','Priority',[...levels].reverse())}{field('impact','Impact',levels)}{field('urgency','Urgency',levels)}</div>
- {field('type','Type',['Incident','Service request','Problem','Change','Major incident','Release'])}{field('source','Source',['Phone','Email','Portal','Walk-in','Chat'])}{field('category','Category',categories)}
- <datalist id="desk-agents">{agents.map(a=><option value={a} key={a}/>)}</datalist>{field('agent','Assigned technician')}{field('group','Group')}{field('department','Department')}{field('tags','Tags')}
+ <p className="deskHint">{finished(d)?'Add a resolution note and save to finish.':'Choose a status, set a priority and assign an agent. Save to update the queue.'}</p><div className="pair">{live?field('stage','Service stage',stages):field('status','Status',states)}{field('priority','Priority',[...levels].reverse())}{field('impact','Impact',levels)}{field('urgency','Urgency',levels)}</div>
+ {field('type','Type',['Incident','Service request','Problem','Change','Major incident','Release'])}{field('source','Source',['Phone','Email','Portal','Walk-in','Chat'])}{field('category','Category',live?Array.from(new Set([...cats,d.category])):categories)}
+ <datalist id="desk-agents">{agents.map(a=><option value={a} key={a}/>)}</datalist>{field('agent','Assigned technician',live?Array.from(new Set(['',...agents,d.agent])):undefined)}
+ {live&&<><div className="pair">{field('customer_type','Customer type',types)}{field('mode','Service mode',modes)}</div>{field('billing','Billing',bills)}
+ <div className="pair">{field('invoice','Invoice reference')}<label>Cost (₹)<input type="number" min="0" step="0.01" max="99999999" required value={d.cost} onChange={e=>patch({cost:e.target.value})}/></label></div></>}{field('group','Group')}{field('department','Department')}{field('tags','Tags')}
  <label>Resolution due<input required type="datetime-local" value={local} onChange={e=>{if(e.target.value)patch({due:new Date(e.target.value).toISOString()})}}/></label>
  {finished(d)&&d.tasks.some(t=>!t.done)&&<p role="alert">Finish all tasks before closing.</p>}
- <div className="line"><button type="button" onClick={cancel}>Cancel</button><button disabled={busy||finished(d)&&d.tasks.some(t=>!t.done)} className="solid">{item?'Update':'Create ticket'}</button></div></aside></form>
+ <div className="line"><button type="button" onClick={cancel}>Cancel</button><button disabled={busy||live&&!contact||finished(d)&&d.tasks.some(t=>!t.done)} className="solid">{item?'Update':'Create ticket'}</button></div></aside></form>
 }
 function Subscribe({current}:{api:API,current:any}){
  return <section className="panel"><h2>Bright Desk · ₹499 per month</h2>
@@ -177,12 +202,12 @@ function Branding({ws,save,busy}:{ws:Workspace,save:(data:object)=>void,busy:boo
 }
 type Props={api:API,email:string,logout:()=>void,demo?:boolean,plan?:any,workspace?:string}
 export function Desk({api,email,logout,demo,plan,workspace}:Props){
- const [data,set]=useState<Model|undefined>(demo?sample():undefined),[view,select]=useState('Dashboard'),[search,find]=useState(''),[filter,choose]=useState('All'),[editor,edit]=useState<Item|null>(),[error,warn]=useState(''),[notice,say]=useState(''),[busy,wait]=useState(false),[menu,toggle]=useState(false),[settings,change]=useState(false)
- function go(v:string,f='All'){select(v);choose(f);find('');edit(undefined);toggle(false);warn('');say('');change(false)}
+ const [data,set]=useState<Model|undefined>(demo?sample():undefined),[view,select]=useState(!demo&&location.hash==='#settings'?'Settings':'Dashboard'),[search,find]=useState(''),[filter,choose]=useState('All'),[editor,edit]=useState<Item|null>(),[error,warn]=useState(''),[notice,say]=useState(''),[busy,wait]=useState(false),[menu,toggle]=useState(false),[settings,change]=useState(false)
+ function go(v:string,f='All'){if(!demo)history.replaceState(null,'',v==='Settings'?'#settings':location.pathname);select(v);choose(f);find('');edit(undefined);toggle(false);warn('');say('');change(false)}
  const send=(payload:object)=>api({action:'desk',data:{...payload,...(workspace?{workspace}:{})}})
  async function load(){
    let result=await send({op:'load'}),page=result.tickets
-   while(page.length===500){page=(await send({op:'load',before:page.at(-1).id})).tickets;result.tickets=result.tickets.concat(page)}
+   while(workspace&&page.length===500){page=(await send({op:'load',before:page.at(-1).id})).tickets;result.tickets=result.tickets.concat(page)}
    set(result)
  }
  useEffect(()=>{if(!demo&&(!plan||plan.active))load().catch(e=>warn(message(e)))},[])
@@ -202,22 +227,27 @@ export function Desk({api,email,logout,demo,plan,workspace}:Props){
  if(workspace&&!data.workspace)return <a href="/desk">Return to workspaces</a>
  if(!data.workspace||settings)return <Setup api={api} email={email} desk profile={data.workspace?.details} done={()=>location.reload()}/>
  const ws=data.workspace,tickets=data.tickets
+ const chartCats=demo?categories:Array.from(new Set(tickets.map(t=>t.details.category))).sort()
  const manager=data.manager===true&&!workspace
  const tests:Record<string,(t:Item)=>boolean>={
  'Overdue':t=>late(t.details),'Due today':t=>!finished(t.details)&&new Date(t.details.due).toDateString()===new Date().toDateString(),
  Open:t=>t.details.status==='Open',Pending:t=>t.details.status==='Pending',Unassigned:t=>!t.details.agent&&!finished(t.details),Watching:t=>t.details.watch}
  const items=tickets.filter(t=>(filter==='All'||(tests[filter]?.(t)??[t.details.priority,t.details.status,t.details.category].includes(filter)))&&
- ('#INC-'+t.id+' '+Object.values(t.details).join(' ')+' '+t.history.map(h=>h.note).join(' ')).toLowerCase().includes(search.trim().toLowerCase()))
+ (numberOf(t)+' '+Object.values(t.details).join(' ')+' '+t.history.map(h=>h.note).join(' ')).toLowerCase().includes(search.trim().toLowerCase()))
  async function save(payload:any){
   if(busy)return
   wait(true);warn('')
   try{
    if(demo){
      const now=new Date().toISOString()
-     const row:Item={id:editor?.id??Math.max(...tickets.map(t=>t.id),0)+1,created:editor?.created||now,modified:now,revision:(editor?.revision||0)+1,details:payload.details,history:[...(editor?.history||[]),{...payload.details,at:now,note:payload.note}]}
+     const row:Item={id:editor?.id??Math.max(...tickets.map(t=>Number(t.id)),0)+1,created:editor?.created||now,modified:now,revision:(editor?.revision||0)+1,details:payload.details,history:[...(editor?.history||[]),{...payload.details,at:now,note:payload.note}]}
      set({...data!,tickets:[row,...tickets.filter(t=>t.id!==row.id)]})
    }else{
-     await send(payload);await load()
+     const saved=await send(payload)
+     try{await load()}catch{location.reload();return}
+     go('Tickets')
+     say((saved?.number?saved.number+' · ':'')+'Ticket saved'+(saved?.notification?' · Assignment email '+saved.notification:''))
+     return
    }
    if(payload.op!=='branding')go('Tickets')
    say(payload.op==='branding'?'Portal settings saved.':'Ticket saved · '+payload.details.status)
@@ -225,7 +255,7 @@ export function Desk({api,email,logout,demo,plan,workspace}:Props){
  }
  const nav=[['Dashboard',LayoutDashboard],['Tickets',Ticket],['Board',Columns3],['People',Users],['Reports',ChartNoAxesCombined],['Settings',Settings]] as const
  const filterBy=(name:string)=>go('Tickets',name)
- const row=(t:Item)=><button key={t.id} className="issue" onClick={()=>{edit(t);say('')}}><div><small>#INC-{t.id} · {t.details.requester}</small><b>{t.details.subject}</b></div>
+ const row=(t:Item)=><button key={t.id} className="issue" onClick={()=>{edit(t);say('')}}><div><small>{numberOf(t)} · {t.details.requester}</small><b>{t.details.subject}</b></div>
  <Badge value={t.details.priority}/><Badge value={t.details.status}/><span>{t.details.agent||'Unassigned'}</span>
  <small className={late(t.details)?'past':''}>{late(t.details)?'Overdue · ':finished(t.details)?'Updated · ':'Due · '}{stamp(finished(t.details)?t.modified:t.details.due)}</small></button>
  const closed=tickets.filter(t=>finished(t.details))
@@ -235,20 +265,21 @@ export function Desk({api,email,logout,demo,plan,workspace}:Props){
  <button onClick={logout}><LogOut size={17}/>{demo?'Exit demo':'Log out'}</button></nav>
  <main><header><button aria-label="Menu" className="menuDesk" onClick={()=>toggle(!menu)}><Menu/></button><b>{ws.details.company}</b>
  <label><Search size={16}/><input aria-label="Search tickets" placeholder="Search tickets, people or keywords" value={search} onChange={e=>{select('Tickets');edit(undefined);find(e.target.value)}}/></label>
- <button className="solid" onClick={()=>{go('Tickets');edit(null)}}><Plus size={16}/>New ticket</button></header>
+ {!data.personal&&<button className="solid" onClick={()=>{go('Tickets');edit(null)}}><Plus size={16}/>New ticket</button>}</header>
  <div className="inside">{demo&&<p className="noticeDesk">Use fictional data only. Refresh to clear changes. <a href="/brightdesk">Back to Desk</a></p>}
  {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
- {editor!==undefined?<Editor agents={Array.from(new Set(data.staff.filter(m=>m.state==='Active').map(m=>m.name)))} key={editor?.id||'new'} item={editor||undefined} busy={busy} cancel={()=>go('Tickets')} save={(details,note)=>save(editor?{op:'edit',id:editor.id,revision:editor.revision,details,note}:{op:'create',details})}/>:<>
- <div className="line"><h1>{view}</h1>{['Board','Tickets'].includes(view)?<select aria-label="Filter" value={filter} onChange={e=>choose(e.target.value)}>{Array.from(new Set(['All',...Object.keys(tests),...states,...levels,...categories])).map(x=><option value={x} key={x}>{priorityText[x]||x}</option>)}</select>:<span>{demo?'Demo':manager?data.plus?'Desk Subscription':'Desk trial':'Staff'}</span>}</div>
+ {editor!==undefined?<Editor live={!demo} progress={data.personal||!manager} agents={Array.from(new Set(data.staff.filter(m=>!demo||m.state==='Active').map(m=>m.name)))} key={editor?.id||'new'} item={editor||undefined} busy={busy} cancel={()=>go('Tickets')} save={(details,note)=>save(editor?{op:'edit',id:editor.id,revision:editor.revision,details,note}:{op:'create',details})}/>:<>
+ <div className="line"><h1>{view}</h1>{data.tools}{['Board','Tickets'].includes(view)?<select aria-label="Filter" value={filter} onChange={e=>choose(e.target.value)}>{Array.from(new Set(['All',...Object.keys(tests),...states,...levels,...chartCats])).map(x=><option value={x} key={x}>{priorityText[x]||x}</option>)}</select>:<span>{data.label?data.label:demo?'Demo':manager?data.plus?'Desk Subscription':'Desk trial':'Staff'}</span>}</div>
  {['Dashboard','Reports'].includes(view)&&<>
  <div className="metrics">{Object.entries(tests).map(([label,pred])=><button key={label} onClick={()=>filterBy(label)}>{label}<strong>{tickets.filter(pred).length}</strong></button>)}</div>
- <div className="charts"><Chart title="Tickets by status" field="status" items={tickets} options={states} filter={filterBy}/><Chart title="Tickets by category" field="category" items={tickets} options={categories} filter={filterBy}/><Chart title="Unresolved by priority" field="priority" items={tickets.filter(t=>!finished(t.details))} options={levels} filter={filterBy}/></div>
+ <div className="charts"><Chart title="Tickets by status" field="status" items={tickets} options={states} filter={filterBy}/><Chart title="Tickets by category" field="category" items={tickets} options={chartCats} filter={filterBy}/><Chart title="Unresolved by priority" field="priority" items={tickets.filter(t=>!finished(t.details))} options={levels} filter={filterBy}/></div>
  {view==='Reports'&&<div className="panel"><h3><Clock size={18}/> Average resolution time</h3>{closed.length?Math.round(closed.reduce((a,t)=>a+(Date.parse(t.history.find(h=>states.slice(2).includes(h.status))?.at||t.modified)-Date.parse(t.created)),0)/closed.length/60000)+' minutes':'No resolutions yet'}</div>}
- <div className="panel"><h3>Recently updated</h3>{[...tickets].sort((a,b)=>b.modified.localeCompare(a.modified)).slice(0,6).map(row)}{!tickets.length&&<p>Create your first ticket to start tracking requests.</p>}</div></>}
+ <div className="panel"><h3>Recently updated</h3>{[...tickets].sort((a,b)=>b.modified.localeCompare(a.modified)).slice(0,6).map(row)}{!tickets.length&&<p>{data.personal?'Your assigned tickets will appear here.':'Create your first ticket to start tracking requests.'}</p>}</div></>}
  {view==='Tickets'&&<div className="panel"><h3>{items.length} tickets</h3>{items.map(row)}{!items.length&&<p>No tickets match this view.</p>}</div>}
  {view==='Board'&&<div className="board">{states.map(x=><div key={x}><h3><Badge value={x}/> {items.filter(t=>t.details.status===x).length}</h3>{items.filter(t=>t.details.status===x).map(row)}</div>)}</div>}
  {view==='People'&&<div className="panel"><h3>Requesters</h3>{Array.from(new Set(tickets.map(t=>t.details.requester))).map(x=><button className="legend" key={x} onClick={()=>{go('Tickets');find(x)}}>{x}<b>{tickets.filter(t=>t.details.requester===x).length}</b></button>)}<h3>Agents</h3>{Array.from(new Set(tickets.map(t=>t.details.agent).filter(Boolean))).map(x=><button className="legend" key={x} onClick={()=>{go('Tickets');find(x)}}>{x}<b>{tickets.filter(t=>t.details.agent===x).length}</b></button>)}</div>}
- {view==='Settings'&&<div className="caseGrid">
+ {view==='Settings'&&data.settingsPanel}
+ {view==='Settings'&&!data.settingsPanel&&<div className="caseGrid">
  {manager&&<Staff members={data.staff} owner={email} demo={!!demo} change={async change=>{
    if(!demo){await send(change);await load();return}
    const staff=change.op==='add-staff'

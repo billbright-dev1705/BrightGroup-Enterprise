@@ -145,3 +145,7 @@
 .deskApp .metrics button:nth-child(4n+3){background:#def8ed;color:#125c44}
 .deskApp .metrics button:nth-child(4n){background:#ffe5ed;color:#931a41}
 .deskApp .metrics button:hover{border-color:currentColor}
+
+.deskTools{display:flex;gap:6px;flex-wrap:wrap}.deskApp .panel{overflow-wrap:anywhere;min-width:0}.deskApp .panel code{user-select:all}.deskApp .panel form p,.deskApp aside p{line-height:1.55;color:#4d617a}.deskApp .panel>h3:not(:first-child){margin-top:24px}
+.deskApp .inside>.line{flex-wrap:wrap;gap:10px}.deskApp .caseGrid textarea{white-space:pre-wrap}.deskApp .log p{white-space:pre-wrap}
+@media(max-width:700px){.deskTools{order:3;width:100%}.deskApp .caseGrid .pair{grid-template-columns:1fr}.deskApp .inside>.line select{max-width:52%}}

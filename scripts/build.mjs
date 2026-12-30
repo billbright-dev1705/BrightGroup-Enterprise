@@ -9,7 +9,7 @@ import { renderToString } from 'react-dom/server'
 await rm('public', {force:true, recursive:true})
 await mkdir('public/apps/billing', {recursive:true})
 for (const file of ['employees.html','accounts.css','client.js','employee.js','counter.html',
-  'workspace.css','counter.js','counter.css','error.html','robots.txt','assets','apps/amc']) {
+  'workspace.css','counter.js','counter.css','error.html','robots.txt','assets']) {
   await cp(file, 'public/'+file, {recursive:true})
 }
 const bundle = {bundle:true, jsx:'automatic', define:{'process.env.NODE_ENV':'"production"'}}
@@ -39,26 +39,27 @@ await cp('web/merchant.css','public/merchant.css')
 
 await mkdir('public/desk',{recursive:true})
 await cp('web/desk.css','public/desk/desk.css')
-await cp('apps/amc/index.html','public/desk/index.html')
-await build({...bundle,entryPoints:['web/desk/login.tsx','web/desk/preview.tsx'],outdir:'public/desk',
+await mkdir('public/apps/amc',{recursive:true})
+await build({...bundle,entryPoints:['web/desk/login.tsx','web/desk/preview.tsx','web/desk/index.tsx'],outdir:'public/desk',
   format:'esm',minify:true,splitting:true,chunkNames:'chunks/[name]-[hash]',target:'es2020'})
-for(const page of ['login','preview']){
+for(const page of ['login','preview','index']){
  const demo=page==='preview'
  const isolation=demo?'<meta http-equiv="Content-Security-Policy" content="connect-src \'none\'; form-action \'none\'">':''
  const html=`<!doctype html>
 <html lang="en-IN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">${isolation}
-<title>Bright Desk · ${demo?'Ticket demo':'Staff login'} | Elloling</title>
+<title>Bright Desk · ${demo?'Ticket demo':page==='index'?'Workspace':'Staff login'} | Elloling</title>
 <link rel="icon" href="/assets/elloling-el.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/merchant.css">${demo?'<link rel="stylesheet" href="/desk/desk.css">':''}
+<link rel="stylesheet" href="/merchant.css">${page!=='login'?'<link rel="stylesheet" href="/desk/desk.css">':''}
 </head><body><div id="desk">Opening Bright Desk…</div>
 ${demo?'':'<script src="/client.js"></script>'}<script type="module" src="/desk/${page}.js"></script>
 </body></html>`
  await writeFile('public/desk/'+page+'.html',html)
 }
 const workspace=await readFile('public/desk/index.html','utf8')
-if(!workspace.includes('src="/apps/amc/desk.js"')||!workspace.includes('src="/client.js"'))throw Error('Desk staff bundle is missing')
+await writeFile('public/apps/amc/index.html',workspace)
+if(!workspace.includes('src="/desk/index.js"')||!workspace.includes('src="/client.js"'))throw Error('Desk staff bundle is missing')
 
 
 // Billing and Desk share the same mark, including the server-rendered and legacy shells.
