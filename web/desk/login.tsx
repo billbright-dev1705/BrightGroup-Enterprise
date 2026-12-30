@@ -97,9 +97,9 @@ function Login(){
    <div className="authSwitch"><a href="/brightdesk#pricing">View plans</a> · <button className="link" disabled={busy} onClick={cancel}>Sign out</button></div>
    {error&&<div role="alert">{error}</div>}
  </Access>
- return <Access desk trial={false}>
+ return <Access desk trial={mode==='signup'&&creating&&!sent}>
    <h1>{step.mfa?'Verify your sign-in':sent?'Confirm your email':mode==='signup'?creating?'Create your Bright Desk account':'Join Bright Desk':mode==='reset'?'Set your password':expected?'Sign in to your team':'Log in to Bright Desk'}</h1>
-   <p>{step.mfa?'Enter your six-digit authenticator code.':sent?'Enter the latest code sent to '+email+'. If you already have an account, sign in or reset your password.':mode==='signup'?'Confirm your work email, then sign in to '+(creating?'set up your company.':'accept your invitation with the temporary password from your admin.'):mode==='reset'?'Use a code to set your Elloling password. This also changes your password if you use this email for Billing.':'Use your work email and personal password. Previously signed in with a link or Google? Set a password below.'}</p>
+   <p>{step.mfa?'Enter your six-digit authenticator code.':sent?'Enter the latest code sent to '+email+'. If you already have an account, sign in or reset your password.':mode==='signup'?'Confirm your work email, then sign in to '+(creating?'set up your company.':'accept your invitation with the temporary password from your admin.'):mode==='reset'?'Use a code to set your Elloling password. This also changes your password if you use this email for Billing.':'Use your work email and personal password. First time using a password? Set a password below.'}</p>
    {confirmed&&<p role="status">Email confirmed. Sign in with your personal password.</p>}
    <form method="post" onSubmit={submit} key={step.mfa?'verify':mode+sent}>
     {step.mfa?<>{step.secret&&<div>Add this setup key to your authenticator app and keep it private.

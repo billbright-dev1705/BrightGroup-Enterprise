@@ -34,7 +34,7 @@ do $$begin
 end$$;
 select public.ensure((select status='Resolved' and technician='Agent' from public.tickets));
 select public.as_fixture('owner@example.org');
-select public.ensure(public.elloling_change_factor(true)); 
+select public.ensure(public.elloling_change_factor(true));
 select public.ensure(not public.elloling_desk_policy());
 select public.ensure(not exists(select from public.tickets));
 reset role;
@@ -42,11 +42,11 @@ select public.ensure((select count(*)=1 from bgoc_private.invite_password));
 select public.ensure((select attempts=0 and expires=now()+interval '48 hours' from bgoc_private.invite_password));
 set role authenticated;
 select public.as_fixture('other@example.org');
-do $declare i uuid:=(public.elloling_desk_entry(null,null,null,null)->'invitations'->0->>'id')::uuid;
+do $check$declare i uuid:=(public.elloling_desk_entry(null,null,null,null)->'invitations'->0->>'id')::uuid;
 begin
  for j in 1..5 loop perform public.ensure(public.elloling_desk_entry(null,i,'wrong',null)->>'invalid'='true'); end loop;
  perform public.ensure(public.elloling_desk_entry(null,i,'Fixture!notReal456',null)->>'invalid'='true');
-end$;
+end$check$;
 reset role;
 select public.ensure((select attempts=5 from bgoc_private.invite_password));
 rollback;

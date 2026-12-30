@@ -140,7 +140,7 @@ function Editor({agents,item,save,cancel,busy,live,progress}:{live:boolean,progr
  const local=new Date(Date.parse(d.due)-new Date(d.due).getTimezoneOffset()*60000).toISOString().slice(0,16)
  const field=(k:Exclude<keyof Details,'tasks'|'watch'>,label:string,options?:string[])=><label>{label}{options?
  <select value={d[k]} onChange={e=>patch({[k]:e.target.value})}>{options.map(x=><option key={x} value={x}>{k==='priority'?priorityText[x]:x||'Unassigned'}</option>)}</select>:
- <input list={k==='agent'?'desk-agents':undefined} type="text" placeholder={k==='requester'?'Enter a name, phone number or email':undefined} maxLength={k==='subject'?160:120} required={k==='subject'||k==='requester'} value={d[k]} onChange={e=>patch({[k]:e.target.value})}/>}</label>
+ <input list={k==='agent'?'desk-agents':undefined} type="text" placeholder={k==='requester'?'Enter a name, phone number or email':undefined} maxLength={k==='subject'?180:k==='email'?254:k==='phone'?22:k==='invoice'?80:120} required={k==='subject'||k==='requester'} value={d[k]} onChange={e=>patch({[k]:e.target.value})}/>}</label>
  if(progress&&item)return <form className="caseGrid" onSubmit={e=>{e.preventDefault();save(d,note)}}>
   <section className="panel"><small>{numberOf(item)} · {d.requester}</small><h2>{d.subject}</h2>
    <Badge value={d.priority}/> <Badge value={d.status}/><p>{d.description}</p><p>{d.email} {d.phone}</p><p>{d.category} · {d.mode} · {d.agent}</p>
@@ -168,7 +168,7 @@ function Editor({agents,item,save,cancel,busy,live,progress}:{live:boolean,progr
  <div className="pair">{field('invoice','Invoice reference')}<label>Cost (₹)<input type="number" min="0" step="0.01" max="99999999" required value={d.cost} onChange={e=>patch({cost:e.target.value})}/></label></div></>}{field('group','Group')}{field('department','Department')}{field('tags','Tags')}
  <label>Resolution due<input required type="datetime-local" value={local} onChange={e=>{if(e.target.value)patch({due:new Date(e.target.value).toISOString()})}}/></label>
  {finished(d)&&d.tasks.some(t=>!t.done)&&<p role="alert">Finish all tasks before closing.</p>}
- <div className="line"><button type="button" onClick={cancel}>Cancel</button><button disabled={busy||live&&!contact||finished(d)&&d.tasks.some(t=>!t.done)} className="solid">{item?'Update':'Create ticket'}</button></div></aside></form>
+ <div className="line"><button type="button" onClick={cancel}>Cancel</button>{live&&!contact&&<small>Add a customer name, phone or email.</small>}<button disabled={busy||live&&!contact||finished(d)&&d.tasks.some(t=>!t.done)} className="solid">{item?'Update':'Create ticket'}</button></div></aside></form>
 }
 function Subscribe({current}:{api:API,current:any}){
  return <section className="panel"><h2>Bright Desk · ₹499 per month</h2>

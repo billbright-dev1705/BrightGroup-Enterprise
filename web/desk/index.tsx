@@ -9,8 +9,11 @@ type Ticket=Pick<Details,'subject'|'customer'|'phone'|'email'|'customer_type'|'m
 }
 const levels=['Urgent','High','Medium','Low']
 function ticket(t:Ticket):Item{
- const m=t.desk_details||{},defaults=initial(),due=m.due&&Number.isFinite(Date.parse(m.due))?m.due:new Date(Date.parse(t.created_at)+86400000).toISOString()
- const details:Details={...defaults,...m,subject:t.subject,requester:t.customer||t.phone||t.email,
+ const raw=t.desk_details||{},defaults=initial()
+ const m=Object.fromEntries(Object.entries(raw).filter(([k,v])=>typeof v==='string'&&['type','source','group','department','tags','impact','urgency','resolution'].includes(k)))
+ const tasks=Array.isArray(raw.tasks)?raw.tasks.filter(x=>x&&typeof x.name==='string'&&typeof x.done==='boolean').slice(0,60):[]
+ const due=typeof raw.due==='string'&&Number.isFinite(Date.parse(raw.due))?new Date(raw.due).toISOString():new Date(Date.parse(t.created_at)+86400000).toISOString()
+ const details:Details={...defaults,...m,tasks,watch:raw.watch===true,subject:t.subject,requester:t.customer||t.phone||t.email,
    customer:t.customer||'',phone:t.phone||'',email:t.email||'',customer_type:t.customer_type,category:t.category,
    mode:t.mode,billing:t.billing,cost:String(t.cost),invoice:t.invoice||'',description:t.description,agent:t.technician||'',
    status:bucket(t.status),stage:t.status,priority:levels[priorities.indexOf(t.priority)]||'Medium',due}
