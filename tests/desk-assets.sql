@@ -32,7 +32,7 @@ select set_config('test.asset',(select id::text from public.desk_assets where ta
 select public.as_fixture('agent@gmail.com');
 select public.ensure(public.elloling_desk_entry(null,(public.elloling_desk_entry(null,null,null,null)->'invitations'->0->>'id')::uuid,'wrong',null)->>'invalid'='true');
 select public.ensure(public.elloling_desk_entry(null,(public.elloling_desk_entry(null,null,null,null)->'invitations'->0->>'id')::uuid,'Fixture!notReal123',null)->>'joined'='true');
-select public.ensure((select count(*)=1 and min(subject)='Edited' from public.tickets));
+select public.ensure((select count(*)=1 and min(subject)='Test one' from public.tickets));
 select public.ensure((select count(*)=1 and min(tag)='IT-001' from public.desk_assets));
 update public.desk_assets set state='Retired';
 select public.ensure((select state='In repair' from public.desk_assets));

@@ -80,7 +80,7 @@ test("Desk requires workspace eligibility, excludes Enterprise from trial and lo
    }
    const data={"/auth/v1/user":{id:"sample",factors:[{factor_type:"totp",status:"verified"}]},"/rest/v1/employee_profiles":[{role,active:true}],
      "/rest/v1/organizations":[{id:"team",name:"Fixture",active:true,plan:"free"}],
-     "/rest/v1/tickets":[],"/rest/v1/technicians":[]}
+     "/rest/v1/tickets":[],"/rest/v1/technicians":[],"/rest/v1/desk_assets":[]}
    assert.ok(Object.hasOwn(data,path))
    return Response.json(data[path])
  })
@@ -198,7 +198,7 @@ test('admin approvals are explicit, and technicians cannot assign or create work
  assert.equal((await add({gmail_approved:true})).statusCode,200)
  assert.equal((await add({email:'ari@example.org'})).statusCode,200)
  role='technician'
- for(const action of ['technician','ticket','update','domain','save-ticket','require-mfa'])assert.equal((await send(action,{},hdr)).statusCode,403)
+ for(const action of ['technician','ticket','update','domain','save-ticket','save-asset','require-mfa'])assert.equal((await send(action,{},hdr)).statusCode,403)
  assert.equal(saved.length,2)
 })
 
@@ -245,4 +245,32 @@ test('Signup codes confirm email but never create a staff cookie',async t=>{
  assert.equal(verified.statusCode,200)
  assert.equal(verified.headers['Set-Cookie'],undefined)
  assert.deepEqual(requests.map(u=>u.pathname),['/auth/v1/signup','/auth/v1/verify','/auth/v1/logout'])
+})
+
+test('Asset changes validate ownership inputs and optimistic locking',async t=>{
+ const token='test.'+Buffer.from(JSON.stringify({aal:'aal2'})).toString('base64url')+'.test'
+ const hdr={cookie:'__Host-bga='+token,'x-workspace-csrf':hash('workspace-csrf:'+token)}
+ const id='33333333-4444-4333-8444-555555555555'
+ const asset={id,revision:3,tag:'it-001',name:'Switch',kind:'Network',state:'In use',location:'Reception',serial:'',custodian:'',warranty:null}
+ let calls=0,path,body
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+  const p=new URL(url).pathname
+  if(p.endsWith('/user'))return Response.json({id:'user1',factors:[{factor_type:'totp',status:'verified'}]})
+  if(p.endsWith('/employee_profiles'))return Response.json([{active:true,role:'admin'}])
+  if(p.endsWith('/organizations'))return Response.json([{id:'company',active:true}])
+  if(p.endsWith('/elloling_desk_status'))return Response.json({state:'enterprise'})
+  if(p.endsWith('/desk_assets')){
+    path=url;body=JSON.parse(init.body)
+    return Response.json(calls++?[]:[{id}])
+  }
+  throw Error('unexpected')
+ })
+ const save=extra=>send('save-asset',{...asset,...extra},hdr)
+ assert.equal((await save({organization_id:'foreign'})).statusCode,400)
+ assert.equal((await save({state:'Deleted'})).statusCode,400)
+ assert.equal((await save({})).statusCode,200)
+ assert.match(path,/organization_id=eq.company&revision=eq.3/)
+ assert.equal(body.tag,'IT-001')
+ assert.ok(!('revision' in body))
+ assert.equal((await save({})).statusCode,409)
 })
