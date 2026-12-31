@@ -39,6 +39,8 @@ begin
  if tg_table_name='desk_assets' then
    new.revision=old.revision+1;
    new.modified=clock_timestamp();
+ elsif not bgoc_private.admin() and (tg_op='INSERT' or new.technician is distinct from old.technician) then
+   raise exception 'Admin required to assign work';
  elsif (tg_op='INSERT' and new.asset_id is not null) or (tg_op='UPDATE' and old.asset_id is distinct from new.asset_id) then
    if not bgoc_private.admin() or (new.asset_id is not null and not exists(
     select from public.desk_assets where id=new.asset_id and organization_id=new.organization_id and state<>'Retired'))
@@ -48,6 +50,6 @@ begin
 end$$;
 revoke execute on function bgoc_private.desk_asset_guard() from public,anon,authenticated;
 create trigger version_asset before update on public.desk_assets for each row execute function bgoc_private.desk_asset_guard();
-create trigger validate_ticket_asset before insert or update of asset_id on public.tickets for each row execute function bgoc_private.desk_asset_guard();
+create trigger validate_ticket_asset before insert or update of asset_id,technician on public.tickets for each row execute function bgoc_private.desk_asset_guard();
 notify pgrst, 'reload schema';
 commit;

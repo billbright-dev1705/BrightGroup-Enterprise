@@ -74,16 +74,14 @@ function Settings({team,session,plan,link,request,demo}:{request:Request,demo:bo
  <button className="solid" disabled={busy}>{member?'Replace password':'Create invitation'}</button> {member&&<button type="button" onClick={()=>select(undefined)}>Cancel</button>}</fieldset></form>:<p>Ask your workspace admin about access or assignments.</p>}</aside>
  </div>
 }
-const root=createRoot(document.getElementById('desk')!)
-export async function mount(request:Request,demo=false){
- try{
+export async function workspace(request:Request,demo:boolean,origin:string){
  const session=await request('session')
  if(!session.desk){location.replace('/desk/login');return}
  const plan=await request('open-desk')
  const remaining=Date.parse(plan.until)-Date.parse(plan.serverTime)
  if(remaining>0&&remaining<2147483000)setTimeout(()=>location.replace('/desk/login'),remaining+100)
  const label=demo?'Demo workspace':plan.state==='enterprise'?'Enterprise':(plan.state==='trial'?'Trial':'Subscription')+(plan.until?' until '+new Date(plan.until).toLocaleDateString('en-IN'):'')
- const link=location.origin+'/desk/login?workspace='+encodeURIComponent(session.workspaceId)
+ const link=origin+'/desk/login?workspace='+encodeURIComponent(session.workspaceId)
  let rows:Ticket[]=[],admin=false
  async function api(body:any){
    const {op,id,revision,note='',details}=body.data
@@ -111,6 +109,11 @@ export async function mount(request:Request,demo=false){
      throw e
    }
  }
- root.render(<Desk demo={demo} api={api} logout={async()=>{if(demo){location.assign("/brightdesk");return}await request('logout');location.replace(link)}}/>)
-}catch{root.render(<main className="helpDesk setup"><a href="/desk/login">Return to Desk sign-in</a></main>)}
+ const first=await api({data:{op:'load'}})
+ return <Desk first={first} demo={demo} api={api} logout={async()=>{if(demo){location.assign("/brightdesk");return}await request('logout');location.replace(link)}}/>
+}
+export async function mount(request:Request,demo=false){
+ const root=createRoot(document.getElementById('desk')!)
+ try{root.render(await workspace(request,demo,location.origin))}
+ catch{root.render(<main className="helpDesk setup"><a href="/desk/login">Return to Desk sign-in</a></main>)}
 }

@@ -320,7 +320,7 @@ export default async function handler(req,res){
       await call(rest+"rpc/elloling_desk_invite","POST",{person:contact.name,addr:contact.email,mobile:contact.phone,approved:gmail_approved,starter})
       return ok({ok:true})
     }
-    if(p.role==="technician"&&!["status","progress"].includes(action))fail(403)
+    if(!admin&&!["status","progress"].includes(action))fail(403)
     if(action==="progress"){
       shape(b,"id from status note")
       check(typeof b.id==="string"&&uuid.test(b.id)&&statuses.includes(b.from)&&statuses.includes(b.status)&&typeof b.note==="string"&&b.note.length<=1000&&(b.status!==b.from||b.note.trim()))

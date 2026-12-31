@@ -185,16 +185,14 @@ function Editor({agents,item,save,cancel,busy,assets,link,progress}:{assets:Asse
  {field('customer_type','Customer type',types)}{field('mode','Service mode',modes)}</div>{field('billing','Billing',bills)}
  <div className="pair">{field('invoice','Invoice reference')}<label>Cost (₹)<input type="number" min="0" step="0.01" max="99999999" required value={d.cost} onChange={e=>patch({cost:e.target.value})}/></label></div></details>
  {finished(d)&&d.tasks.some(t=>!t.done)&&<p role="alert">Finish all tasks before closing.</p>}
- <div className="line"><button type="button" onClick={cancel}>Cancel</button>{!contact&&<small>Add a customer name, phone or email.</small>}<button disabled={busy||!contact||finished(d)&&d.tasks.some(t=>!t.done)} className="solid">{item?'Save changes':'Create ticket'}</button></div></aside></form>
+ <div className="line"><button type="button" onClick={cancel}>Cancel</button>{!contact&&<small>Add a customer name, phone or email.</small>}<button disabled={busy||!contact||finished(d)&&d.tasks.some(t=>!t.done)} className="solid">{busy?'Saving…':item?'Save changes':'Create ticket'}</button></div></aside></form>
 }
-type Props={api:API,logout:()=>void,demo?:boolean}
-export function Desk({api,logout,demo}:Props){
- const [data,set]=useState<Model|undefined>(undefined),[view,select]=useState(!demo&&location.hash==='#settings'?'Settings':'Dashboard'),[search,find]=useState(''),[filter,choose]=useState('All'),[editor,edit]=useState<Item|null>(),[error,warn]=useState(''),[notice,say]=useState(''),[busy,wait]=useState(false),[menu,toggle]=useState(false),[linked,link]=useState(''),[owner,assign]=useState('')
+type Props={first:Model,api:API,logout:()=>void,demo?:boolean}
+export function Desk({first,api,logout,demo}:Props){
+ const [data,set]=useState<Model>(first),[view,select]=useState(!demo&&typeof location!=='undefined'&&location.hash==='#settings'?'Settings':'Dashboard'),[search,find]=useState(''),[filter,choose]=useState('All'),[editor,edit]=useState<Item|null>(),[error,warn]=useState(''),[notice,say]=useState(''),[busy,wait]=useState(false),[menu,toggle]=useState(false),[linked,link]=useState(''),[owner,assign]=useState('')
  function go(v:string,f='All'){if(!demo)history.replaceState(null,'',v==='Settings'?'#settings':location.pathname);select(v);choose(f);find('');edit(undefined);toggle(false);warn('');say('');link('');assign('');window.scrollTo(0,0)}
  const send=(payload:object)=>api({action:'desk',data:payload})
  async function load(){set(await send({op:'load'}))}
- useEffect(()=>{load().catch(e=>warn(message(e)))},[])
- if(!data)return <main className="helpDesk setup">{error||'Loading Desk…'}{error&&<button onClick={()=>location.reload()}>Retry</button>}</main>
  const ws=data.workspace,tickets=data.tickets,manager=data.manager
  const chartCats=Array.from(new Set(tickets.map(t=>t.details.category))).sort()
  const openTicket=(ticket:Item|null,asset='')=>{go('Tickets');link(asset);edit(ticket)}
@@ -226,7 +224,7 @@ export function Desk({api,logout,demo}:Props){
  <button onClick={logout}><LogOut size={17}/>{demo?'Exit demo':'Log out'}</button></nav>
  <main><header><button aria-label="Menu" className="menuDesk" onClick={()=>toggle(!menu)}><Menu/></button><b>{ws.details.company}</b>
  <label><Search size={16}/><input aria-label="Search tickets" placeholder="Search tickets, people or keywords" value={search} onChange={e=>{select('Tickets');edit(undefined);find(e.target.value)}}/></label>
- {!data.personal&&<button className="solid" onClick={()=>{openTicket(null)}}><Plus size={16}/>New ticket</button>}</header>
+ {manager&&<button className="solid" onClick={()=>{openTicket(null)}}><Plus size={16}/>New ticket</button>}</header>
  <div className="inside">{demo&&<p className="noticeDesk">Demo · Fictional data only. Changes reset on refresh. <a href="/brightdesk">Back to Desk</a></p>}
  {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
  {editor!==undefined?<Editor assets={data.assets} link={linked} progress={data.personal||!manager} agents={Array.from(new Set(data.staff.map(m=>m.name)))} key={editor?.id||'new'} item={editor||undefined} busy={busy} cancel={()=>go('Tickets')} save={(details,note)=>save(editor?{op:'edit',id:editor.id,revision:editor.revision,details,note}:{op:'create',details})}/>:<>

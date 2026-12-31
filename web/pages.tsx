@@ -19,7 +19,7 @@ export const pages = {
   blog:['blog.html','Retail POS, inventory and service ticket blog','Explore practical guides for Indian shops and service teams. Compare POS software, set up inventory, practise a sale and track repairs.'],
   home:['index.html','Billing software and help desk for small businesses in India','Explore Bright Billing for retail POS and stock management, and Bright Desk for repair tickets. Try the demos and find the right workspace for your team.'],
   billing:['brightbilling.html','Bright Billing – Retail POS billing software in India','Find items by SKU, track inventory and print non-GST receipts with Bright Billing. Try the point of sale free for 7 days. Plus starts at ₹399 monthly.'],
-  desk:['brightdesk.html','Bright Desk – Service ticket software for repair teams','Log a repair, assign a technician and track each ticket. Try the interactive demo or sign in with your staff account.'],
+  desk:['brightdesk.html','Bright Desk – IT ticketing and asset management software','Track IT support tickets, assign technicians and link devices to repair history. Try the Bright Desk demo or start a seven-day workspace trial in India.'],
   demo:['apps/billing/index.html','Try Bright Billing','Test a sample checkout with fictional products.'],
   help:['help.html','Help and policies','Account access, privacy, cancellations and support for Elloling.']
 }
@@ -136,33 +136,64 @@ function Queue(){
       {stages.map((s,j)=><option key={s} value={j}>{s}</option>)}</select>
   </div>)}<div className="queueEnd" aria-live="polite"><CircleCheck size={17}/>{states.filter(x=>x===2).length} of 3 resolved</div></div>
 }
+const scenarios=[
+ {label:'IT support',title:'A whole floor loses Wi-Fi.',desc:'Start with the incident affecting the most people. Link the router and hand the ticket to your network technician. The next shift can see which device failed and who took the call.',name:'Reception router',tag:'NW-101',owner:'Priya',type:'Incident',category:'Networking',sub:'Connectivity',item:'Wi-Fi',priority:'P1 · Critical',stage:'In progress',tone:'s1',steps:['Check the switch and router','Restore access on both floors','Confirm the fix with reception']},
+ {label:'Repair centres',title:'A printer comes back with the same fault.',desc:'Search the asset tag before opening another repair. Check the last fix and the warranty date, then assign the job to the right bench.',name:'Laser printer',tag:'PR-080',owner:'Meera',type:'Problem',category:'Printer',sub:'Printing',item:'Paper jam',priority:'P2 · High',stage:'Pending',tone:'s0',steps:['Review previous repairs','Inspect tray 1 and pickup rollers','Test with the customer’s paper']},
+ {label:'Office teams',title:'A new colleague needs a laptop.',desc:'Find a device in stock, assign a technician and set a due date. Track setup in the ticket, then update the asset register when the device changes hands.',name:'Office laptop',tag:'IT-120',owner:'Karthik',type:'Service request',category:'Employee services',sub:'Lifecycle',item:'Onboarding',priority:'P3 · Medium',stage:'Resolved',tone:'s2',steps:['Select a laptop from stock','Install approved applications','Record who received the laptop']}
+]
+function DeskTour(){
+ const [index,choose]=useState(0),example=scenarios[index]
+ return <section className="tourBand" id="asset-management"><div className="wrap block">
+ <div className="label"><Package/> Bright Desk in practice</div>
+ <h2>From a support ticket to a device’s service history.</h2>
+ <div className="tourTabs" role="group" aria-label="Choose a support example">{scenarios.map((s,i)=><button key={s.label} aria-pressed={index===i} onClick={()=>choose(i)}>{s.label}</button>)}</div>
+ <div className="tourGrid" aria-live="polite">
+ <div><h3>{example.title}</h3><p>{example.desc}</p>
+ <ol>{example.steps.map((step,i)=><li key={step}><span>{i+1}</span>{step}</li>)}</ol>
+ <a className="textLink" href="/desk/preview">Try it in the demo <ArrowRight/></a></div>
+ <article><div className="tourHead"><span>Sample ticket · #10{8-index}</span><b className={example.tone}>{example.stage}</b></div>
+ <div className="tourDevice"><Package size={25}/><div><strong>{example.name}</strong><small>{example.tag} · {example.type}</small></div></div>
+ <dl>{[['Priority',example.priority],['Technician',example.owner],['Category',example.category],['Subcategory',example.sub],['Item',example.item]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></article>
+ </div></div></section>
+}
+function DeskFAQ(){
+ const questions=[
+ ['Can I edit a ticket or change technicians?', 'Yes. Open the ticket, change the details or choose another technician, and save. The activity history records the handover. The previous technician loses access to that assignment.'],
+ ['What can I track in the IT asset register?', 'Record an asset tag, serial number, location, assigned person and warranty date. Filter by devices in stock, in use, in repair or retired. Open a device to see its linked tickets.'],
+ ['How does Desk help prioritise incidents?', 'Choose impact and urgency to see a suggested priority from P1 (critical) through P4 (low). The administrator decides whether to apply it. A broken keyboard and a company-wide network outage can take different paths.'],
+ ['Can my team use ITIL-style categories?', 'Choose a work type such as incident, service request, problem or change. Then narrow the affected service by category, subcategory and item. For example, choose Networking, Connectivity and Wi-Fi.'],
+ ['Who can see my company’s records?', 'Workspace admins manage the asset register and tickets. Technicians see tickets assigned to them and the assets linked to that work. Your admin can require an authenticator for the team.'],
+ ['What happens after the trial?', 'Desk Subscription is ₹499 a month. Access locks after seven days if unpaid. Enterprise customers arrange terms with sales. Bright Billing is sold separately.']
+ ]
+ return <section className="wrap block deskAnswers"><h2>Questions about Bright Desk</h2>
+ {questions.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}
+ <div className="actions"><a className="btn" href="/desk/login?create=1">Create a workspace <ArrowRight/></a>
+ <a className="textLink" href="/blog/repair-service-ticket-tracking">Read the repair ticket guide <ArrowRight/></a></div>
+ </section>
+}
 function Product({billing}:{billing:boolean}){
   const features=billing?[
     [Barcode,'Find items fast','Scan a barcode with a keyboard scanner or type a product name to add it to the bill.'],
     [Package,'Know what’s left','Check available stock as you sell. The staff counter updates quantities when you record a sale.'],
     [Printer,'Hand over a receipt','Confirm cash, UPI or card payment separately, then print a non-GST receipt or save a PDF.']
   ] as const:[
-    [TicketCheck,'Capture the issue','Record the problem and its priority. Give the customer one ticket number to follow up on.'],
-    [Users,'Assign the work','Choose a technician and keep repair notes with the ticket for the next shift.'],
-    [ListChecks,'Track the repair','Filter by status to find jobs waiting on parts, customer approval or a final quality check.']
+    [TicketCheck,'Capture the issue','Enter a name, a phone number or an email. Categorise the issue and choose a priority from P1 to P4.'],
+    [Users,'Assign the work','Assign a technician, edit the details or reassign a job. Keep private notes with the ticket for the next shift.'],
+    [ListChecks,'Track the repair','Link the affected device, set a due date and follow the job from diagnosis to the final quality check.']
   ] as const
   return <>
     <section className={'productHero '+(billing?'mint':'lavender')}><div className="wrap split">
       <div><div className="label">{billing?<ReceiptText/>:<Headset/>} {billing?'Bright Billing POS':'Bright Desk'}</div>
-      <h1>{billing?<>Keep the line<br/>moving.</>:<>Every ticket.<br/>One inbox.</>}</h1>
-      <p>{billing?'POS billing software for Indian shops. Find products by name or SKU, track stock and print a non-GST receipt in one checkout.':'Log a request, assign a technician and track the repair to completion. Try changing a status in the sample queue.'}</p>
-      <div className="actions"><a className="btn" href={billing?'/billingsys/create':'/desk/login'}>{billing?'Create account':'Desk login'} <ArrowUpRight/></a>
+      <h1>{billing?<>Keep the line<br/>moving.</>:<>IT tickets.<br/>One inbox.</>}</h1>
+      <p>{billing?'POS billing software for Indian shops. Find products by name or SKU, track stock and print a non-GST receipt in one checkout.':'Help desk software for IT teams and repair centres. Assign technicians, track equipment and see what fixed the last issue. Try changing a status in the sample queue.'}</p>
+      <div className="actions"><a className="btn" href={billing?'/billingsys/create':'/desk/login?create=1'}>{billing?'Create account':'Create workspace'} <ArrowUpRight/></a>
       {billing&&<a className="textLink" href="/pos">Open POS <ArrowUpRight/></a>}
       <a className="textLink" href={billing?'/admin/preview':'/desk/preview'}>{billing?'Try the demo':'Try the ticket demo'} <ArrowRight/></a></div></div>
       <div className="showcase">{billing?<Register/>:<Queue/>}</div>
     </div></section>
     <section id="features" className="wrap block"><h2>{billing?'From scan to receipt.':'From first call to fix.'}</h2>
     <div className="features">{features.map(([Icon,title,detail])=><article key={title}><Icon size={32}/><h3>{title}</h3><p>{detail}</p></article>)}</div></section>
-    {!billing&&<section className="serviceGuide wrap" aria-label="Ticket workflow">
-      <div><span className="s0">Assigned</span><h3>Who owns the repair?</h3><p>Choose a technician so the next shift knows who to ask.</p></div>
-      <div><span className="s1">In progress</span><h3>What’s holding it up?</h3><p>Record the diagnosis and flag parts or approvals you’re waiting for.</p></div>
-      <div><span className="s2">Resolved</span><h3>What fixed the issue?</h3><p>Leave a private note about the fix. Close the ticket when the customer confirms.</p></div>
-    </section>}
+    {!billing&&<DeskTour/>}
     {billing&&<section className="paper block" id="interactive-counter"><div className="wrap"><h2>Try a sale.</h2><p>Pick a few items and preview the receipt. No account or payment needed.</p><Counter compact/></div></section>}
   </>
 }
@@ -205,6 +236,6 @@ export function Page({page}:{page:PageId}){
   return <><a className="skip" href="#main">Skip to content</a><Header page={page}/><main id="main">
     {page==='contact'?<Contact/>:page==='privacy'?<Privacy/>:page==='security'?<Security/>:page==='faq'?<FAQ/>:article?<Article guide={article}/>:page==='blog'?<Blog/>:page==='home'?<Home/>:page==='help'?<Help/>:<Product billing={page==='billing'}/>}
     {page==='home'&&<PlanChoice/>}{page==='billing'&&<Industries/>}{(page==='billing'||page==='desk')&&<Pricing billing={page==='billing'}/>}
-    {page==='billing'&&<BillingQuestions/>}
+    {page==='billing'&&<BillingQuestions/>}{page==='desk'&&<DeskFAQ/>}
     {(page==='home'||page==='billing')&&<ReadingList/>}</main><Footer/></>
 }
