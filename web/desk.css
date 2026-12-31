@@ -198,3 +198,17 @@
 @media(min-width:701px){.helpDesk .panel .issue{grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr)) 1fr 18px}.helpDesk .board .issue{grid-template-columns:1fr 1fr}}
 @media(max-width:1000px){.stockSummary{grid-template-columns:1fr 1fr}.helpDesk .assetRow{grid-template-columns:1.3fr 1fr 100px}.assetRow>svg{display:none}}
 @media(max-width:700px){.helpDesk .assetRow{grid-template-columns:1fr 1fr;gap:8px}.assetTitle{grid-column:1/-1}.stockSummary{gap:8px}.helpDesk .stockSummary button{padding:10px;font-size:12px;gap:6px}.stockSummary strong{font-size:18px}.deskApp .helpDesk .issue svg{display:none}.helpDesk .queueTools label{width:100%;justify-content:space-between}.deskApp .queueTools select{min-width:0}.deskApp .issue>svg{display:none}.deskApp .inside>.line select{max-width:48%}.helpDesk .deskShortcuts{display:grid;grid-template-columns:1fr 1fr}}
+
+.deskQueues,.noteRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.deskQueues button{font-size:13px;border-radius:20px}
+.deskQueues strong{background:#e8eefb;color:#264887;padding:2px 7px;border-radius:20px;font-size:12px}
+.deskQueues button:nth-child(2) strong{background:#ffe4eb;color:#a2143c}
+.deskQueues button:nth-child(3) strong{background:#ffefcf;color:#824800}
+.helpDesk :is(.deskQueues,.queueTools) button[aria-pressed=true]{color:white;background:#193975;border-color:#193975}
+.helpDesk .noteBox{margin:16px 0;background:#fff9e9;border:1px solid #efdfb7;border-radius:10px;padding:12px}
+.helpDesk .noteBox label{margin:0 0 8px;color:#694714}
+.helpDesk .noteBox textarea{min-height:120px;background:#fffef8}
+.helpDesk .noteRow{justify-content:space-between}
+.helpDesk .noteRow select{width:auto;max-width:100%;font-size:13px}
+.helpDesk .queueTools label select{min-width:0;max-width:205px}
+@media(max-width:700px){.deskApp .inside .queueTools label{width:100%;justify-content:space-between}.deskApp .inside .queueTools label select{max-width:65%}.deskQueues{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.deskQueues button{font-size:12px;padding:8px;gap:5px;justify-content:space-between}}
