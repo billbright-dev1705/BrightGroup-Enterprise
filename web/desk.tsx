@@ -1,3 +1,4 @@
+import {quickViews,orderTickets,sortModes,type Sort,outlines,insertOutline} from './desk/queue'
 import {Assets,type Asset} from './desk/assets'
 import {catalog,categories as cats,suggestedPriority,workTypes} from '../lib/desk-catalog.mjs'
 import {Laptop,ArrowRightLeft,Pencil,ChevronRight} from 'lucide-react'
@@ -109,7 +110,7 @@ export type Item={number?:string,id:number|string,revision:number,created:string
 type Model={assets:Asset[],settingsPanel:React.ReactNode,tools:React.ReactNode,personal:boolean,label:string,staff:{name:string}[],manager:boolean,workspace:{details:{company:string}},tickets:Item[]}
 const stamp=(value:string)=>new Date(value).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})
 const finished=(d:Details)=>states.slice(2).includes(d.status)
-const late=(d:Details)=>!finished(d)&&Date.parse(d.due)<Date.now()
+const late=(d:Details)=>!finished(d)&&Date.parse(d.due)<Date.now() /* refreshed each minute */
 function Badge({value}:{value:string}){return <span className="pill" data-tone={value}><i/>{priorityText[value]||value}</span>}
 function Chart({title,options,items,field,filter}:{title:string,options:string[],items:Item[],field:'status'|'priority'|'category',filter:(v:string)=>void}){
  const counts=options.map(x=>items.filter(t=>t.details[field]===x).length)
@@ -124,6 +125,15 @@ function Chart({title,options,items,field,filter}:{title:string,options:string[]
  {field==='category'?<><span>{x}</span><progress value={counts[i]} max={Math.max(...counts,1)}/></>:<Badge value={x}/>}<b>{counts[i]}</b></button>)}</div></div></section>
 }
 const numberOf=(item:Item)=>item.number||'#INC-'+item.id
+function PrivateNote({note,change}:{note:string,change:(value:string)=>void}){
+ return <div className="noteBox">
+  <label>Private note<textarea placeholder="For your team only" value={note} onChange={e=>change(e.target.value)} maxLength={1000}/></label>
+  <div className="noteRow"><select aria-label="Insert note template" value="" onChange={e=>change(insertOutline(note,e.target.value))}>
+   <option value="" disabled>Insert template…</option>
+   {Object.keys(outlines).map(k=><option key={k} disabled={insertOutline(note,k)===note}>{k}</option>)}
+  </select><small>{note.length}/1000</small></div>
+ </div>
+}
 function Editor({agents,item,save,cancel,busy,assets,link,progress}:{assets:Asset[],link:string,progress?:boolean,agents:string[],item?:Item,save:(details:Details,note:string)=>void,cancel:()=>void,busy:boolean}){
  const [d,set]=useState(item?.details||{...initial(),asset:link}),[task,write]=useState(''),[note,comment]=useState('')
  const device=assets.find(a=>a.id===d.asset)
@@ -148,7 +158,7 @@ function Editor({agents,item,save,cancel,busy,assets,link,progress}:{assets:Asse
    <p>Due {stamp(d.due)}</p>{d.tasks.map((t,i)=><p key={i}>{t.done?'✓':'○'} {t.name}</p>)}<p>{d.resolution}</p>
    <h3>Activity</h3>{item.history.slice().reverse().map((h,i)=><div className="log" key={i}><small>{stamp(h.at)}</small><p>{h.note}</p></div>)}</section>
   <aside className="panel"><h3>Update progress</h3>{field('stage','Service stage',stages)}
-   <label>Private note<textarea value={note} onChange={e=>comment(e.target.value)} maxLength={1000}/></label>
+   <PrivateNote note={note} change={comment}/>
    <div className="line"><button type="button" onClick={cancel}>Back</button><button disabled={busy||item.details.stage===d.stage&&!note.trim()} className="solid">Save progress</button></div></aside></form>
  return <form className="caseGrid ticketEdit" onSubmit={e=>{e.preventDefault();save(d,note)}}>
  <div className="panel"><div className="line"><h2>{item?'Edit ticket · '+numberOf(item):'New ticket'}</h2><button type="button" onClick={()=>patch({watch:!d.watch})}><Star size={16} fill={d.watch?'#eeb42a':'none'}/>{d.watch?'Watching':'Watch'}</button></div>
@@ -166,7 +176,7 @@ function Editor({agents,item,save,cancel,busy,assets,link,progress}:{assets:Asse
  {d.tasks.map((t,i)=><label key={i} className="inline"><input type="checkbox" checked={t.done} onChange={()=>patch({tasks:d.tasks.map((v,j)=>i===j?{...v,done:!v.done}:v)})}/>{t.name}</label>)}
  <div className="line"><input aria-label="New task" placeholder="Add a task" value={task} maxLength={200} onChange={e=>write(e.target.value)}/><button type="button" disabled={!task.trim()||d.tasks.length>=60} onClick={()=>{patch({tasks:[...d.tasks,{name:task.trim(),done:false}]});write('')}}>Add</button></div>
  </details>
- {item&&<label>Private note<textarea value={note} onChange={e=>comment(e.target.value)} maxLength={1000}/></label>}
+ {item&&<PrivateNote note={note} change={comment}/>}
  <label>Resolution note {finished(d)&&'· Required'}<textarea placeholder="What fixed the issue?" maxLength={3000} required={finished(d)} value={d.resolution} onChange={e=>patch({resolution:e.target.value})}/></label>
  {item&&<><h3>Activity</h3>{item.history.slice().reverse().map((h,i)=><div className="log" key={i}><small>{stamp(h.at)}{h.by&&" · "+h.by}</small><p>{h.note||h.resolution}</p></div>)}<small>Created {stamp(item.created)}</small></>}</div>
  <aside className="panel">
@@ -190,25 +200,37 @@ function Editor({agents,item,save,cancel,busy,assets,link,progress}:{assets:Asse
 type Props={first:Model,api:API,logout:()=>void,demo?:boolean}
 export function Desk({first,api,logout,demo}:Props){
  const [data,set]=useState<Model>(first),[view,select]=useState(!demo&&typeof location!=='undefined'&&location.hash==='#settings'?'Settings':'Dashboard'),[search,find]=useState(''),[filter,choose]=useState('All'),[editor,edit]=useState<Item|null>(),[error,warn]=useState(''),[notice,say]=useState(''),[busy,wait]=useState(false),[menu,toggle]=useState(false),[linked,link]=useState(''),[owner,assign]=useState('')
+ const [sort,order]=useState<Sort>('Recently updated')
+ const [now,tick]=useState(()=>Date.now())
+ useEffect(()=>{const timer=setInterval(()=>tick(Date.now()),60000);return ()=>clearInterval(timer)},[])
  function go(v:string,f='All'){if(!demo)history.replaceState(null,'',v==='Settings'?'#settings':location.pathname);select(v);choose(f);find('');edit(undefined);toggle(false);warn('');say('');link('');assign('');window.scrollTo(0,0)}
  const send=(payload:object)=>api({action:'desk',data:payload})
  async function load(){set(await send({op:'load'}))}
  const ws=data.workspace,tickets=data.tickets,manager=data.manager
  const chartCats=Array.from(new Set(tickets.map(t=>t.details.category))).sort()
- const openTicket=(ticket:Item|null,asset='')=>{go('Tickets');link(asset);edit(ticket)}
+ const openTicket=(ticket:Item|null,asset='')=>{
+  if(!ticket||!['Tickets','Board'].includes(view))go('Tickets')
+  else{warn('');say('');toggle(false);window.scrollTo(0,0)}
+  link(asset);edit(ticket)
+ }
+ const backToQueue=()=>{edit(undefined);link('');warn('');window.scrollTo(0,0)}
  const assets=new Map(data.assets.map(a=>[a.id,a]))
  const tests:Record<string,(t:Item)=>boolean>={
  'Overdue':t=>late(t.details),'Due today':t=>!finished(t.details)&&new Date(t.details.due).toDateString()===new Date().toDateString(),
  Open:t=>t.details.status==='Open',Pending:t=>t.details.status==='Pending',Unassigned:t=>!t.details.agent&&!finished(t.details),Watching:t=>t.details.watch}
- const items=tickets.filter(t=>(!owner||t.details.agent===owner)&&(filter==='All'||(tests[filter]?.(t)??[t.details.priority,t.details.status,t.details.category,t.details.type,t.details.stage].includes(filter)))&&
- (numberOf(t)+' '+Object.values(t.details).join(' ')+' '+t.history.map(h=>h.note).join(' ')+' '+(assets.get(t.details.asset)?.tag||'')).toLowerCase().includes(search.trim().toLowerCase()))
+ const quick=quickViews(now)
+ const queues={...tests,...quick}
+ const matching=tickets.filter(t=>(!owner||t.details.agent===owner)&&(numberOf(t)+' '+Object.values(t.details).join(' ')+' '+t.history.map(h=>h.note).join(' ')+' '+(assets.get(t.details.asset)?.tag||'')).toLowerCase().includes(search.trim().toLowerCase()))
+ const items=orderTickets(matching.filter(t=>filter==='All'||(Object.hasOwn(queues,filter)?queues[filter](t):
+  [t.details.priority,t.details.status,t.details.category,t.details.type,t.details.stage].includes(filter))),sort)
  async function save(payload:any){
   if(busy)return
   wait(true);warn('')
   try{
      const saved=await send(payload)
      try{await load()}catch{location.reload();return}
-     go('Tickets')
+     if(payload.op==='edit')backToQueue()
+     else go('Tickets')
      say((saved?.number?saved.number+' · ':'')+'Ticket saved'+(saved?.notification?' · Assignment email '+saved.notification:''))
   }catch(e){warn(message(e));window.scrollTo(0,0)}finally{wait(false)}
  }
@@ -227,12 +249,17 @@ export function Desk({first,api,logout,demo}:Props){
  {manager&&<button className="solid" onClick={()=>{openTicket(null)}}><Plus size={16}/>New ticket</button>}</header>
  <div className="inside">{demo&&<p className="noticeDesk">Demo · Fictional data only. Changes reset on refresh. <a href="/brightdesk">Back to Desk</a></p>}
  {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
- {editor!==undefined?<Editor assets={data.assets} link={linked} progress={data.personal||!manager} agents={Array.from(new Set(data.staff.map(m=>m.name)))} key={editor?.id||'new'} item={editor||undefined} busy={busy} cancel={()=>go('Tickets')} save={(details,note)=>save(editor?{op:'edit',id:editor.id,revision:editor.revision,details,note}:{op:'create',details})}/>:<>
- <div className="line"><h1>{view}</h1>{data.tools}{['Board','Tickets'].includes(view)?<select aria-label="Filter" value={filter} onChange={e=>choose(e.target.value)}>{Array.from(new Set(['All',...Object.keys(tests),...states,...levels,...workTypes,...chartCats,...stages])).map(x=><option value={x} key={x}>{priorityText[x]||x}</option>)}</select>:<span>{data.label}</span>}</div>
+ {editor!==undefined?<Editor assets={data.assets} link={linked} progress={data.personal||!manager} agents={Array.from(new Set(data.staff.map(m=>m.name)))} key={editor?.id||'new'} item={editor||undefined} busy={busy} cancel={backToQueue} save={(details,note)=>save(editor?{op:'edit',id:editor.id,revision:editor.revision,details,note}:{op:'create',details})}/>:<>
+ <div className="line"><h1>{view}</h1>{data.tools}{['Board','Tickets'].includes(view)?<select aria-label="Filter" value={filter} onChange={e=>choose(e.target.value)}>{Array.from(new Set(['All',...Object.keys(queues),...states,...levels,...workTypes,...chartCats,...stages])).map(x=><option value={x} key={x}>{priorityText[x]||x}</option>)}</select>:<span>{data.label}</span>}</div>
  {view==='Assets'&&<Assets rows={data.assets} manager={manager} tickets={tickets} open={openTicket} save={async asset=>{const result=await send({op:'asset',asset});await load();return result.id}}/>}
- {['Tickets','Board'].includes(view)&&manager&&<div className="line queueTools">
- <label>Technician <select value={owner} onChange={e=>assign(e.target.value)}><option value="">All technicians</option>{data.staff.map(s=><option key={s.name}>{s.name}</option>)}</select></label>
- <button onClick={()=>go('Tickets','Unassigned')}>Unassigned</button><button onClick={()=>go(view)}>Clear filters</button></div>}
+ {['Tickets','Board'].includes(view)&&<>
+ <div className="deskQueues" role="group" aria-label="Quick ticket views">
+ {Object.entries(quick).map(([name,pred])=><button key={name} aria-pressed={filter===name} onClick={()=>choose(filter===name?'All':name)}>{name}<strong>{matching.filter(pred).length}</strong></button>)}
+ </div>
+ <div className="line queueTools">
+ {manager&&<label>Technician <select value={owner} onChange={e=>assign(e.target.value)}><option value="">All technicians</option>{data.staff.map(s=><option key={s.name}>{s.name}</option>)}</select></label>}
+ <label>Sort by <select value={sort} onChange={e=>order(e.target.value as Sort)}>{sortModes.map(x=><option key={x}>{x}</option>)}</select></label>
+ {manager&&<button aria-pressed={filter==='Unassigned'} onClick={()=>{assign('');choose('Unassigned')}}>Unassigned</button>}<button onClick={()=>go(view)}>Clear filters</button></div></>}
  {view==='Dashboard'&&!tickets.length&&<section className="panel welcomeDesk"><div><h2>{data.personal?'Your queue is ready':'Set up your service desk'}</h2><p>{data.personal?'Tickets assigned to you appear here.':'Start with a ticket or register the device you’re servicing.'}</p></div>
  {manager&&<div className="line"><button onClick={()=>go('Settings')}>Invite technicians</button><button onClick={()=>go('Assets')}>Register assets</button></div>}</section>}
  {['Dashboard','Reports'].includes(view)&&<>
