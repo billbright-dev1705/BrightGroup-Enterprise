@@ -130,7 +130,7 @@ test("Desk notes belong to the current staff ticket and stay inside the caller o
   if(u.pathname.endsWith('/organizations'))return Response.json([{id:team,active:true}])
   if(u.pathname.endsWith('/elloling_desk_status'))return Response.json({state:'paid'})
   assert.equal(u.searchParams.get('organization_id'),'eq.'+team)
-  if(u.pathname.endsWith('/technicians'))return Response.json([])
+  if(u.pathname.endsWith('/technicians')||u.pathname.endsWith('/desk_assets'))return Response.json([])
   assert.match(u.searchParams.get('select'),/ticket_internal_notes/)
   return Response.json([{id:team,ticket_internal_notes:{entries:[{text:team}]}}])
  })

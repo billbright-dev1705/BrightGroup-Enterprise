@@ -149,3 +149,52 @@
 .deskTools{display:flex;gap:6px;flex-wrap:wrap}.deskApp .panel{overflow-wrap:anywhere;min-width:0}.deskApp .panel code{user-select:all}.deskApp .panel form p,.deskApp aside p{line-height:1.55;color:#4d617a}.deskApp .panel>h3:not(:first-child){margin-top:24px}
 .deskApp .inside>.line{flex-wrap:wrap;gap:10px}.deskApp .caseGrid textarea{white-space:pre-wrap}.deskApp .log p{white-space:pre-wrap}
 @media(max-width:700px){.deskTools{order:3;width:100%}.deskApp .caseGrid .pair{grid-template-columns:1fr}.deskApp .inside>.line select{max-width:52%}}
+
+/* Shared ticket and asset workspace */
+.deskApp>main,.deskApp .panel,.deskApp .graph>div,.deskApp .line>*{min-width:0}
+.deskApp>nav{overflow:auto}
+.deskApp .panel{box-shadow:0 3px 10px #233e6305}
+.deskApp button:focus-visible,.deskApp summary:focus-visible{outline:3px solid #5693fa;outline-offset:2px}
+.deskApp fieldset{border:0;margin:0;padding:0;min-width:0}
+.helpDesk .queueTools,.helpDesk .queueTools label,.linkedAsset,.recommend,.recommend>span,.assetSearch,.assetTitle,.welcomeDesk,.stockSummary button{display:flex;align-items:center;gap:10px}
+.helpDesk .queueTools{justify-content:flex-start;background:white;padding:6px 14px;border:1px solid var(--border);border-radius:12px}
+.helpDesk .queueTools label{margin:6px auto 6px 0}
+.helpDesk .queueTools select{max-width:210px}
+.helpDesk .issue small{display:block;line-height:1.6;font-size:12px}.issue b{margin:2px 0}
+.helpDesk .issue svg{color:#758ba8}.helpDesk .issue:hover svg{color:var(--action)}
+.helpDesk .board .issue>svg{display:none}
+.helpDesk .panel .legend{gap:6px;font-size:13px;text-align:left}
+.helpDesk .legend progress{width:28%;flex-shrink:0}
+.helpDesk .panel .graph{align-items:center}.graph>div:last-child{max-height:242px;overflow:auto}
+.deskApp .panel h2{font-size:21px}.welcomeDesk{justify-content:space-between;flex-wrap:wrap}
+.deskApp .welcomeDesk{background:linear-gradient(115deg,#f9fdff,#e6f1ff)}
+.ticketEdit h3{font-size:15px}.ticketEdit .panel .line:first-child{margin-top:0}
+.ticketEdit .panel textarea{min-height:90px}
+.ticketEdit aside .line:last-child{margin-bottom:0}
+.helpDesk .deskFold{margin:16px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:14px 0}
+.deskFold summary{font-weight:650;cursor:pointer;color:#284b80}
+.deskApp .linkedAsset,.deskApp .recommend{background:#eef5ff;border-radius:10px;padding:10px 13px;color:#224e8d;font-size:13px;line-height:1.45}
+.deskApp .recommend{justify-content:space-between;flex-wrap:wrap}.recommend button{padding:6px 10px}
+.stockSummary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0 22px}
+.stockSummary button{background:white;font-size:14px;justify-content:flex-start}
+.stockSummary strong{margin-left:auto;font-size:23px}
+.stockSummary .dot{border-radius:100%;width:9px;height:9px;background:#4378cf}
+.stockSummary .dot1{background:#0d9b71}.stockSummary .dot2{background:#e49a1d}.stockSummary .dot3{background:#8592a8}
+.stockSummary button[aria-pressed=true]{border-color:#427ada;background:#e7efff}
+.assetSearch{margin:14px 0;padding:0 12px;border:1px solid var(--border);border-radius:9px;color:#758ba8}
+.helpDesk .assetSearch input{border:0;min-width:0;flex:1;background:none;margin:0}
+.helpDesk .assetRow,.helpDesk .assetLink{border:0;border-top:1px solid #e8eef5;border-radius:0;width:100%;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1.1fr) 105px 92px 20px;gap:16px;text-align:left;padding:18px 10px;overflow-wrap:anywhere}
+.helpDesk .assetRow:hover,.helpDesk .assetLink:hover{background:#f2f7ff}
+.helpDesk .assetLink{grid-template-columns:1fr 20px}
+.assetTitle svg{box-sizing:content-box;background:#edf1ff;color:#4162c1;padding:11px;border-radius:11px;flex-shrink:0}
+.assetTitle b,.assetRow small,.assetLink small{display:block;line-height:1.65}
+.assetState{display:inline-flex;color:#1b57ad;background:#e7f0ff;font-weight:650;padding:6px 11px;border-radius:100px;width:fit-content;font-size:12px}
+.assetState[data-state="In use"]{background:#dff7ed;color:#046b4c}
+.assetState[data-state="In repair"]{background:#fff2d5;color:#895016}
+.assetState[data-state="Retired"]{background:#edf0f4;color:#47566b}
+.assetDetail dl>div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #e7ecf3;padding:14px 0}
+.assetDetail dd{margin:0;font-weight:600;text-align:right}.assetDetail h2{margin-top:14px}
+.assetForm{max-width:820px;margin:auto}.emptyDesk{text-align:center;color:#63748d;padding:36px 12px}
+@media(min-width:701px){.helpDesk .panel .issue{grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr)) 1fr 18px}.helpDesk .board .issue{grid-template-columns:1fr 1fr}}
+@media(max-width:1000px){.stockSummary{grid-template-columns:1fr 1fr}.helpDesk .assetRow{grid-template-columns:1.3fr 1fr 100px}.assetRow>svg{display:none}}
+@media(max-width:700px){.helpDesk .assetRow{grid-template-columns:1fr 1fr;gap:8px}.assetTitle{grid-column:1/-1}.stockSummary{gap:8px}.helpDesk .stockSummary button{padding:10px;font-size:12px;gap:6px}.stockSummary strong{font-size:18px}.deskApp .helpDesk .issue svg{display:none}.helpDesk .queueTools label{width:100%;justify-content:space-between}.deskApp .queueTools select{min-width:0}.deskApp .issue>svg{display:none}.deskApp .inside>.line select{max-width:48%}.helpDesk .deskShortcuts{display:grid;grid-template-columns:1fr 1fr}}
