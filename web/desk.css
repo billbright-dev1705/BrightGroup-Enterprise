@@ -52,7 +52,7 @@
 .deskApp>nav{background:#101f35;display:flex;flex-direction:column;padding:14px;gap:4px;position:sticky;height:100dvh;top:0;color:#c6d4e8}
 .deskApp>nav strong{display:flex;align-items:center;gap:8px;padding:10px 6px 24px;font-size:18px;color:white}
 .deskApp>nav button{background:transparent;border:0;color:inherit;justify-content:flex-start;gap:12px;padding:13px}
-.deskApp>nav button:last-child{margin-top:auto}
+.deskApp>nav>button:last-child{margin-top:auto}
 .deskApp>nav button:is(.selected,:hover){background:#233d62;color:white}
 .deskApp>main>header{display:flex;align-items:center;gap:16px;padding:14px 2.4%;background:#fff;border-bottom:1px solid var(--border)}
 .deskApp>main>header b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -88,7 +88,7 @@
 .log{border-left:2px solid #b5cff9;padding:8px 16px}
 @media(max-width:1250px){.charts{grid-template-columns:repeat(2,1fr)}.metrics{grid-template-columns:repeat(3,1fr)}.board{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:960px){
-.deskApp{display:block}.deskApp>nav{display:none}.deskApp>nav.expanded{position:static;display:grid;height:auto;grid-template-columns:1fr 1fr}.helpDesk .menuDesk{display:flex}
+.deskApp{display:block}.deskApp>nav{display:none}.deskApp>nav.expanded{position:fixed;display:flex;inset:0 auto 0 0;z-index:101;width:min(218px,88vw);height:100dvh;overflow-y:auto}.helpDesk .menuDesk{display:flex}
 .caseGrid{grid-template-columns:1fr}.entry{grid-template-columns:minmax(0,490px);padding:24px 4%}.entryIntro :is(h2,p,.miniDesk){display:none}
 }
 @media(max-width:700px){
@@ -212,3 +212,85 @@
 .helpDesk .noteRow select{width:auto;max-width:100%;font-size:13px}
 .helpDesk .queueTools label select{min-width:0;max-width:205px}
 @media(max-width:700px){.deskApp .inside .queueTools label{width:100%;justify-content:space-between}.deskApp .inside .queueTools label select{max-width:65%}.deskQueues{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.deskQueues button{font-size:12px;padding:8px;gap:5px;justify-content:space-between}}
+
+/* Shared workspace and preview */
+.deskApp{--action:#2459cf;--border:#dfe4ec;background:#f5f6f8;color:#172031;grid-template-columns:218px minmax(0,1fr)}
+.deskApp>nav{background:#0b0b0c;color:#d9d9db;padding:14px 10px;gap:3px;overflow-y:auto;z-index:3}
+.deskApp>nav strong{font-size:16px;letter-spacing:-.035em;padding:5px 5px 22px}
+.deskApp>nav strong span{overflow-wrap:anywhere;min-width:0}
+.deskApp>nav img,.deskApp header img,.brandSample img{border-radius:7px;object-fit:contain;background:white;flex:none}
+.deskApp>nav button{padding:10px;min-height:40px;font-weight:500;border-radius:8px;font-size:14px}
+.deskApp>nav button:is(:hover,.selected){background:#282828;color:white}
+.deskApp>nav button.selected{font-weight:650;box-shadow:inset 0 0 0 1px #ffffff09}
+.deskApp>nav>button:nth-last-child(2){margin-top:auto}
+.deskApp>nav>button:last-child{margin:2px 0 0}
+.deskApp>nav .drawerX,.deskApp .deskShade{display:none}
+.deskApp>main>header b img{vertical-align:middle;margin-right:8px}
+.deskApp>main>header{padding-block:12px;box-shadow:0 1px 3px #10234505}
+.deskApp .viewTitle{margin:13px 0 19px;justify-content:flex-start}
+.deskApp .viewTitle>div:first-child{margin-right:auto}
+.deskApp .viewTitle small{font-size:13px}
+.deskApp .viewTitle>span{font-size:12px;font-weight:600;background:#e7edf9;color:#355785;padding:6px 11px;border-radius:18px}
+.deskApp h1{letter-spacing:-.045em;line-height:1.25;margin-bottom:3px}
+.deskApp .panel,.deskApp .stockSummary button,.deskApp .metrics button{box-shadow:0 2px 4px #20334e06,0 1px 1px #20334e05;border-color:#e1e5eb}
+.deskApp .metrics button{gap:5px;position:relative;min-width:0;align-content:space-between;text-align:left;justify-items:start}
+.metrics button strong{color:inherit;line-height:1.2}
+.deskApp .graph{gap:12px}.deskApp .graph>div:last-child{max-height:210px;overflow-y:auto;min-width:0}
+.deskApp .graph .legend{gap:5px}.deskApp .graph .legend progress{flex:none;width:25%}
+.deskApp .graph .legend .pill{font-size:11px;padding-inline:7px}
+.deskApp .graph .ring{flex:none;width:38%}
+.deskApp .recent>.line{margin:0 0 14px}.recent h3{margin:0}
+.deskApp .issue{align-items:center;line-height:1.45;gap:12px}
+.ticketLabels{display:none}
+@media(min-width:961px){.ticketLabels{display:grid;grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr)) 18px;gap:12px;padding:10px 6px;color:#52647b;font-size:12px;background:#f6f8fb;font-weight:600}}
+.deskApp .board{align-items:start;gap:12px}
+.deskApp .lane{background:#e9edf3;border-radius:14px;padding:10px;min-width:0}
+.deskApp .lane>h3{align-items:center;margin:3px 2px 12px}
+.deskApp .lane>small{display:block;padding:20px;text-align:center;border:1px dashed #c3cede;border-radius:10px}
+.helpDesk .board .lane .issue{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px;padding:14px;box-shadow:0 1px 3px #0f213110}
+.lane .issue>div,.lane .issue>small,.lane .issue>span:not(.pill){width:100%}
+.lane .issue>span:not(.pill){padding-top:10px;border-top:1px solid #edf0f4;font-weight:600}
+.deskApp .lane .issue:last-child{margin-bottom:0}
+.deskApp .directory>.line,.deskApp .reportControls{margin-top:0}
+.viewTabs,.brandSample,.loadBar,.reportControls label{display:flex;align-items:center;gap:8px}
+.viewTabs{background:#edf1f7;padding:4px;border-radius:10px;flex-wrap:wrap}
+.helpDesk .viewTabs button{border:0;background:transparent;padding:8px;font-size:13px}
+.helpDesk .viewTabs [aria-pressed=true]{background:white;color:#20489f;box-shadow:0 1px 4px #17233f20}
+.peopleList,.reportGrid,.reportStats{display:grid;gap:14px;margin-top:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr))}
+.helpDesk .peopleList button{display:grid;grid-template-columns:40px 1fr 16px;text-align:left;padding:16px;gap:12px;overflow-wrap:anywhere}
+.peopleList small,.assetLink b{display:block}
+.face{display:grid;place-items:center;background:#e5ebff;color:#2b4792;width:40px;height:40px;border-radius:50%;font-weight:650}
+.peopleList button:nth-child(3n+2) .face{color:#176451;background:#cff5e9}
+.peopleList button:nth-child(3n+3) .face{color:#894617;background:#ffedd0}
+.helpDesk .peopleList button:hover,.helpDesk .assetRow:hover{background:#f6f9ff;border-color:#b4caef}
+.helpDesk .reportControls label{display:flex;margin:0;gap:10px}
+.reportGrid{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.reportStats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.reportStats .panel{display:grid;gap:6px;margin:0}.reportStats svg{color:#2459cf}
+.reportStats article:last-child svg,.reportStats article:last-child strong{color:#b42341}
+.reportStats strong,.bigNumber{font-size:30px;letter-spacing:-.04em;line-height:1.25}
+.reportGrid hr{border:0;border-top:1px solid var(--border);margin:18px 0}
+.loadBar{margin-top:14px}.loadBar span{flex:1;overflow-wrap:anywhere}.loadBar progress{width:35%;accent-color:#465de0}
+.helpDesk .assetSearch select{max-width:210px}.deskApp .assetSearch{flex-wrap:wrap}.deskApp .assetSearch input{min-width:0;flex:1}
+.deskApp .stockSummary button{border-radius:12px}
+.brandSettings{border-block:1px solid var(--border);margin:18px 0;padding:16px 0;overflow-wrap:anywhere}
+.brandSample{padding:12px;background:#101011;color:white;border-radius:12px}
+.brandSample img{width:38px;height:38px}.brandSettings input{min-width:0}.brandSettings label{grid-template-columns:minmax(0,1fr)}
+@media(max-width:960px){
+ body:has(.deskApp>nav.expanded){overflow:hidden}
+ .deskApp>nav .drawerX{display:flex;padding:6px;min-height:32px;margin-left:auto;flex:none}
+ .helpDesk .deskShade{display:block;position:fixed;inset:0;background:#0007;z-index:100;border:none;border-radius:0;width:100%;height:100dvh}
+ .deskApp>nav>button{min-height:44px}
+ .deskApp>main>header b{flex:1;min-width:0}
+}
+@media(max-width:700px){
+ .deskApp .reportGrid{grid-template-columns:1fr}.reportStats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .deskApp .viewTitle>div:first-child{max-width:63%}.deskApp .viewTitle>span{max-width:34%;overflow-wrap:anywhere}
+ .helpDesk .assetSearch select{max-width:none;width:100%}
+ .helpDesk .assetSearch input{flex-basis:65%}
+ .deskApp .panel .issue{grid-template-columns:1fr 1fr;gap:9px;padding:15px 3px}
+ .deskApp .panel .issue>svg{display:none}
+ .deskApp .panel .issue>small{grid-column:auto;text-align:right}
+ .deskApp .panel .issue>span:not(.pill){align-self:center}
+ .deskApp .directory .viewTabs{gap:3px}.deskApp .directory .viewTabs button{padding:8px 6px}
+}

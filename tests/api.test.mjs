@@ -80,7 +80,7 @@ test("Desk requires workspace eligibility, excludes Enterprise from trial and lo
    }
    const data={"/auth/v1/user":{id:"sample",factors:[{factor_type:"totp",status:"verified"}]},"/rest/v1/employee_profiles":[{role,active:true}],
      "/rest/v1/organizations":[{id:"team",name:"Fixture",active:true,plan:"free"}],
-     "/rest/v1/tickets":[],"/rest/v1/technicians":[],"/rest/v1/desk_assets":[]}
+     "/rest/v1/tickets":[],"/rest/v1/technicians":[],"/rest/v1/desk_assets":[],"/rest/v1/desk_brand":[]}
    assert.ok(Object.hasOwn(data,path))
    return Response.json(data[path])
  })
@@ -130,7 +130,7 @@ test("Desk notes belong to the current staff ticket and stay inside the caller o
   if(u.pathname.endsWith('/organizations'))return Response.json([{id:team,active:true}])
   if(u.pathname.endsWith('/elloling_desk_status'))return Response.json({state:'paid'})
   assert.equal(u.searchParams.get('organization_id'),'eq.'+team)
-  if(u.pathname.endsWith('/technicians')||u.pathname.endsWith('/desk_assets'))return Response.json([])
+  if(u.pathname.endsWith('/technicians')||u.pathname.endsWith('/desk_assets')||u.pathname.endsWith('/desk_brand'))return Response.json([])
   assert.match(u.searchParams.get('select'),/ticket_internal_notes/)
   return Response.json([{id:team,ticket_internal_notes:{entries:[{text:team}]}}])
  })
@@ -273,4 +273,33 @@ test('Asset changes validate ownership inputs and optimistic locking',async t=>{
  assert.equal(body.tag,'IT-001')
  assert.ok(!('revision' in body))
  assert.equal((await save({})).statusCode,409)
+})
+
+test('Only paid or Enterprise admins can customize their own Desk identity',async t=>{
+ const token='test.'+Buffer.from(JSON.stringify({aal:'aal2'})).toString('base64url')+'.test'
+ const hdr={cookie:'__Host-bga='+token,'x-workspace-csrf':hash('workspace-csrf:'+token)}
+ let state='trial',role='admin',writes=0
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+  const u=new URL(url),p=u.pathname
+  if(p.endsWith('/user'))return Response.json({id:'u',factors:[{factor_type:'totp',status:'verified'}]})
+  if(p.endsWith('/employee_profiles'))return Response.json([{active:true,role}])
+  if(p.endsWith('/organizations'))return Response.json([{id:'co',active:true}])
+  if(p.endsWith('/elloling_desk_status'))return Response.json({state})
+  assert.ok(p.endsWith('/desk_brand'))
+  if(init.method!=='POST')assert.equal(u.searchParams.get('organization_id'),'eq.co')
+  if(init.method==='GET')return Response.json(writes?[{}]:[])
+  assert.equal(init.method,writes?'PATCH':'POST')
+  writes++
+  return Response.json([{}])
+ })
+ const save=(extra={})=>send('save-brand',{company:'Sample',logo:'',...extra},hdr)
+ assert.equal((await save()).statusCode,403)
+ state='paid';role='technician'
+ assert.equal((await save()).statusCode,403)
+ role='admin'
+ for(const extra of [{organization_id:'x'},{company:' '},{logo:'data:image/svg+xml;base64,AAAA'},{logo:'https://example.org/x'}])assert.equal((await save(extra)).statusCode,400)
+ assert.equal((await save()).statusCode,200)
+ state='enterprise'
+ assert.equal((await save()).statusCode,200)
+ assert.equal(writes,2)
 })

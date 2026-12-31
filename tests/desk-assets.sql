@@ -1,5 +1,6 @@
 reset role;
 \ir ../supabase/migrations/202612310002_desk_assets.sql
+\ir ../supabase/migrations/202612310003_desk_brand.sql
 begin;
 insert into auth.users(email,email_confirmed_at) values('owner@example.org',now()),('agent@gmail.com',now()),('other@example.org',now());
 insert into auth.sessions select gen_random_uuid(),id,null from auth.users where email is not null;
@@ -47,6 +48,28 @@ set role authenticated;
 select public.as_fixture('second@sample.org');
 select public.ensure(public.elloling_desk_entry('Separate',null,null,null)->>'joined'='true');
 select public.ensure(not exists(select from public.desk_assets));
+select public.ensure(not has_table_privilege('anon','public.desk_brand','select'));
+select public.ensure(not has_column_privilege('authenticated','public.desk_brand','organization_id','insert'));
+do $$begin
+ begin
+  insert into public.desk_brand(company) values('Trial');
+  raise exception 'trial wrote branding';
+ exception when insufficient_privilege then null;end;
+end$$;
+reset role;
+update public.organizations set desk_plan='enterprise' where name='Synthetic';
+update public.organizations set desk_paid_until=now()+interval '1 day' where name='Separate';
+set role authenticated;
+select public.as_fixture('owner@example.org');
+insert into public.desk_brand(company) values('First team');
+select public.as_fixture('agent@gmail.com');
+update public.desk_brand set company='Forbidden';
+select public.ensure((select company='First team' from public.desk_brand));
+select public.as_fixture('second@sample.org');
+select public.ensure(not exists(select from public.desk_brand));
+insert into public.desk_brand(company) values('Second team');
+update public.desk_brand set company='Second updated';
+select public.ensure((select company='Second updated' from public.desk_brand));
 insert into public.desk_assets(tag,name,kind,state) values('IT-001','Second company','Other','In stock');
 do $$begin
  begin

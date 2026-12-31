@@ -7,12 +7,13 @@ export type Asset={id:string|null,tag:string,name:string,kind:string,state:strin
 const blank:Asset={id:null,tag:'',name:'',kind:kinds[0],state:'In stock',serial:'',location:'',custodian:'',warranty:null,revision:0}
 type Props={rows:Asset[],tickets:Item[],manager:boolean,open:(ticket:Item|null,asset:string)=>void,save:(asset:Asset)=>Promise<string>}
 export function Assets({rows,tickets,manager,open,save}:Props){
- const [query,find]=useState(''),[state,filter]=useState(''),[id,select]=useState(''),[draft,set]=useState<Asset>(),[error,warn]=useState(''),[busy,wait]=useState(false)
+ const [warranty,renew]=useState('all'),[query,find]=useState(''),[state,filter]=useState(''),[id,select]=useState(''),[draft,set]=useState<Asset>(),[error,warn]=useState(''),[busy,wait]=useState(false)
  const asset=rows.find(x=>x.id===id)
  const linked=tickets.filter(t=>t.details.asset===id)
  const counts=new Map<string,number>()
  for(const t of tickets)counts.set(t.details.asset,(counts.get(t.details.asset)||0)+1)
- const visible=rows.filter(a=>(!state||a.state===state)&&[a.tag,a.name,a.kind,a.custodian,a.location,a.serial].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+ const today=new Date().toLocaleDateString('sv-SE'),soon=new Date(Date.now()+30*86400000).toLocaleDateString('sv-SE')
+ const visible=rows.filter(a=>(warranty==='all'||(a.warranty&&(warranty==='expired'?a.warranty<today:a.warranty>=today&&a.warranty<=soon)))&&(!state||a.state===state)&&[a.tag,a.name,a.kind,a.custodian,a.location,a.serial].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
  if(manager&&draft){
   const text=(k:'tag'|'name'|'serial'|'custodian'|'location',label:string)=><label>{label}
    <input required={k==='tag'||k==='name'} maxLength={k==='tag'?40:k==='serial'?100:120} value={draft[k]} onChange={e=>set({...draft,[k]:e.target.value})}/></label>
@@ -45,11 +46,11 @@ export function Assets({rows,tickets,manager,open,save}:Props){
  return <><section className="stockSummary">{conditions.map((s,i)=><button key={s} aria-pressed={s===state} onClick={()=>filter(s===state?'':s)}><i className={'dot dot'+i}/>{s}<strong>{rows.filter(a=>a.state===s).length}</strong></button>)}</section>
  <section className="panel"><div className="line"><h2>{manager?'Asset register':'Linked assets'} · {visible.length}</h2>
  {manager&&<button className="solid" onClick={()=>set(blank)}><Plus size={16}/>Add asset</button>}</div>
- <div className="assetSearch"><Search size={17}/><input type="search" aria-label="Find assets" placeholder="Search by tag, device, location or owner" value={query} onChange={e=>find(e.target.value)}/>{state&&<button onClick={()=>filter('')}>Clear filter</button>}</div>
+ <div className="assetSearch"><select aria-label="Warranty filter" value={warranty} onChange={e=>renew(e.target.value)}><option value="all">All warranties</option><option value="due">Expires within 30 days</option><option value="expired">Expired</option></select><Search size={17}/><input type="search" aria-label="Find assets" placeholder="Search by tag, device, location or owner" value={query} onChange={e=>find(e.target.value)}/>{state&&<button onClick={()=>filter('')}>Clear filter</button>}</div>
  {!visible.length&&<div className="emptyDesk"><Boxes size={32}/><h3>{rows.length?'No matching assets':manager?'Add your first asset':'No linked assets yet'}</h3><p>{rows.length?'Try another name or clear the filters.':manager?'Register a device to keep its service history with each ticket.':'Devices linked to your assignments will appear here.'}</p></div>}
  {visible.map(a=><button className="assetRow" key={a.id} onClick={()=>select(a.id!)}>
  <span className="assetTitle"><Laptop size={20}/><span><b>{a.name}</b><small>{a.tag} · {a.kind}</small></span></span>
- <span>{a.custodian||'Unassigned'}<small>{a.location||'No location'}</small></span>
+ <span>{a.custodian||'Unassigned'}<small>{a.location||'No location'}</small>{a.warranty&&a.warranty<=soon&&<small className="past">{a.warranty<today?'Expired':'Expires'} · {a.warranty}</small>}</span>
  <span className="assetState" data-state={a.state}>{a.state}</span>
  <span>{counts.get(a.id!)||0} {counts.get(a.id!)===1?'ticket':'tickets'}</span><ArrowUpRight size={16}/></button>)}</section></>
 }
