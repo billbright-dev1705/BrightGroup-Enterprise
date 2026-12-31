@@ -51,5 +51,5 @@ export function Assets({rows,tickets,manager,open,save}:Props){
  <span className="assetTitle"><Laptop size={20}/><span><b>{a.name}</b><small>{a.tag} · {a.kind}</small></span></span>
  <span>{a.custodian||'Unassigned'}<small>{a.location||'No location'}</small></span>
  <span className="assetState" data-state={a.state}>{a.state}</span>
- <span>{counts.get(a.id!)||0} tickets</span><ArrowUpRight size={16}/></button>)}</section></>
+ <span>{counts.get(a.id!)||0} {counts.get(a.id!)===1?'ticket':'tickets'}</span><ArrowUpRight size={16}/></button>)}</section></>
 }

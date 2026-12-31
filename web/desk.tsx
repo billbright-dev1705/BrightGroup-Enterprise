@@ -110,7 +110,7 @@ export type Item={number?:string,id:number|string,revision:number,created:string
 type Model={assets:Asset[],settingsPanel:React.ReactNode,tools:React.ReactNode,personal:boolean,label:string,staff:{name:string}[],manager:boolean,workspace:{details:{company:string}},tickets:Item[]}
 const stamp=(value:string)=>new Date(value).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})
 const finished=(d:Details)=>states.slice(2).includes(d.status)
-const late=(d:Details)=>!finished(d)&&Date.parse(d.due)<Date.now() /* refreshed each minute */
+const late=(d:Details)=>!finished(d)&&Date.parse(d.due)<Date.now()
 function Badge({value}:{value:string}){return <span className="pill" data-tone={value}><i/>{priorityText[value]||value}</span>}
 function Chart({title,options,items,field,filter}:{title:string,options:string[],items:Item[],field:'status'|'priority'|'category',filter:(v:string)=>void}){
  const counts=options.map(x=>items.filter(t=>t.details[field]===x).length)
@@ -267,7 +267,7 @@ export function Desk({first,api,logout,demo}:Props){
  <div className="charts"><Chart title="Tickets by status" field="status" items={tickets} options={states} filter={filterBy}/><Chart title="Tickets by category" field="category" items={tickets} options={chartCats} filter={filterBy}/><Chart title="Unresolved by priority" field="priority" items={tickets.filter(t=>!finished(t.details))} options={levels} filter={filterBy}/></div>
  {view==='Reports'&&<div className="panel"><h3><Clock size={18}/> Average resolution time</h3>{closed.length?Math.round(closed.reduce((a,t)=>a+(Date.parse(t.history.find(h=>states.slice(2).includes(h.status))?.at||t.modified)-Date.parse(t.created)),0)/closed.length/60000)+' minutes':'No resolutions yet'}</div>}
  <div className="panel"><h3>Recently updated</h3>{[...tickets].sort((a,b)=>b.modified.localeCompare(a.modified)).slice(0,6).map(row)}{!tickets.length&&<p>{data.personal?'Your assigned tickets will appear here.':'No tickets yet.'}</p>}</div></>}
- {view==='Tickets'&&<div className="panel"><h3>{items.length} tickets</h3>{items.map(row)}{!items.length&&<p>No tickets match this view.</p>}</div>}
+ {view==='Tickets'&&<div className="panel"><h3>{items.length} {items.length===1?'ticket':'tickets'}</h3>{items.map(row)}{!items.length&&<p>No tickets match this view.</p>}</div>}
  {view==='Board'&&<div className="board">{states.map(x=><div key={x}><h3><Badge value={x}/> {items.filter(t=>t.details.status===x).length}</h3>{items.filter(t=>t.details.status===x).map(row)}</div>)}</div>}
  {view==='People'&&<div className="panel"><h3>Requesters</h3>{Array.from(new Set(tickets.map(t=>t.details.requester))).map(x=><button className="legend" key={x} onClick={()=>{go('Tickets');find(x)}}>{x}<b>{tickets.filter(t=>t.details.requester===x).length}</b></button>)}<h3>Agents</h3>{Array.from(new Set(tickets.map(t=>t.details.agent).filter(Boolean))).map(x=><button className="legend" key={x} onClick={()=>{go('Tickets');find(x)}}>{x}<b>{tickets.filter(t=>t.details.agent===x).length}</b></button>)}</div>}
  {view==='Settings'&&data.settingsPanel}
