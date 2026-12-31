@@ -85,11 +85,11 @@ export default async function handler(req,res){
     if(process.env.VERCEL_ENV==="production"&&!key.startsWith("sb_publishable_"))fail(503);
     const b=raw.data;check(b && typeof b==="object" && !Array.isArray(b));
     const ip=clientIP(req);
-    const allowed=["desk-code","desk-confirm","desk-register","workspace","save-asset","save-ticket","require-mfa","domain","progress","login","logout","session","verify","password","directory","create","desk-checkout","open-desk","desk","technician","ticket","update","status","counter","item","sale"];
+    const allowed=["save-brand","desk-code","desk-confirm","desk-register","workspace","save-asset","save-ticket","require-mfa","domain","progress","login","logout","session","verify","password","directory","create","desk-checkout","open-desk","desk","technician","ticket","update","status","counter","item","sale"];
     if(!allowed.includes(raw.action))fail(404);
     action=raw.action;
     if(["session","logout","directory","counter","desk","desk-checkout","open-desk"].includes(action))shape(b,"");
-    throttle(ip+":"+action,({"desk-register":6,"desk-code":6,"desk-confirm":8,"save-asset":30,"save-ticket":50,"require-mfa":5,domain:8,technician:15,workspace:10,progress:60,login:20,verify:12,password:5,create:15,ticket:40,status:60,update:100,sale:150})[action]||350);
+    throttle(ip+":"+action,({"save-brand":12,"desk-register":6,"desk-code":6,"desk-confirm":8,"save-asset":30,"save-ticket":50,"require-mfa":5,domain:8,technician:15,workspace:10,progress:60,login:20,verify:12,password:5,create:15,ticket:40,status:60,update:100,sale:150})[action]||350);
     const cookies=Object.fromEntries((h.cookie||"").split(/; */).filter(x=>x.startsWith("__Host-bg")).map(x=>x.split("=")));
     let token=cookies["__Host-bga"], refresh=cookies["__Host-bgr"];
     if(refresh||token){
@@ -272,6 +272,21 @@ export default async function handler(req,res){
     if(deskPlan.state==="locked")fail(402);
     if(!["trial","paid","enterprise"].includes(deskPlan.state))fail(403);
     if(action==="open-desk")return ok(deskPlan);
+    const branded=["paid","enterprise"].includes(deskPlan.state)
+    const brandPath=rest+"desk_brand?select=company,logo"+scope
+    if(action==="save-brand"){
+      if(!admin||!branded)fail(403)
+      const result=z.strictObject({
+        company:z.string().trim().min(2).max(70).regex(/^[^\p{Cc}]*$/u),
+        logo:z.string().max(23000).refine(s=>!s||(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(s)&&
+          Buffer.from(s.slice(23),'base64').subarray(-2).toString('hex')==='ffd9'))
+      }).safeParse(b)
+      check(result.success)
+      const existing=await call(brandPath)
+      const saved=await call(existing.length?brandPath:rest+"desk_brand?select=company",existing.length?"PATCH":"POST",result.data)
+      if(saved?.length!==1)fail(409)
+      return ok({ok:true})
+    }
     if(action==="domain"){
       if(!admin||org.desk_domain)fail(403)
       shape(b,"domain")
@@ -306,10 +321,10 @@ export default async function handler(req,res){
           if(page.length<500)return rows
         }
       }
-      const [tickets,techs,assets]=await Promise.all([
+      const [brand,tickets,techs,assets]=await Promise.all([branded?call(brandPath):[],
         collect("tickets",ticketFields,"created_at.desc"),collect("technicians",admin?"name,email,phone,user_id":"name","name"),
         collect("desk_assets",assetFields,"tag")])
-      return ok({assets,required:org.desk_mfa||!org.desk_only,dedicated:org.desk_only,tickets:tickets.map(({ticket_internal_notes:n,...ticket})=>({...ticket,notes:(Array.isArray(n)?n[0]:n)?.entries||[]})),roster:techs.map(x=>x.name),admin,personal:p.role==="technician",...(admin?{team:techs.map(({user_id,...t})=>({...t,joined:!!user_id})),domain:org.desk_domain,record:domainRecord(org.id)}:{})});
+      return ok({brand:brand[0]||null,branded,assets,required:org.desk_mfa||!org.desk_only,dedicated:org.desk_only,tickets:tickets.map(({ticket_internal_notes:n,...ticket})=>({...ticket,notes:(Array.isArray(n)?n[0]:n)?.entries||[]})),roster:techs.map(x=>x.name),admin,personal:p.role==="technician",...(admin?{team:techs.map(({user_id,...t})=>({...t,joined:!!user_id})),domain:org.desk_domain,record:domainRecord(org.id)}:{})});
     }
     if(action==="technician"){
       if(!admin)fail(403);
