@@ -1,3 +1,4 @@
+import {categories as cats,validPath,workTypes,kinds,conditions} from '../../lib/desk-catalog.mjs'
 import {checkout,enabled} from '../../lib/razorpay.mjs'
 import {domainRecord,verifyDomain} from '../../lib/desk-domain.mjs'
 import {notifyAssignment} from '../../lib/desk-mail.mjs'
@@ -23,8 +24,8 @@ const fail = status => {throw Object.assign(Error("Request failed"),{status})};
 const check = ok => {if(!ok)fail(400)};
 const str = (s,n) => typeof s==="string" && s.trim().length>0 && s.length<=n && !/[\0\u000b]/.test(s);
 const shape = (b,fields) => check(b && typeof b==="object" && !Array.isArray(b) && Object.keys(b).sort().join("|")===fields.split(" ").sort().join("|") && !Object.keys(b).some(k=>k.includes("|")));
-const statuses=['Ticket Created','Assigned','Diagnosis','Awaiting Approval','In Progress','Awaiting Spare Parts','Awaiting Customer Response','On Hold','Quality Check','Resolved','Closed','Reopened','Cancelled'];const cats=['HW – Hardware','SW – Software','NW – Networking','PR – Printer','DR – Data recovery','DM – Data migration','CL – Cloud','OS – OS installation','RM – Remote','PM – Preventive maintenance','IN – Installation','WA – Warranty'];const types=['IND','RET','SMB','STP','COR','MFG','AMC'];const priorities=['P1 – Critical','P2 – High','P3 – Medium','P4 – Low'];const modes=['On-site','Remote','Workshop','Pickup and delivery'];const bills=['Chargeable','AMC Covered','Warranty','Complimentary','Quotation Required'];
-const ticketFields="id,number,subject,customer,customer_type,phone,email,category,mode,priority,technician,billing,description,status,invoice,cost,revision,modified,desk_details,created_at,ticket_internal_notes(entries)";
+const statuses=['Ticket Created','Assigned','Diagnosis','Awaiting Approval','In Progress','Awaiting Spare Parts','Awaiting Customer Response','On Hold','Quality Check','Resolved','Closed','Reopened','Cancelled'];const types=['IND','RET','SMB','STP','COR','MFG','AMC'];const priorities=['P1 – Critical','P2 – High','P3 – Medium','P4 – Low'];const modes=['On-site','Remote','Workshop','Pickup and delivery'];const bills=['Chargeable','AMC Covered','Warranty','Complimentary','Quotation Required'];
+const ticketFields="id,number,subject,customer,customer_type,phone,email,category,mode,priority,technician,billing,description,status,invoice,cost,revision,asset_id,modified,desk_details,created_at,ticket_internal_notes(entries)";
 const receiptFields="number,created_at,lines,payment_method,total_paise";
 const itemFields="id,sku,name,price_paise,stock";
 function messaging(org){
@@ -84,11 +85,11 @@ export default async function handler(req,res){
     if(process.env.VERCEL_ENV==="production"&&!key.startsWith("sb_publishable_"))fail(503);
     const b=raw.data;check(b && typeof b==="object" && !Array.isArray(b));
     const ip=clientIP(req);
-    const allowed=["desk-code","desk-confirm","desk-register","workspace","save-ticket","require-mfa","domain","progress","login","logout","session","verify","password","directory","create","desk-checkout","open-desk","desk","technician","ticket","update","status","counter","item","sale"];
+    const allowed=["desk-code","desk-confirm","desk-register","workspace","save-asset","save-ticket","require-mfa","domain","progress","login","logout","session","verify","password","directory","create","desk-checkout","open-desk","desk","technician","ticket","update","status","counter","item","sale"];
     if(!allowed.includes(raw.action))fail(404);
     action=raw.action;
     if(["session","logout","directory","counter","desk","desk-checkout","open-desk"].includes(action))shape(b,"");
-    throttle(ip+":"+action,({"desk-register":6,"desk-code":6,"desk-confirm":8,"save-ticket":50,"require-mfa":5,domain:8,technician:15,workspace:10,progress:60,login:20,verify:12,password:5,create:15,ticket:40,status:60,update:100,sale:150})[action]||350);
+    throttle(ip+":"+action,({"desk-register":6,"desk-code":6,"desk-confirm":8,"save-asset":30,"save-ticket":50,"require-mfa":5,domain:8,technician:15,workspace:10,progress:60,login:20,verify:12,password:5,create:15,ticket:40,status:60,update:100,sale:150})[action]||350);
     const cookies=Object.fromEntries((h.cookie||"").split(/; */).filter(x=>x.startsWith("__Host-bg")).map(x=>x.split("=")));
     let token=cookies["__Host-bga"], refresh=cookies["__Host-bgr"];
     if(refresh||token){
@@ -277,9 +278,38 @@ export default async function handler(req,res){
       await verifyDomain(b.domain,org.id,user.id)
       return ok({verified:true})
     }
+    const assetFields="id,tag,name,kind,state,serial,custodian,location,warranty,revision"
+    if(action==="save-asset"){
+      if(!admin)fail(403)
+      await attempts("ticket",ip,user.id)
+      const plain=z.string().trim().max(120).regex(/^[^\p{Cc}]*$/u)
+      const result=z.strictObject({id:z.uuid().nullable(),revision:z.int().nonnegative(),
+        tag:z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9._/-]{0,39}$/),
+        name:plain.min(1),kind:z.enum(kinds),state:z.enum(conditions),serial:plain.max(100),
+        custodian:plain,location:plain,warranty:z.iso.date().nullable()
+      }).safeParse(b)
+      check(result.success)
+      const {id:asset,revision,...fields}=result.data
+      check(asset?revision>0:revision===0)
+      const path=rest+"desk_assets?select=id"+(asset?"&id=eq."+asset+scope+"&revision=eq."+revision:"")
+      const rows=await call(path,asset?"PATCH":"POST",fields)
+      if(rows.length!==1)fail(409)
+      record=rows[0].id
+      return ok({id:record})
+    }
     if(action==="desk"){
-      const [tickets,techs]=await Promise.all([call(rest+"tickets?select="+ticketFields+scope+"&order=created_at.desc"),call(rest+"technicians?select="+(admin?"name,email,phone,user_id":"name")+scope+"&order=name")]);
-      return ok({required:org.desk_mfa||!org.desk_only,dedicated:org.desk_only,tickets:tickets.map(({ticket_internal_notes:n,...ticket})=>({...ticket,notes:(Array.isArray(n)?n[0]:n)?.entries||[]})),roster:techs.map(x=>x.name),admin,personal:p.role==="technician",...(admin?{team:techs.map(({user_id,...t})=>({...t,joined:!!user_id})),domain:org.desk_domain,record:domainRecord(org.id)}:{})});
+      async function collect(table,columns,order){
+        const rows=[]
+        for(;;){
+          const page=await call(rest+table+"?select="+columns+scope+"&order="+order+",id.asc&limit=500&offset="+rows.length)
+          rows.push(...page)
+          if(page.length<500)return rows
+        }
+      }
+      const [tickets,techs,assets]=await Promise.all([
+        collect("tickets",ticketFields,"created_at.desc"),collect("technicians",admin?"name,email,phone,user_id":"name","name"),
+        collect("desk_assets",assetFields,"tag")])
+      return ok({assets,required:org.desk_mfa||!org.desk_only,dedicated:org.desk_only,tickets:tickets.map(({ticket_internal_notes:n,...ticket})=>({...ticket,notes:(Array.isArray(n)?n[0]:n)?.entries||[]})),roster:techs.map(x=>x.name),admin,personal:p.role==="technician",...(admin?{team:techs.map(({user_id,...t})=>({...t,joined:!!user_id})),domain:org.desk_domain,record:domainRecord(org.id)}:{})});
     }
     if(action==="technician"){
       if(!admin)fail(403);
@@ -290,7 +320,7 @@ export default async function handler(req,res){
       await call(rest+"rpc/elloling_desk_invite","POST",{person:contact.name,addr:contact.email,mobile:contact.phone,approved:gmail_approved,starter})
       return ok({ok:true})
     }
-    if(p.role==="technician"&&!["status","progress"].includes(action))fail(403)
+    if(!admin&&!["status","progress"].includes(action))fail(403)
     if(action==="progress"){
       shape(b,"id from status note")
       check(typeof b.id==="string"&&uuid.test(b.id)&&statuses.includes(b.from)&&statuses.includes(b.status)&&typeof b.note==="string"&&b.note.length<=1000&&(b.status!==b.from||b.note.trim()))
@@ -311,24 +341,28 @@ export default async function handler(req,res){
       await attempts("ticket",ip,user.id)
       const short=z.string().max(120)
       const schema=z.strictObject({
-        id:z.uuid().nullable(),revision:z.int().nonnegative(),subject:z.string().trim().min(1).max(180),
+        asset_id:z.uuid().nullable().optional(),id:z.uuid().nullable(),revision:z.int().nonnegative(),subject:z.string().trim().min(1).max(180),
         customer:short,email:z.string().max(254),phone:short,customer_type:z.enum(types),
         category:z.enum(cats),mode:z.enum(modes),priority:z.enum(priorities),technician:short,
         billing:z.enum(bills),description:z.string().trim().min(1).max(3000),status:z.enum(statuses),
         invoice:z.string().max(80),cost:z.number().min(0).max(99999999),note:z.string().max(1000),
-        desk_details:z.strictObject({due:z.iso.datetime(),type:short,group:short,department:short,source:short,
+        desk_details:z.strictObject({subcategory:short.optional(),item:short.optional(),due:z.iso.datetime(),type:z.enum(workTypes),group:short,department:short,source:short,
           urgency:short,impact:short,tags:short,resolution:z.string().max(3000),watch:z.boolean(),
           tasks:z.array(z.strictObject({name:z.string().min(1).max(200),done:z.boolean()})).max(60)})
       })
       const parsed=schema.safeParse(b);check(parsed.success)
       const {id:ticketId,revision,note,...body}=parsed.data
-      if(ticketId&&!admin)fail(403)
+      if((ticketId||body.asset_id)&&!admin)fail(403)
+      check(validPath(body.category,body.desk_details.subcategory,body.desk_details.item))
       if(["Resolved","Closed"].includes(body.status))check(body.desk_details.resolution.trim()&&!body.desk_details.tasks.some(t=>!t.done))
       const contact=deskContact({customer:body.customer,email:body.email,phone:body.phone})
-      const path=rest+"tickets?select=id,number,assignment_id"+(ticketId?"&id=eq."+ticketId+scope+"&revision=eq."+revision:"")
+      const path=rest+"tickets?select=id,number,assignment_id,technician,status,asset_id"+(ticketId?"&id=eq."+ticketId+scope+"&revision=eq."+revision:"")
       const prior=ticketId?(await call(path))[0]:null
       if(ticketId&&!prior)fail(409)
-      const notes=ticketId?[{text:p.full_name+" · "+body.status+(note.trim()?" · "+note.trim():"")}]:[]
+      const changes=[body.status]
+      if(prior&&prior.technician!==body.technician)changes.push((prior.technician||'Unassigned')+" → "+(body.technician||'Unassigned'))
+      if(prior&&body.asset_id!==undefined&&body.asset_id!==prior.asset_id)changes.push(body.asset_id?'Asset linked':'Asset removed')
+      const notes=ticketId?[{text:[p.full_name,...changes].join(' · ').slice(0,290)+(note.trim()?" · "+note.trim():"")}]:[]
       const [row]=await call(path,ticketId?"PATCH":"POST",{...body,...contact,notes})
       if(!row)fail(409)
       record=row.id
